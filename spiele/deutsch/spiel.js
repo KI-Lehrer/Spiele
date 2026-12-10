@@ -63,7 +63,7 @@ R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
 $('#game').appendChild(R.domElement);
 const scene = new T.Scene();
 scene.fog = new T.Fog(0xff9f86, 90, 330);
-const cam = new T.PerspectiveCamera(58, 1, .5, 1000);
+const cam = new T.PerspectiveCamera(58, 1, 1, 1000);
 const SUN = new T.Vector3(.12, .1, 1).normalize();
 
 const hemi = new T.HemisphereLight(0xffd9f2, 0x6b4a86, .78); scene.add(hemi);
@@ -117,14 +117,16 @@ const BX = 95, BZ0 = -95, SEA = 98;
 const PIER = { x0: 16, x1: 24, z0: 90, z1: 146 };
 
 const ground = new T.Mesh(new T.PlaneGeometry(1400, 700), lam(0xf0cd96)); ground.rotation.x = -Math.PI / 2; ground.position.z = SEA + 3 - 350; ground.receiveShadow = true; scene.add(ground);
-const pave = new T.Mesh(new T.PlaneGeometry(BX * 2 + 20, PROM + 6 - BZ0 + 10), lam(0xe9d6c8));
+const paveMat = lam(0xe9d6c8); paveMat.polygonOffset = true; paveMat.polygonOffsetFactor = -1; paveMat.polygonOffsetUnits = -2;
+const pave = new T.Mesh(new T.PlaneGeometry(BX * 2 + 20, PROM + 6 - BZ0 + 10), paveMat);
 pave.rotation.x = -Math.PI / 2; pave.position.set(0, .01, (BZ0 - 10 + PROM + 6) / 2); pave.receiveShadow = true; scene.add(pave);
 const rx = roadTex(true), rz = roadTex(false);
 function road(x, z, w, d, vertical) {
   const t = (vertical ? rx : rz).clone(); t.needsUpdate = true;
   if (vertical) t.repeat.set(1, d / 8); else t.repeat.set(w / 8, 1);
-  const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshLambertMaterial({ map: t }));
-  m.rotation.x = -Math.PI / 2; m.position.set(x, .02, z); m.receiveShadow = true; scene.add(m);
+  const rm = new T.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const m = new T.Mesh(new T.PlaneGeometry(w, d), rm);
+  m.rotation.x = -Math.PI / 2; m.position.set(x, .06, z); m.receiveShadow = true; scene.add(m);
 }
 XR.forEach(x => road(x, (BZ0 + PROM) / 2, RW, PROM - BZ0, true));
 ZR.forEach(z => road(0, z, BX * 2, RW, false));
@@ -738,7 +740,8 @@ function placeCamera(dt) {
     const d = ST.inCar ? 14 : 9.5, pitch = ST.inCar ? .36 : .42;
     camTarget.set(ST.px, ST.inCar ? 1.6 : 1.9, ST.pz);
     let x = ST.px - Math.sin(ST.yaw) * Math.cos(pitch) * d, y = camTarget.y + Math.sin(pitch) * d, z = ST.pz - Math.cos(ST.yaw) * Math.cos(pitch) * d;
-    const f = camOccl(camTarget.x, camTarget.y, camTarget.z, x, y, z);
+    const fo = camOccl(camTarget.x, camTarget.y, camTarget.z, x, y, z);
+    ST.occ = ST.mode === 'shot' || ST.occ == null ? fo : ST.occ + (fo - ST.occ) * Math.min(1, dt * (fo < ST.occ ? 10 : 2.5)); const f = ST.occ;
     x = camTarget.x + (x - camTarget.x) * f; y = camTarget.y + (y - camTarget.y) * f; z = camTarget.z + (z - camTarget.z) * f;
     tmp.set(x, y, z); camPos.lerp(tmp, ST.mode === 'shot' ? 1 : Math.min(1, dt * 8)); cam.position.copy(camPos); cam.lookAt(camTarget);
   } else { // Vorbeiflug im Menü
