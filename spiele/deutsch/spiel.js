@@ -789,6 +789,7 @@ function person(o = {}) {
       .sph(.025, 0x2a1b10, .06, HIP + .55, .25).sph(.025, 0x2a1b10, .06, HIP + .42, .27).sph(.025, 0x2a1b10, .06, HIP + .15, .3);
     if (o.hero) {
       const dk = shade(top, .72), lt = shade(top, 1.12);
+      if (o.vest) [-1, 1].forEach(s => tb.box(.1, .42, .03, o.vest, s * .085, HIP + .56, .262, -.09).sph(.016, 0x4a3020, s * .045, HIP + .62 - (s > 0 ? .0 : .1), .285));
       tb.box(.15, .26, .03, 0xf6efe6, 0, HIP + .72, .262, -.09).box(.065, .24, .02, 0xb5304a, 0, HIP + .69, .282, -.09).box(.08, .05, .025, 0x8a1f36, 0, HIP + .8, .284)
         .box(.12, .03, .03, dk, -.17, HIP + .14, .285, 0, .5, 0).box(.12, .03, .03, dk, .17, HIP + .14, .285, 0, -.5, 0)
         .box(.11, .02, .03, dk, -.16, HIP + .58, .245, 0, .45, 0)
@@ -814,6 +815,7 @@ function person(o = {}) {
     const fb = B().cyl(.075, .065, .36, o.coat || !o.short ? (o.coat ? top : sleeve) : sk, 0, -.18, 0).sph(.08, sk, 0, -.42, .01, 1, 1.15, .8).sph(.08, o.coat ? top : sleeve, 0, 0, 0);
     if (o.coat) fb.cyl(.09, .09, .06, shade(top, .8), 0, -.33, 0);
     if (o.hero) { fb.sph(.085, 0x5a3a24, 0, -.42, .01, 1, 1.15, .8).box(.04, .1, .06, 0x5a3a24, s * -.06, -.42, .05); if (s < 0) fb.cyl(.08, .08, .045, 0x2a1b4a, 0, -.29, 0).box(.06, .01, .06, 0xd8d8e8, 0, -.29, .075, Math.PI / 2); }
+    if (o.book && s < 0) fb.box(.07, .3, .23, o.book, .02, -.36, .1).box(.075, .28, .015, 0xf6efe6, .02, -.36, -.02).box(.072, .02, .2, shade(o.book, .7), .02, -.22, .1);
     if (o.lupe && s > 0) fb.tor(.15, .03, o.lupeC || 0xffc53d, 0, -.5, .2, 0, Math.PI / 2, 0).cyl(.035, .035, .2, 0x4a3020, 0, -.4, .08, 1.2, 0, 0, 6);
     const e = seg(fb, a, 0, -.42, 0, o.shadow); e.rotation.x = -.25;
     ar.push(a); el.push(e);
@@ -837,7 +839,7 @@ function person(o = {}) {
     if (hs === 'cap') hb.box(.3, .03, .2, o.capC || 0xff5fa2, 0, hy + .15, .27, -.1, 0, 0);
   }
   const ht = o.hatType || 'hut';
-  if (o.hat && ht === 'hut') hb.cyl(.5, .5, .04, o.hat, 0, hy + .24, 0, 0, 0, 0, 20).cyl(.26, .3, .32, o.hat, 0, hy + .41, 0, 0, 0, 0, 16).cyl(.305, .305, .08, o.accent || 0x23d5ff, 0, hy + .3, 0, 0, 0, 0, 16);
+  if (o.hat && ht === 'hut') hb.cyl(.5, .5, .04, o.hat, 0, hy + .24, 0, 0, 0, 0, 20).cyl(.26, .3, .32, o.hat, 0, hy + .41, 0, 0, 0, 0, 16).cyl(.305, .305, .08, o.band || o.accent || 0x23d5ff, 0, hy + .3, 0, 0, 0, 0, 16);
   if (o.hat && ht === 'muetze') hb.cap(.29, 1.2, o.hat, 0, hy + .05, -.015, -.12, 1.04, 1.08, 1.06).box(.32, .03, .22, shade(o.hat, .8), 0, hy + .16, .28, -.1, 0, 0).sph(.035, 0xffffff, 0, hy + .36, 0);
   if (o.hat && ht === 'beret') hb.sph(.31, o.hat, .04, hy + .3, -.02, 1.05, .38, 1.05, 14, 8).sph(.035, shade(o.hat, .7), .04, hy + .42, -.02);
   if (o.hat && ht === 'stroh') hb.cyl(.58, .58, .03, o.hat, 0, hy + .24, 0, 0, 0, 0, 20).cyl(.25, .28, .26, o.hat, 0, hy + .37, 0, 0, 0, 0, 16).cyl(.285, .285, .07, 0xff5fa2, 0, hy + .3, 0, 0, 0, 0, 16);
@@ -872,7 +874,7 @@ function posePerson(p, kind, ph = 0) {
   u.armL.rotation.x = u.armR.rotation.x = ar; u.elbL.rotation.x = u.elbR.rotation.x = ea; u.armL.rotation.z = -.12; u.armR.rotation.z = .12;
 }
 const SKINS = [0xf1c09a, 0xe8b48c, 0xc68a5e, 0x8d5a3a, 0x6b4128, 0xf6d3b3];
-const HAIRS = [0x1b1036, 0x3a2414, 0x6b4226, 0xd9a441, 0xb5533c, 0xdedede, 0x2a1b10];
+const HAIRS = [0x8f8a86, 0x1b1036, 0x3a2414, 0x6b4226, 0xd9a441, 0xb5533c, 0xdedede, 0x2a1b10];
 const TOPS = [0xff8fb1, 0x7fd8d0, 0xffd29a, 0xf6efe6, 0xb9a6ff, 0xff9e6d, 0x9fe3b4, 0x23d5ff, 0xffc53d, 0xff5fa2, 0x5ee38a, 0xffffff, 0x3d5a80];
 const PANTS = [0x2a2450, 0x3d5a80, 0xe9d6c8, 0x5a4a3a, 0x1b1036, 0x7a8a6a, 0x9a7b5a, 0xf6efe6];
 function citizen(extra = {}) {
@@ -2641,10 +2643,10 @@ function ambiTick(dt) {
 }
 
 /* ---------------- Eigene Figur, Taler-Shop, Lackierung ---------------- */
-const LOOK0 = { skin: 0xf1c09a, hair: 0x3a2414, hs: 'short', coat: 'beige', hat: 'hut', lupe: 'gold', glasses: 1, paint: 'pink' };
+const LOOK0 = { skin: 0xe8b48c, hair: 0x8f8a86, hs: 'short', coat: 'senf', hat: 'hut', lupe: 'gold', glasses: 0, paint: 'pink' };
 const SHOP = {
-  coat: [['beige', 'Beige', 0xc9a36b, 0], ['grau', 'Grau', 0x8a8aa0, 0], ['rot', 'Rot', 0xd8434f, 15], ['blau', 'Blau', 0x3d6fd8, 15], ['gruen', 'Grün', 0x3fae6a, 15], ['violett', 'Violett', 0x8a5ad8, 15], ['pink', 'Pink', 0xff5fa2, 20], ['nacht', 'Nachtblau', 0x2a2450, 20], ['gold', 'Gold', 0xe0b030, 40]],
-  hat: [['hut', 'Detektivhut', 0x5a3a24, 0], ['ohne', 'Ohne Hut', 0, 0], ['muetze', 'Schirmmütze', 0x23d5ff, 20], ['beret', 'Béret', 0xd8434f, 25], ['stroh', 'Strohhut', 0xe8c878, 25], ['zylinder', 'Zylinder', 0x1b1036, 40], ['krone', 'Goldene Krone', 0xffc53d, -1]],
+  coat: [['senf', 'Senfgelb', 0xd39a2e, 0], ['beige', 'Beige', 0xc9a36b, 0], ['grau', 'Grau', 0x8a8aa0, 0], ['rot', 'Rot', 0xd8434f, 15], ['blau', 'Blau', 0x3d6fd8, 15], ['gruen', 'Grün', 0x3fae6a, 15], ['violett', 'Violett', 0x8a5ad8, 15], ['pink', 'Pink', 0xff5fa2, 20], ['nacht', 'Nachtblau', 0x2a2450, 20], ['gold', 'Gold', 0xe0b030, 40]],
+  hat: [['hut', 'Detektivhut', 0x2f6f7c, 0], ['ohne', 'Ohne Hut', 0, 0], ['muetze', 'Schirmmütze', 0x23d5ff, 20], ['beret', 'Béret', 0xd8434f, 25], ['stroh', 'Strohhut', 0xe8c878, 25], ['zylinder', 'Zylinder', 0x1b1036, 40], ['krone', 'Goldene Krone', 0xffc53d, -1]],
   lupe: [['gold', 'Gold', 0xffc53d, 0], ['silber', 'Silber', 0xd8d8e8, 10], ['rosa', 'Rosa', 0xff8fb1, 10], ['tuerkis', 'Türkis', 0x23d5ff, 10], ['mint', 'Mint', 0x5ee38a, 10]],
   paint: [['pink', 'Pink', 0xff5fa2, 0], ['tuerkis', 'Türkis', 0x23d5ff, 25], ['gold', 'Gold', 0xffc53d, 25], ['violett', 'Violett', 0x8a5ad8, 25], ['mint', 'Mint', 0x5ee38a, 25], ['nacht', 'Nachtblau', 0x2a2450, 30]]
 };
@@ -2655,8 +2657,8 @@ function lookOf(p) { return Object.assign({}, LOOK0, (p && p.look) || {}); }
 function owns(p, k, id) { const it = shopItem(k, id); if (it[3] === 0) return true; if (it[3] < 0) return goldCount(p) >= SECRET.length; return !!(p && p.owned && p.owned.includes(k + ':' + id)); }
 function heroOpts(lk) {
   const h = shopItem('hat', lk.hat);
-  return { top: shopItem('coat', lk.coat)[2], coat: true, hero: true, hat: lk.hat === 'ohne' ? 0 : h[2], hatType: lk.hat, accent: lk.hat === 'krone' ? 0xff5fa2 : 0x23d5ff, lupe: true, lupeC: shopItem('lupe', lk.lupe)[2], glasses: !!lk.glasses,
-    hair: lk.hair, hs: lk.hs, skin: lk.skin, pants: 0x2a2450, shoes: 0x5a3220, bag: 0x7a4a2a, shadow: true };
+  return { top: shopItem('coat', lk.coat)[2], coat: true, hero: true, hat: lk.hat === 'ohne' ? 0 : h[2], hatType: lk.hat, accent: lk.hat === 'krone' ? 0xff5fa2 : 0, band: 0xb8452e, vest: 0x2c4a3e, book: 0x8e2a2e, lupe: true, lupeC: shopItem('lupe', lk.lupe)[2], glasses: !!lk.glasses,
+    hair: lk.hair, hs: lk.hs, skin: lk.skin, pants: 0x2f4a4c, shoes: 0x7a4a26, shadow: true };
 }
 function applyLook(lk) {
   const n = person(heroOpts(lk || lookOf(prof())));
