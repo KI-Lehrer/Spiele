@@ -21,7 +21,9 @@ Ein Fall wird freigeschaltet, sobald der vorherige gelöst ist. Punkte: richtige
 - **Laptop:** W/S = vor und zurück, A/D oder Maus ziehen = drehen, Shift = rennen, F = auf ein Fahrzeug auf- oder absteigen (Auto, Töff, Velo, E-Bike, E-Scooter), H = hupen oder klingeln, V = Ich-Perspektive, M = Ton aus, Esc = Pause
 - **Tablet und Handy:** links ziehen = laufen, rechts wischen = drehen, Knöpfe «Rennen» und Fahrzeug (erscheint in der Nähe eines Fahrzeugs), Lautsprecher-Knopf oben links
 
-In der Stadt fahren Autos, Töffs und Velos herum und halten vor dir an. Fussgängerinnen und Fussgänger bleiben stehen, wenn du ihnen im Weg stehst. Es gibt keine Unfälle und keine Gewalt. Musik und Geräusche lassen sich im Startbildschirm und im Pausenmenü getrennt ein- und ausschalten.
+Im Fahrzeug geht es auch mit der Maus: linke Taste halten = Gas, ziehen = lenken, rechte Taste = Bremse. Die Leertaste (auf dem Handy der Knopf «Bremse») ist die Handbremse, damit driftest du um die Kurven.
+
+In der Stadt fahren Autos, Töffs und Velos herum und halten an Ampeln. Wer einem Auto in die Quere kommt, verursacht einen harmlosen Zusammenstoss (niemand wird verletzt) und verliert 20 Punkte. Fussgängerinnen und Fussgänger bleiben stehen, wenn du ihnen im Weg stehst. Es gibt keine Gewalt. Musik und Geräusche lassen sich im Startbildschirm und im Pausenmenü getrennt ein- und ausschalten.
 
 ## Speichern und Rangliste
 
