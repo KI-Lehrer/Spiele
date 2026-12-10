@@ -19,6 +19,11 @@ const WA_ALL = 'NVAPTMX';
 const cleanWA = v => [...new Set(String(v || '').toUpperCase().replace(/[^NVAPTMX]/g, ''))].join('');
 { const m = (location.search + '&' + location.hash).match(/[?&#]wortarten=([A-Za-z,]+)/); if (m && cleanWA(m[1])) { store.wa = cleanWA(m[1]); store.waNew = 1; } }
 const waOn = t => (store.wa || WA_ALL).includes(t);
+// Zusatzfunktionen, die die Lehrperson ausschalten kann: F Fliegen, B Boote, P Polizei, A Ausleihen
+const EX_ALL = 'FBPA';
+const cleanEx = v => [...new Set(String(v || '').toUpperCase().replace(/[^FBPA]/g, ''))].join('');
+{ const m = (location.search + '&' + location.hash).match(/[?&#]aus=([A-Za-z]*)/); if (m) { store.off = cleanEx(m[1]); store.waNew = 1; } }
+const exOn = k => !(store.off || '').includes(k);
 const selTypes = () => Object.keys(D.wortarten).filter(waOn);
 const caseOn = i => { const t = D.faelle[i].typ; return waOn(t) && (t !== 'X' || selTypes().length >= 2); };
 const visCases = () => D.faelle.map((f, i) => i).filter(caseOn);
@@ -40,7 +45,7 @@ function newProfile(name, klasse) {
 }
 function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36).slice(0, 5); }
 function makeCode(p) {
-  const pay = btoa(unescape(encodeURIComponent(JSON.stringify({ n: p.name, k: p.klasse, b: p.best, s: p.stars })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const pay = btoa(unescape(encodeURIComponent(JSON.stringify({ n: p.name, k: p.klasse, b: p.best, s: p.stars, t: p.taler || 0, e: p.st || {} })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return 'PH-' + pay + '.' + hash(pay + 'palm');
 }
 function readCodes(text) {
@@ -50,7 +55,7 @@ function readCodes(text) {
     try {
       let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
       const o = JSON.parse(decodeURIComponent(escape(atob(b))));
-      if (typeof o.n === 'string' && Array.isArray(o.b)) out.push({ name: o.n.slice(0, 16), klasse: String(o.k || '').slice(0, 16), best: o.b.map(x => +x || 0).slice(0, NL), stars: (o.s || []).map(x => Math.min(3, +x || 0)).slice(0, NL) });
+      if (typeof o.n === 'string' && Array.isArray(o.b)) out.push({ name: o.n.slice(0, 16), klasse: String(o.k || '').slice(0, 16), best: o.b.map(x => +x || 0).slice(0, NL), stars: (o.s || []).map(x => Math.min(3, +x || 0)).slice(0, NL), taler: Math.max(0, +o.t || 0), st: o.e && typeof o.e === 'object' ? Object.fromEntries(Object.entries(o.e).filter(([k, a]) => D.wortarten[k] && Array.isArray(a)).map(([k, a]) => [k, [+a[0] || 0, +a[1] || 0]])) : {} });
     } catch (e) {}
   }
   return out;
@@ -157,12 +162,12 @@ function soundUpdate(dt, d) {
 
 /* ---------------- Renderer & Szene ---------------- */
 const R = new T.WebGLRenderer({ antialias: !touch, powerPreference: 'high-performance' });
-R.setPixelRatio(Math.min(devicePixelRatio || 1, touch ? 1.5 : 2));
-R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+R.setPixelRatio(store.low ? 1 : Math.min(devicePixelRatio || 1, touch ? 1.5 : 2));
+R.shadowMap.enabled = !store.low; R.shadowMap.type = T.PCFSoftShadowMap;
 $('#game').appendChild(R.domElement);
 const scene = new T.Scene();
-scene.fog = new T.Fog(0xff9f86, 90, 330);
-const cam = new T.PerspectiveCamera(58, 1, 1, 1000);
+scene.fog = new T.Fog(0xff9f86, store.low ? 70 : 90, store.low ? 230 : 330);
+const cam = new T.PerspectiveCamera(58, 1, 1, store.low ? 600 : 1000);
 const SUN = new T.Vector3(.12, .1, 1).normalize();
 
 const hemi = new T.HemisphereLight(0xffd9f2, 0x6b4a86, .78); scene.add(hemi);
@@ -1284,8 +1289,8 @@ function waterSpot(x, z, dx, dz, m) { for (let i = 0; i < 300; i++) { x += dx; z
 [['ruderboot', 0x23d5ff, -95], ['pedalo', 0xff5fa2, -15], ['tretboot', 0xffc53d, -65], ['jetski', 0x5ee38a, 10]].forEach(([t, c, x]) => { const p = waterSpot(x, LAKE.z + LAKE.rz + 20, 0, -1, t === 'jetski' ? 1.8 : 2.4); parkVeh(t, c, p[0], p[1], Math.PI); });
 // Luftfahrzeuge: Flugzeug auf der Piste, Helikopter am Strand und am Flugplatz
 parkVeh('flugzeug', 0xff5fa2, 240, -642, Math.PI / 2); parkVeh('heli', 0x23d5ff, 40, 88, -Math.PI / 2); parkVeh('heli', 0xffc53d, 478, -630, -Math.PI / 2);
-[[40, 88], [478, -630]].forEach(([x, z]) => { const t = canvasTex(128, 128, g => { g.fillStyle = '#2a2450'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = '#ffc53d'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.font = '900 70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', 64, 68); });
-  const m = flatMesh(new T.CircleGeometry(5.5, 24), new T.MeshLambertMaterial({ map: t, transparent: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), .06); m.position.set(x, .06, z); });
+const HELIPADS = []; [[40, 88], [478, -630]].forEach(([x, z]) => { const t = canvasTex(128, 128, g => { g.fillStyle = '#2a2450'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = '#ffc53d'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.font = '900 70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', 64, 68); });
+  const m = flatMesh(new T.CircleGeometry(5.5, 24), new T.MeshLambertMaterial({ map: t, transparent: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), .06); m.position.set(x, .06, z); HELIPADS.push(m); });
 // Ständer der Station
 {
   const rack = B(); for (let i = 0; i < 6; i++) rack.tor(.45, .04, 0x8a8aa0, -2.2 - i * 1.6, .1, 78.6, 0, Math.PI / 2, 0, 16);
@@ -1483,7 +1488,8 @@ function addClue(x, z, data, label, col) {
   g.userData = { data, sp, ring, t: Math.random() * 6, wet }; scene.add(g); clues.push(g); return g;
 }
 function clearClues() { clues.splice(0).forEach(c => { scene.remove(c); c.userData.sp.material.map.dispose(); }); if (npc) { scene.remove(npc); npc = null; } }
-function freeSpots(n, minD = 13, wet = 0) {
+const REGIONS = { N: ['Palmhafen', 0, -40, 120], V: ['Containerhafen', 440, 15, 85], A: ['Altstadt', -268, -92, 78], P: ['Villenhügel', 165, -300, 90], T: ['Hochhausviertel', 40, -150, 95], X: ['ganze Insel', -60, -230, 330] };
+function freeSpots(n, minD = 13, wet = 0, reg = null) {
   const out = []; let tries = 0;
   // ein paar Wörter schwimmen auf dem Meer vor dem Strand und im Lagunensee
   for (let k = 0; k < wet && tries < 3000; tries++) {
@@ -1493,8 +1499,9 @@ function freeSpots(n, minD = 13, wet = 0) {
     out.push({ x, z }); k++;
   }
   tries = 0;
-  while (out.length < n && tries++ < 5000) {
-    const x = rand(-140, 140), z = rand(-150, 94);
+  while (out.length < n && tries++ < 8000) {
+    let x = rand(-140, 140), z = rand(-150, 94);
+    if (reg && tries < 6000) { const a = Math.random() * 6.28, q = Math.sqrt(Math.random()) * reg[3]; x = reg[1] + Math.cos(a) * q; z = reg[2] + Math.sin(a) * q; if (isWater(x, z) || Math.abs(x) > 760 || z > 200 || z < -780) continue; }
     if (blocked(x, z, 2.2)) continue;
     if (Math.hypot(x - ST.px, z - ST.pz) < 14) continue;
     if (out.some(p => Math.hypot(p.x - x, p.z - z) < minD)) continue;
@@ -1517,7 +1524,7 @@ const RC = { tempoT: 0, wrongT: 0, promT: 0, node: null };
 const polMatR = new T.MeshBasicMaterial({ color: 0xff2244 }), polMatB = new T.MeshBasicMaterial({ color: 0x2266ff });
 const officer = person({ top: 0x2f4a8a, pants: 0x1b2a50, hs: 'cap', capC: 0x1b2a50, accent: 0xffc53d, skin: pick(SKINS), hair: 0x3a2414, shadow: true }); officer.visible = false; scene.add(officer);
 function violation(kind) {
-  if (ST.mode !== 'play' || !L || !L.f || ST.paused) return;
+  if (ST.mode !== 'play' || !L || !L.f || ST.paused || !exOn('P')) return;
   if (POL.cool[kind] > time) return; POL.cool[kind] = time + 10;
   POL.viol.push(kind); POL.stars = Math.min(3, POL.stars + 1); POL.lostT = 0;
   tone(622, .18, 'square', .04); tone(466, .18, 'square', .04, .2);
@@ -1589,7 +1596,7 @@ function updatePolice(dt) {
       if (Math.abs(dh) > .6) maxS = Math.min(maxS, 11);
       v.speed += Math.max(-26 * dt, Math.min(14 * dt, maxS - v.speed));
       const o = { x: v.x, z: v.z };
-      if (moveCircle(o, Math.sin(v.h) * v.speed * dt, Math.cos(v.h) * v.speed * dt, 1.5)) { v.speed *= .4; v.stuckT += dt; if (v.stuckT > 1.5) { o.x = v.last.x; o.z = v.last.z; v.tgt = v.last; v.stuckT = 0; } } else v.stuckT = 0;
+      if (moveCircle(o, Math.sin(v.h) * v.speed * dt, Math.cos(v.h) * v.speed * dt, 1.5)) { v.speed *= .4; v.stuckT += dt; if (v.stuckT > 1.5 && dp > 15) { o.x = v.last.x; o.z = v.last.z; v.tgt = v.last; v.stuckT = 0; } } else v.stuckT = 0;
       v.x = o.x; v.z = o.z; placeVeh(v); v.wheels.forEach(w => w.rotation.x += v.speed * dt / w.userData.r);
     }
     if (POL.stars) {
@@ -1634,17 +1641,19 @@ function startCase(i) {
     const nm = LV().needM, ws = shuffle(D.morpheme).slice(0, nm + 2); L.bossWords = ws.slice(nm);
     freeSpots(nm, 18).forEach((p, k) => addClue(p.x, p.z, { morph: ws[k] }, '???', 0xb26bff));
   } else if (f.typ === 'X') {
-    const types = selTypes(); const spots = freeSpots(LV().needX + 4, 12, 3);
+    const types = selTypes(); const spots = freeSpots(LV().needX + 4, 12, exOn('B') ? 3 : 0, REGIONS.X);
     spots.forEach((p, k) => { const ty = types[k % types.length]; const w = pick(D.woerter[ty]); addClue(p.x, p.z, { word: w, typ: ty }, w); });
   } else {
     const good = shuffle(D.woerter[f.typ]).slice(0, LV().need + 5);
     const oth = selTypes().filter(t => t !== f.typ), others = shuffle((oth.length ? oth : Object.keys(D.wortarten).filter(t => t !== f.typ)).flatMap(t => shuffle(D.woerter[t]).slice(0, 6).map(w => ({ w, t })))).slice(0, LV().oth);
-    const spots = freeSpots(good.length + others.length, 11, 3);
+    const spots = freeSpots(good.length + others.length, 11, exOn('B') ? 3 : 0, REGIONS[f.typ]);
     spots.forEach((p, k) => { const d = k < good.length ? { word: good[k], typ: f.typ } : others[k - good.length] && { word: others[k - good.length].w, typ: others[k - good.length].t }; if (d) addClue(p.x, p.z, d, d.word); });
   }
   showScreen(null); $('#hud').classList.add('on'); ST.mode = 'play'; ST.paused = false;
   $('#hCase').textContent = 'FALL ' + (visCases().indexOf(i) + 1) + ' · ' + f.titel.toUpperCase();
-  updHud(); toast(f.typ === 'M' ? 'Finde die verschlüsselten Botschaften!' : f.typ === 'X' ? 'Untersuche alle Spuren!' : 'Sammle nur ' + D.wortarten[f.typ].mehrzahl + '!', 'Die Punkte auf der Karte zeigen die Spuren. Einige schwimmen auf dem Meer und im Lagunensee: Nimm ein Boot!');
+  updHud(); toast(f.typ === 'M' ? 'Finde die verschlüsselten Botschaften!' : f.typ === 'X' ? 'Untersuche alle Spuren!' : 'Sammle nur ' + D.wortarten[f.typ].mehrzahl + '!', (REGIONS[f.typ] && f.typ !== 'N' ? 'Die Spuren liegen diesmal: ' + REGIONS[f.typ][0] + '. Folge dem gelben Pfeil! ' : 'Die Punkte auf der Karte zeigen die Spuren. ') + (exOn('B') && f.typ !== 'M' ? 'Einige schwimmen auf dem Wasser: Nimm ein Boot!' : ''));
+  applyExtras(); { let c0 = null, bd = 1e9; clues.forEach(c => { const d = Math.hypot(c.position.x - ST.px, c.position.z - ST.pz); if (d < bd) { bd = d; c0 = c; } }); if (c0) ST.guide = { c: c0, t: 40 }; }
+  if (!store.tut) setTimeout(tutorial, 600);
   $('#help').style.opacity = 1; setTimeout(() => $('#help').style.opacity = 0, 9000);
 }
 function objText() {
@@ -1658,7 +1667,7 @@ function updHud() {
   $('#hObj').textContent = objText();
   $('#hBar').style.width = Math.min(100, (L.phase === 'witness' ? 100 : L.found / L.need * 100)) + '%';
   $('#hScore').textContent = L.score;
-  $('#hStreak').textContent = L.streak > 1 ? 'SERIE x' + L.streak : 'PUNKTE';
+  $('#hStreak').textContent = L.streak > 1 ? 'SERIE x' + L.streak : 'PUNKTE'; $('#hTaler').textContent = taler() + ' Taler';
 }
 let toastT = 0;
 function toast(a, b = '', col = '#fff') { const t = $('#toast'); t.innerHTML = '<span style="color:' + col + '">' + esc(a) + '</span>' + (b ? '<small>' + esc(b) + '</small>' : ''); t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -1668,15 +1677,7 @@ function collect(c) {
   const d = c.userData.data, f = L.f;
   if (f.typ === 'M') { openMorph(d.morph, () => { removeClue(c); afterFind(); }); return; }
   if (f.typ === 'X') { openClassify(d.word, d.typ, () => { removeClue(c); afterFind(); }); return; }
-  removeClue(c);
-  if (d.typ === f.typ) {
-    L.streak++; L.right++; L.found++; const p = 50 + Math.min(5, L.streak - 1) * 10; L.score += p; sGood();
-    toast('+' + p + ' · «' + d.word + '»', 'Richtig, das ist ' + art(d.typ) + '.', '#5ee38a');
-    afterFind();
-  } else {
-    L.streak = 0; L.wrong++; L.score = Math.max(0, L.score - LV().bad); sBad();
-    toast('Falsche Spur! −' + LV().bad, '«' + d.word + '» ist ' + art(d.typ) + '.' + (LV().hint ? ' Tipp: ' + f.probe : ''), '#ff7a7a'); updHud();
-  }
+  openCheck(c, d);
 }
 function removeClue(c) { scene.remove(c); clues.splice(clues.indexOf(c), 1); }
 function afterFind() {
@@ -1693,18 +1694,84 @@ function afterFind() {
   }
 }
 
+/* ---------------- Kurzes Tutorial beim ersten Fall ---------------- */
+function tutorial() {
+  if (ST.mode !== 'play' || ST.paused) return;
+  const pages = touch ? [
+    ['Laufen', 'Zieh links mit dem Daumen: nach vorn laufen, zur Seite drehen. Rechts wischen dreht die Sicht. RENNEN macht dich schneller.'],
+    ['Wörter prüfen', 'Lauf zu einem leuchtenden Wort. Dann entscheidest du: Gehört es zur gesuchten Wortart? «Probe zeigen» hilft dir.'],
+    ['Karte und Hilfe', 'Oben rechts siehst du die Minikarte mit allen Spuren. Der gelbe Pfeil zeigt zur nächsten Spur. Neben Passanten kannst du nach dem Weg FRAGEN.'],
+    ['Fahrzeuge', 'Steht ein Fahrzeug in der Nähe, erscheint ein Knopf zum Einsteigen. Halte dich an die Verkehrsregeln!']
+  ] : [
+    ['Laufen', 'W und S laufen vor und zurück, A und D drehen. Mit Shift rennst du. Mit der Maus ziehen dreht die Sicht.'],
+    ['Wörter prüfen', 'Lauf zu einem leuchtenden Wort. Dann entscheidest du: Gehört es zur gesuchten Wortart? «Probe zeigen» hilft dir.'],
+    ['Karte und Hilfe', 'Oben rechts siehst du die Minikarte, mit K die ganze Insel. Der gelbe Pfeil zeigt zur nächsten Spur. Neben Passanten fragst du mit F nach dem Weg.'],
+    ['Fahrzeuge', 'Mit F steigst du in Fahrzeuge ein und aus. Halte dich an die Verkehrsregeln! Alle Tasten findest du unter Pause (Esc).']
+  ];
+  let k = 0;
+  const show = () => {
+    dlg('<div class="mut">SO GEHT\'S · ' + (k + 1) + ' VON ' + pages.length + '</div><h2>' + pages[k][0] + '</h2><p style="font-size:19px;line-height:1.5">' + pages[k][1] + '</p><div class="row"><button id="tuNext">' + (k < pages.length - 1 ? 'Weiter' : 'Los geht\'s!') + '</button><button id="tuSkip" class="sec">Überspringen</button></div>');
+    $('#tuNext').onclick = () => { if (++k < pages.length) show(); else { store.tut = 1; save(); closeDlg(); } };
+    $('#tuSkip').onclick = () => { store.tut = 1; save(); closeDlg(); };
+    $('#tuNext').focus();
+  };
+  show();
+}
 /* ---------------- Dialoge ---------------- */
-function dlg(html) { ST.paused = true; $('#dlg').innerHTML = html; showScreen('sDlg'); }
-function closeDlg() { showScreen(null); ST.paused = false; last = performance.now(); }
+let ttsVoice = null;
+function speak(text) {
+  if (!('speechSynthesis' in window)) return; speechSynthesis.cancel();
+  if (!ttsVoice) { const vs = speechSynthesis.getVoices(); ttsVoice = vs.find(v => /de-CH/i.test(v.lang)) || vs.find(v => /^de/i.test(v.lang)) || null; }
+  const u = new SpeechSynthesisUtterance(text.replace(/[«»]/g, '"').replace(/\s+/g, ' ')); u.lang = ttsVoice ? ttsVoice.lang : 'de-DE'; if (ttsVoice) u.voice = ttsVoice; u.rate = .92; speechSynthesis.speak(u);
+}
+function readOut(el) { const c = el.cloneNode(true); c.querySelectorAll('button,.tts').forEach(b => b.remove()); speak(c.innerText); }
+function dlg(html) {
+  ST.paused = true; $('#dlg').innerHTML = html + '<button class="tts" aria-label="Vorlesen" title="Vorlesen">🔈</button>'; showScreen('sDlg');
+  $('#dlg .tts').onclick = () => readOut($('#dlg'));
+  if (store.tts) setTimeout(() => readOut($('#dlg')), 150);
+}
+function closeDlg() { if ('speechSynthesis' in window) speechSynthesis.cancel(); showScreen(null); ST.paused = false; last = performance.now(); }
+const PROBE = {
+  N: 'Artikelprobe: Passt der, die oder das davor (die Idee, der Hafen)? Dann ist es ein Nomen. Nomen schreibt man gross.',
+  V: 'Personalformprobe: Kannst du ich, du oder sie davorsetzen und das Wort verändern (ich renne, du rennst)? Dann ist es ein Verb.',
+  A: 'Steigerungsprobe: Kannst du das Wort steigern (schnell, schneller, am schnellsten) oder zwischen Artikel und Nomen stellen (das schnelle Velo)? Dann ist es ein Adjektiv.',
+  P: 'Ersatzprobe: Begleitet oder ersetzt das Wort ein Nomen (der Hund, er, mein Velo)? Dann ist es ein Pronomen. Auch Artikel gehören dazu.',
+  T: 'Unveränderlich-Probe: Kannst du das Wort weder konjugieren noch steigern noch mit einem Artikel brauchen (und, auf, sehr, heute)? Dann ist es eine Partikel.'
+};
+const WHY = {
+  N: w => 'Artikelprobe: «' + w + '» kann einen Artikel haben. Nomen schreibt man gross.',
+  V: w => 'Personalformprobe: «' + w + '» lässt sich konjugieren, zum Beispiel mit ich, du oder sie.',
+  A: w => 'Steigerungsprobe: «' + w + '» lässt sich steigern oder zwischen Artikel und Nomen stellen.',
+  P: w => '«' + w + '» begleitet oder ersetzt ein Nomen. Auch Artikel zählen zu den Pronomen.',
+  T: w => '«' + w + '» ist unveränderlich: nicht konjugierbar, nicht steigerbar, ohne Artikel.'
+};
+// Statistik pro Wortart: [richtig, falsch]
+function stat(t, ok) { if (!L || !t || !D.wortarten[t]) return; L.st = L.st || {}; const a = L.st[t] = L.st[t] || [0, 0]; a[ok ? 0 : 1]++; }
+function openCheck(c, d) {
+  const f = L.f, w = d.word; c.userData.skip = true;
+  if (ST.veh) { ST.veh.speed = 0; ST.veh.vx = ST.veh.vz = 0; }
+  dlg('<div class="mut">SPUR PRÜFEN</div><h2>Ist dieses Wort ' + esc(art(f.typ)) + '?</h2><div class="big">' + esc(w) + '</div><p class="small" id="pHelp" style="display:none">' + esc(PROBE[f.typ]) + '</p><div class="row" id="cBtns"><button id="cYes">Ja, einsammeln</button><button id="cNo" class="sec">Nein, liegen lassen</button><button id="cHelp" class="sec">Probe zeigen</button></div><div class="fb" id="fb"></div><div class="row" id="nx"></div>');
+  $('#cHelp').onclick = () => { $('#pHelp').style.display = ''; $('#cHelp').remove(); };
+  const done = (msg, col, next) => { $('#cBtns').remove(); $('#fb').innerHTML = '<span style="color:' + col + '">' + msg + '</span>'; $('#nx').innerHTML = '<button id="go">Weiter</button>'; $('#go').onclick = () => { closeDlg(); next(); }; $('#go').focus(); updHud(); };
+  $('#cYes').onclick = () => {
+    if (d.typ === f.typ) { stat(f.typ, true); L.streak++; L.right++; L.found++; const p = 50 + Math.min(5, L.streak - 1) * 10; L.score += p; addTaler(5); sGood(); removeClue(c); done('Richtig! +' + p + ' Punkte, +5 Taler. ' + esc(WHY[d.typ](w)), 'var(--ok)', afterFind); }
+    else { stat(d.typ, false); L.streak = 0; L.wrong++; L.score = Math.max(0, L.score - LV().bad); sBad(); removeClue(c); done('Falsche Spur! −' + LV().bad + '. «' + esc(w) + '» ist ' + esc(art(d.typ)) + '. ' + esc(WHY[d.typ](w)), '#ff8a8a', () => {}); }
+  };
+  $('#cNo').onclick = () => {
+    if (d.typ !== f.typ) { stat(d.typ, true); L.score += 10; sGood(); removeClue(c); done('Gut erkannt! +10. «' + esc(w) + '» ist ' + esc(art(d.typ)) + '. ' + esc(WHY[d.typ](w)), 'var(--ok)', () => {}); }
+    else { stat(f.typ, false); L.streak = 0; sBad(); done('Doch! «' + esc(w) + '» ist ' + esc(art(f.typ)) + '. ' + esc(WHY[f.typ](w)) + ' Die Spur bleibt liegen, du kannst sie nochmals prüfen.', '#ffc53d', () => {}); }
+  };
+  $('#cYes').focus();
+}
 const typeBtns = () => Object.entries(D.wortarten).filter(([k]) => waOn(k)).map(([k, v]) => '<button data-t="' + k + '" style="background:' + v.farbe + ';box-shadow:0 4px 0 #0005">' + v.name + '</button>').join('');
 
 function openClassify(word, typ, done) {
   dlg('<div class="mut">SPUR UNTERSUCHEN</div><h2>Welche Wortart ist das?</h2><div class="big">' + esc(word) + '</div><div class="types">' + typeBtns() + '</div><div class="fb" id="fb"></div><div class="row" id="nx"></div>');
   $('#dlg .types').onclick = e => {
     const b = e.target.closest('button[data-t]'); if (!b) return;
-    $('#dlg .types').onclick = null; const ok = b.dataset.t === typ; L.found++;
-    if (ok) { L.right++; L.streak++; const p = 60 + Math.min(5, L.streak - 1) * 10; L.score += p; sGood(); $('#fb').innerHTML = '<span style="color:var(--ok)">Richtig! +' + p + '</span>'; }
-    else { L.wrong++; L.streak = 0; sBad(); $('#fb').innerHTML = '<span style="color:#ff8a8a">Leider nicht. «' + esc(word) + '» ist ' + esc(art(typ)) + '.</span>'; }
+    $('#dlg .types').onclick = null; const ok = b.dataset.t === typ; L.found++; stat(typ, ok);
+    if (ok) { L.right++; L.streak++; const p = 60 + Math.min(5, L.streak - 1) * 10; L.score += p; addTaler(5); sGood(); $('#fb').innerHTML = '<span style="color:var(--ok)">Richtig! +' + p + '. ' + esc(WHY[typ](word)) + '</span>'; }
+    else { L.wrong++; L.streak = 0; sBad(); $('#fb').innerHTML = '<span style="color:#ff8a8a">Leider nicht. «' + esc(word) + '» ist ' + esc(art(typ)) + '. ' + esc(WHY[typ](word)) + '</span>'; }
     b.style.outline = '4px solid ' + (ok ? 'var(--ok)' : 'var(--bad)');
     $('#nx').innerHTML = '<button id="go">Weiter</button>'; $('#go').onclick = () => { closeDlg(); done(); }; $('#go').focus();
   };
@@ -1793,11 +1860,13 @@ function finish() {
   const findAcc = L.right / Math.max(1, L.right + L.wrong), interAcc = L.interMax ? L.inter / L.interMax : 1;
   const acc = f.typ === 'M' ? interAcc : (findAcc + interAcc) / 2;
   const stars = acc >= .9 ? 3 : acc >= .7 ? 2 : 1;
-  const p = prof(); const old = p.best[L.i]; p.best[L.i] = Math.max(old, L.score); p.stars[L.i] = Math.max(p.stars[L.i], stars); save();
+  const p = prof(); const old = p.best[L.i]; p.best[L.i] = Math.max(old, L.score); p.stars[L.i] = Math.max(p.stars[L.i], stars);
+  p.st = p.st || {}; Object.entries(L.st || {}).forEach(([t, [r, w]]) => { const a = p.st[t] = p.st[t] || [0, 0]; a[0] += r; a[1] += w; }); save(); addTaler(stars * 10);
+  $('#rCode').textContent = makeCode(p);
   ST.paused = true; ST.mode = 'result'; $('#hud').classList.remove('on'); clearClues(); sWin();
   $('#rTitle').textContent = L.i === NL - 1 ? 'Die grosse Akte ist geschlossen!' : f.boss ? 'Silbendieb überführt!' : 'Fall gelöst!';
   $('#rStars').innerHTML = '★'.repeat(stars) + '<i>' + '★'.repeat(3 - stars) + '</i>';
-  $('#rTab').innerHTML = [['Spuren richtig', L.right + ' von ' + (L.right + L.wrong)], ['Verhör', Math.round(interAcc * 100) + ' %'], ['Zeitbonus', '+' + timeBonus], ...(L.crashes ? [['Zusammenstösse', L.crashes + ' (−' + L.crashes * 20 + ')']] : []), ...(L.police ? [['Polizeikontrollen', L.police + ' (−' + L.fines + ')']] : []), ...(L.borrow ? [['Ausgeliehene Fahrzeuge', L.borrow + ' (−' + L.borrowPts + ')']] : []), ['Punkte', '<b>' + L.score + '</b>']].map(r => '<tr><td>' + r[0] + '</td><td class="r">' + r[1] + '</td></tr>').join('');
+  $('#rTab').innerHTML = [['Spuren richtig', L.right + ' von ' + (L.right + L.wrong)], ['Verhör', Math.round(interAcc * 100) + ' %'], ['Zeitbonus', '+' + timeBonus], ...(L.crashes ? [['Zusammenstösse', L.crashes + ' (−' + L.crashes * 20 + ')']] : []), ...(L.police ? [['Polizeikontrollen', L.police + ' (−' + L.fines + ')']] : []), ['Detektiv-Taler', taler() + ' (+' + stars * 10 + ' für die Sterne)'], ['Punkte', '<b>' + L.score + '</b>']].map(r => '<tr><td>' + r[0] + '</td><td class="r">' + r[1] + '</td></tr>').join('');
   $('#rBest').textContent = L.score > old ? 'Neuer Bestwert für diesen Fall!' : 'Dein Bestwert bleibt ' + old + ' Punkte.';
   $('#rNext').style.display = visCases().some(j => j > L.i) ? '' : 'none';
   showScreen('sResult');
@@ -1821,12 +1890,12 @@ $('#bStart').onclick = () => {
 };
 $('#bLoad').onclick = () => { $('#loadFb').textContent = ''; showScreen('sLoad'); };
 $('#bLoadGo').onclick = () => {
-  const wm = $('#iCode').value.trim().match(/^WA-([A-Za-z]+)(?:-([123]))?$/i);
-  if (wm && cleanWA(wm[1])) { store.wa = cleanWA(wm[1]) === WA_ALL ? '' : cleanWA(wm[1]); if (wm[2]) store.lvl = +wm[2]; save(); $('#iCode').value = ''; return prof() ? openCases() : openTitle(); }
+  const wm = $('#iCode').value.trim().match(/^WA-([A-Za-z]+)(?:-([123]))?(?:-O([A-Za-z]*))?$/i);
+  if (wm && cleanWA(wm[1])) { store.wa = cleanWA(wm[1]) === WA_ALL ? '' : cleanWA(wm[1]); if (wm[2]) store.lvl = +wm[2]; store.off = cleanEx(wm[3] || ''); save(); applyExtras(); $('#iCode').value = ''; return prof() ? openCases() : openTitle(); }
   const r = readCodes($('#iCode').value);
   if (!r.length) { $('#loadFb').textContent = 'Dieser Code ist ungültig. Bitte genau kopieren.'; return; }
   const c = r[0]; const id = newProfile(c.name, c.klasse); const p = store.profiles[id];
-  c.best.forEach((v, i) => p.best[i] = v); c.stars.forEach((v, i) => p.stars[i] = v); save(); openCases();
+  c.best.forEach((v, i) => p.best[i] = v); c.stars.forEach((v, i) => p.stars[i] = v); p.taler = c.taler; p.st = c.st; save(); openCases();
 };
 function openCases() {
   const p = prof(); if (!p) return openTitle();
@@ -1848,6 +1917,7 @@ function openBrief(i) {
   $('#bTitle').textContent = f.titel; $('#bStory').textContent = f.story; $('#bRule').textContent = f.regel; $('#bProbe').textContent = f.probe;
   const nd = needOf(f); $('#bSteps').textContent = 'Stufe ' + LV().name + '. ' + (f.typ === 'M' ? 'Ablauf: Finde ' + nd + ' verschlüsselte Botschaften in der Stadt und zerlege sie. Dann stellst du den Silbendieb.' : f.typ === 'X' ? 'Ablauf: Untersuche ' + nd + ' Spuren und bestimme jeweils die Wortart. Danach folgt das Schlussverhör.' : 'Ablauf: Lauf oder fahr durch die Stadt und sammle ' + nd + ' ' + D.wortarten[f.typ].mehrzahl + '. Falsche Wörter geben Abzug. Danach verhörst du ' + f.zeuge + '.');
   $('#bGo').onclick = () => startCase(i);
+  if (store.tts) setTimeout(() => readOut($('#sBrief .card')), 300);
   showScreen('sBrief');
 }
 $('#rAgain').onclick = () => openBrief(L.i);
@@ -1856,10 +1926,10 @@ $('#pause').onclick = () => { if (ST.mode === 'play') { ST.paused = true; showSc
 $('#bResume').onclick = () => { showScreen(null); ST.paused = false; last = performance.now(); };
 $('#bAbort').onclick = () => { clearClues(); openCases(); };
 // Rangliste
-function rankRows(list) {
+function rankRows(list, teach) {
   list.sort((a, b) => total(b) - total(a) || starsOf(b) - starsOf(a));
   if (!list.length) return '<p class="mut">Noch keine Einträge.</p>';
-  return '<table><tr><th>Rang</th><th>Name</th><th>Klasse</th><th class="r">Sterne</th><th class="r">Punkte</th></tr>' + list.map((p, i) => '<tr><td>' + (i + 1) + '.</td><td>' + esc(p.name) + '</td><td>' + esc(p.klasse) + '</td><td class="r">' + starsOf(p) + '</td><td class="r"><b>' + total(p) + '</b></td></tr>').join('') + '</table>';
+  return '<table><tr><th>Rang</th><th>Name</th><th>Klasse</th><th class="r">Sterne</th><th class="r">Punkte</th>' + (teach ? '<th>Übungsbedarf</th>' : '') + '</tr>' + list.map((p, i) => '<tr><td>' + (i + 1) + '.</td><td>' + esc(p.name) + '</td><td>' + esc(p.klasse) + '</td><td class="r">' + starsOf(p) + '</td><td class="r"><b>' + total(p) + '</b></td>' + (teach ? '<td class="small">' + (esc(needs(p).join(', ')) || '–') + '</td>' : '') + '</tr>').join('') + '</table>';
 }
 $('#bRank').onclick = () => { $('#rankDev').innerHTML = rankRows(Object.values(store.profiles)); $('#myCode').textContent = makeCode(prof()); $('#copyFb').textContent = ''; tab(0); showScreen('sRank'); };
 function tab(n) { $('#tDev').classList.toggle('off', n !== 0); $('#tCls').classList.toggle('off', n !== 1); $('#rankDev').style.display = n ? 'none' : ''; $('#rankCls').style.display = n ? '' : 'none'; }
@@ -1867,15 +1937,23 @@ $('#tDev').onclick = () => tab(0); $('#tCls').onclick = () => tab(1);
 async function copyText(t, fb) { try { await navigator.clipboard.writeText(t); fb.textContent = 'Kopiert!'; } catch (e) { fb.textContent = 'Bitte den Text markieren und kopieren.'; } }
 $('#bCopy').onclick = () => copyText($('#myCode').textContent, $('#copyFb'));
 // Lehrperson
-function teacherDraw() { $('#tTable').innerHTML = rankRows(Object.values(store.teacher)); waDraw(); }
+const needs = p => Object.entries(p.st || {}).filter(([t, [r, w]]) => r + w >= 3 && w / (r + w) >= .3).sort((a, b) => b[1][1] / (b[1][0] + b[1][1]) - a[1][1] / (a[1][0] + a[1][1])).map(([t, [r, w]]) => D.wortarten[t].mehrzahl + ' ' + Math.round(w / (r + w) * 100) + ' % falsch');
+function teacherDraw() {
+  const l = Object.values(store.teacher);
+  $('#tTable').innerHTML = rankRows(l, true);
+  const sum = {}; l.forEach(p => Object.entries(p.st || {}).forEach(([t, [r, w]]) => { const a = sum[t] = sum[t] || [0, 0]; a[0] += r; a[1] += w; }));
+  $('#tStat').innerHTML = Object.keys(sum).length ? '<h3 style="margin:14px 0 6px">Klasse: Fehlerquote pro Wortart</h3>' + Object.entries(D.wortarten).filter(([t]) => sum[t]).map(([t, v]) => { const [r, w] = sum[t], q = Math.round(w / Math.max(1, r + w) * 100); return '<div class="stb"><span>' + v.mehrzahl + '</span><i style="width:' + q + '%;background:' + v.farbe + '"></i><b>' + q + ' %</b><small>' + (r + w) + ' Antworten</small></div>'; }).join('') : '';
+  waDraw();
+}
 function waDraw() {
   const items = Object.entries(D.wortarten).map(([k, v]) => [k, v.mehrzahl, v.farbe]).concat([['M', 'Morpheme (Boss)', '#b26bff'], ['X', 'Finale (gemischt)', '#ff8a3d']]);
   $('#waBox').innerHTML = items.map(([k, n, c]) => '<label class="wa" style="border-color:' + c + '"><input type="checkbox" data-wa="' + k + '"' + (waOn(k) ? ' checked' : '') + '> ' + esc(n) + '</label>').join('');
-  const cur = store.wa || WA_ALL, lv = store.lvl || 2, link = location.href.split(/[?#]/)[0] + '?wortarten=' + cur + '&stufe=' + lv;
+  const cur = store.wa || WA_ALL, lv = store.lvl || 2, off = store.off || '', link = location.href.split(/[?#]/)[0] + '?wortarten=' + cur + '&stufe=' + lv + (off ? '&aus=' + off : '');
+  $('#exBox').innerHTML = [['F', 'Fliegen (Flugzeug, Helikopter, Fallschirm)'], ['B', 'Boote und Wörter auf dem Wasser'], ['P', 'Polizei-Verfolgungen'], ['A', 'Fahrzeuge ausleihen']].map(([k, n]) => '<label class="wa" style="border-color:#23d5ff"><input type="checkbox" data-ex="' + k + '"' + (exOn(k) ? ' checked' : '') + '> ' + n + '</label>').join('');
   document.querySelectorAll('#lvBox button').forEach(b => b.classList.toggle('on', +b.dataset.lv === lv));
   const framed = window.self !== window.top; // im Artifact stimmt die eigene Adresse nicht mit dem Link überein
   $('#waLinkRow').style.display = framed ? 'none' : ''; $('#waCopy').textContent = framed ? 'Code kopieren' : 'Link kopieren';
-  $('#waLink').textContent = link; $('#waCode').textContent = 'WA-' + cur + '-' + lv;
+  $('#waLink').textContent = link; $('#waCode').textContent = 'WA-' + cur + '-' + lv + (off ? '-O' + off : '');
   $('#waInfo').textContent = visCases().length + ' von ' + NL + ' Fällen sind eingeschaltet.' + (waOn('X') && selTypes().length < 2 ? ' Das Finale braucht mindestens zwei Wortarten.' : '');
 }
 $('#waBox').onchange = () => {
@@ -1883,6 +1961,7 @@ $('#waBox').onchange = () => {
   if (!v.replace(/[MX]/g, '') && !v.includes('M')) { $('#waInfo').textContent = 'Bitte mindestens eine Wortart oder die Morpheme wählen.'; return waDraw(); }
   store.wa = v === WA_ALL ? '' : v; save(); waDraw();
 };
+$('#exBox').onchange = () => { store.off = EX_ALL.split('').filter(k => !document.querySelector('#exBox input[data-ex="' + k + '"]').checked).join(''); save(); applyExtras(); waDraw(); };
 $('#lvBox').onclick = e => { const b = e.target.closest('[data-lv]'); if (!b) return; store.lvl = +b.dataset.lv; save(); waDraw(); };
 $('#waCopy').onclick = () => copyText(window.self !== window.top ? $('#waCode').textContent : $('#waLink').textContent, $('#waFb'));
 $('#bTeacher').onclick = () => { teacherDraw(); $('#tFb').textContent = ''; showScreen('sTeacher'); };
@@ -1891,7 +1970,7 @@ $('#tAdd').onclick = () => {
   $('#tFb').textContent = r.length ? r.length + ' Codes eingelesen.' : 'Keine gültigen Codes gefunden.'; $('#tCodes').value = ''; teacherDraw();
 };
 $('#tClear').onclick = () => { if ($('#tClear').dataset.sure) { store.teacher = {}; save(); teacherDraw(); $('#tClear').textContent = 'Liste leeren'; delete $('#tClear').dataset.sure; } else { $('#tClear').dataset.sure = 1; $('#tClear').textContent = 'Wirklich leeren?'; } };
-$('#tCopy').onclick = () => { const l = Object.values(store.teacher).sort((a, b) => total(b) - total(a)); copyText(l.map((p, i) => (i + 1) + '. ' + p.name + ' (' + p.klasse + '): ' + total(p) + ' Punkte, ' + starsOf(p) + ' Sterne').join('\n'), $('#tFb')); };
+$('#tCopy').onclick = () => { const l = Object.values(store.teacher).sort((a, b) => total(b) - total(a)); copyText(l.map((p, i) => (i + 1) + '. ' + p.name + ' (' + p.klasse + '): ' + total(p) + ' Punkte, ' + starsOf(p) + ' Sterne' + (needs(p).length ? ', Übungsbedarf: ' + needs(p).join(', ') : '')).join('\n'), $('#tFb')); };
 
 /* ---------------- Eingabe ---------------- */
 const keys = {}; let joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 }, runBtn = false, drag = null;
@@ -1932,9 +2011,14 @@ const bRun = $('#bRun'); bRun.addEventListener('touchstart', e => { runBtn = tru
 $('#bCar').addEventListener('click', () => toggleVeh());
 function toggleView() { ST.fp = !ST.fp; $('#bView').textContent = ST.fp ? 'Verfolger-Sicht' : 'Ich-Perspektive'; $('#bView').setAttribute('aria-pressed', ST.fp); tone(520, .06); }
 $('#bView').addEventListener('click', e => { e.stopPropagation(); toggleView(); });
+function applyExtras() {
+  vehicles.forEach(v => { if (v.cfg.air || v.cfg.water) v.root.visible = exOn(v.cfg.air ? 'F' : 'B'); });
+  HELIPADS.forEach(m => m.visible = exOn('F'));
+  if (!exOn('P') && typeof clearPolice === 'function') clearPolice();
+}
 function nearVeh() {
   let best = null, bd = 1e9;
-  for (const v of vehicles) { const d = Math.hypot(ST.px - v.x, ST.pz - v.z); if (d < v.cfg.near && d < bd) { bd = d; best = v; } }
+  for (const v of vehicles) { if ((v.cfg.air && !exOn('F')) || (v.cfg.water && !exOn('B'))) continue; const d = Math.hypot(ST.px - v.x, ST.pz - v.z); if (d < v.cfg.near && d < bd) { bd = d; best = v; } }
   return best;
 }
 function enterVeh(v) {
@@ -1964,24 +2048,26 @@ function leaveVeh(force) {
 }
 function toggleVeh() { if (ST.para) return; if (ST.veh) leaveVeh(); else { const v = nearVeh(); if (v) enterVeh(v); else { const t = nearTraffic(); if (t) borrowAsk(t); else { const o = nearPed(); if (o) askWay(o); } } } }
 /* ---------------- Fahrzeug ausleihen: freundlich fragen, mit Punkten danken ---------------- */
-const BORROW = { auto: 40, motorrad: 30, velo: 15, ebike: 20, scooter: 15 };
+const BORROW = { auto: 30, motorrad: 20, velo: 10, ebike: 15, scooter: 10 };
+const taler = () => (prof() && prof().taler) || 0;
+function addTaler(n) { const p = prof(); if (!p) return; p.taler = Math.max(0, (p.taler || 0) + n); save(); const e = $('#hTaler'); if (e) e.textContent = p.taler + ' Taler'; }
 const walkers = [];
 function nearTraffic() {
-  if (ST.veh || ST.mode !== 'play' || !L || !L.f) return null; let best = null, bd = 1e9;
+  if (ST.veh || ST.mode !== 'play' || !L || !L.f || !exOn('A')) return null; let best = null, bd = 1e9;
   for (const v of traffic) { const d = Math.hypot(ST.px - v.x, ST.pz - v.z); if (d < v.cfg.near + .8 && Math.abs(v.speed) < 1.5 && d < bd) { bd = d; best = v; } }
   return best;
 }
 function borrowAsk(v) {
-  const cost = BORROW[v.type], nm = v.cfg.name, ok = L.score >= cost, art = v.type === 'auto' || v.type === 'motorrad' || v.type === 'velo' ? 'Ihr' : 'Ihren';
+  const cost = BORROW[v.type], nm = v.cfg.name, ok = taler() >= cost, art = v.type === 'auto' || v.type === 'motorrad' || v.type === 'velo' ? 'Ihr' : 'Ihren';
   v.speed = 0; tone(660, .08); tone(880, .1, 'sine', .06, .09);
-  dlg('<div class="mut">FAHRZEUG AUSLEIHEN</div><h2>Detektiv-Einsatz!</h2><div class="quote">«Grüezi! Ich ermittle für die Palmhafen-Akten. Darf ich ' + art + ' ' + esc(nm) + ' kurz ausleihen? Als Dankeschön bekommen Sie ' + cost + ' Punkte von meinem Konto.»</div>' +
-    (ok ? '<p>Die Person überlegt kurz und lächelt: <b>«Für die Detektivarbeit gerne! Stellen Sie es einfach irgendwo ab, ich hole es dann.»</b></p><div class="row"><button id="bwYes">Ausleihen (−' + cost + ' Punkte)</button><button id="bwNo" class="sec">Lieber nicht</button></div>'
-      : '<p>«Tut mir leid, dafür brauchst du <b>' + cost + ' Punkte</b>. Du hast erst ' + L.score + '. Untersuche zuerst ein paar Spuren!»</p><div class="row"><button id="bwNo">Okay</button></div>'));
+  dlg('<div class="mut">FAHRZEUG AUSLEIHEN</div><h2>Detektiv-Einsatz!</h2><div class="quote">«Grüezi! Ich ermittle für die Palmhafen-Akten. Darf ich ' + art + ' ' + esc(nm) + ' kurz ausleihen? Als Dankeschön bekommen Sie ' + cost + ' Detektiv-Taler.»</div>' +
+    (ok ? '<p>Die Person überlegt kurz und lächelt: <b>«Für die Detektivarbeit gerne! Stellen Sie es einfach irgendwo ab, ich hole es dann.»</b></p><div class="row"><button id="bwYes">Ausleihen (−' + cost + ' Taler)</button><button id="bwNo" class="sec">Lieber nicht</button></div>'
+      : '<p>«Tut mir leid, dafür brauchst du <b>' + cost + ' Detektiv-Taler</b>. Du hast erst ' + taler() + '. Für jede richtige Spur bekommst du 5 Taler!»</p><div class="row"><button id="bwNo">Okay</button></div>'));
   $('#bwNo').onclick = () => closeDlg();
   if (ok) { $('#bwYes').onclick = () => { closeDlg(); borrowDo(v, cost); }; $('#bwYes').focus(); } else $('#bwNo').focus();
 }
 function borrowDo(v, cost) {
-  L.score -= cost; L.borrow = (L.borrow || 0) + 1; L.borrowPts = (L.borrowPts || 0) + cost; updHud();
+  addTaler(-cost); L.borrow = (L.borrow || 0) + 1; updHud();
   traffic.splice(traffic.indexOf(v), 1);
   // Fahrerin oder Fahrer steigt aus, geht aufs Trottoir und winkt
   let drv = v.rider; if (drv) v.lean.remove(drv); else drv = citizen(); scene.add(drv);
@@ -1992,7 +2078,7 @@ function borrowDo(v, cost) {
   v.seat = v.type === 'auto' ? (v.style === 'cabrio' ? [.48, .22, -.4] : [.48, -.32, -.3]) : v.cfg.seat;
   v.showRider = v.type !== 'auto' || v.style === 'cabrio'; v.borrowed = true; v.ph = 0;
   v.root.visible = true; vehicles.push(v); enterVeh(v); sGood();
-  toast('Danke fürs Ausleihen!', v.cfg.name + ' gegen ' + cost + ' Punkte geliehen. Einfach irgendwo abstellen.', '#5ee38a');
+  toast('Danke fürs Ausleihen!', v.cfg.name + ' gegen ' + cost + ' Taler geliehen. Einfach irgendwo abstellen.', '#5ee38a');
 }
 // Ausgeliehenes Fahrzeug geht zurück in den Verkehr, wenn du weit weg bist
 function returnBorrowed(v, P) {
@@ -2135,6 +2221,14 @@ function updateWalkers(dt) {
     if (w.t > 9) { scene.remove(w.m); if (w.v.rider !== w.m) w.v.driverGone = true; walkers.splice(i, 1); }
   }
 }
+function optUI() {
+  ['#tTts', '#tTts2'].forEach(id => { const e = $(id); if (e) { e.textContent = 'Vorlesen: ' + (store.tts ? 'an' : 'aus'); e.classList.toggle('off', !store.tts); } });
+  ['#tLow', '#tLow2'].forEach(id => { const e = $(id); if (e) { e.textContent = 'Grafik: ' + (store.low ? 'einfach' : 'schön'); e.classList.toggle('off', !!store.low); } });
+}
+['#tTts', '#tTts2'].forEach(id => $(id).addEventListener('click', () => { store.tts = !store.tts; save(); optUI(); if (store.tts) speak('Vorlesen ist eingeschaltet.'); }));
+['#tLow', '#tLow2'].forEach(id => $(id).addEventListener('click', () => { store.low = !store.low; save(); optUI(); toast('Grafik: ' + (store.low ? 'einfach' : 'schön'), 'Die Seite lädt neu, dein Spielstand bleibt erhalten.'); setTimeout(() => location.reload(), 900); }));
+$('#bBriefTts').addEventListener('click', () => readOut($('#sBrief .card')));
+optUI();
 function sndUI() {
   const a = store.snd.music, b = store.snd.sfx;
   $('#bSound').textContent = a || b ? '🔊' : '🔇';
@@ -2313,7 +2407,7 @@ function update(dt) {
 
   // Spuren
   const pr = ST.veh ? ST.veh.cfg.hit : 2.3;
-  if (!(ST.py > 3)) for (const c of clues) { if (Math.hypot(c.position.x - ST.px, c.position.z - ST.pz) < pr) { if (ST.veh) ST.veh.speed *= .3; collect(c); break; } }
+  if (!(ST.py > 3)) for (const c of clues) { const dd = Math.hypot(c.position.x - ST.px, c.position.z - ST.pz); if (c.userData.skip) { if (dd > pr + 4) c.userData.skip = false; continue; } if (dd < pr) { if (ST.veh) ST.veh.speed *= .3; collect(c); break; } }
   if (L && L.phase === 'witness' && npc && !(ST.py > 3) && Math.hypot(npc.position.x - ST.px, npc.position.z - ST.pz) < (ST.veh ? 5 : 3.5)) { L.phase = 'talk'; if (ST.veh) ST.veh.speed = 0; openWitness(); }
 }
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
@@ -2323,6 +2417,7 @@ function animateWorld(dt) {
   const p = waterGeo.attributes.position, a = p.array;
   for (let i = 0; i < a.length; i += 3) a[i + 1] = wBase[i + 1] + Math.sin(wBase[i] * .08 + time * 1.3) * .35 + Math.cos(wBase[i + 2] * .11 + time * .9) * .3;
   p.needsUpdate = true;
+  if (frameN % 12 === 0 && ST.mode === 'play') clues.map(c => [c, (c.position.x - ST.px) ** 2 + (c.position.z - ST.pz) ** 2]).sort((a, b) => a[1] - b[1]).forEach(([c], i) => { c.userData.sp.visible = i < 8 || (ST.guide && ST.guide.c === c); });
   clues.forEach(c => { const u = c.userData; u.t += dt; u.sp.position.y = 2.7 + Math.sin(u.t * 2) * .25; const dk = Math.min(3, Math.max(1, cam.position.distanceTo(c.position) / 30)); u.sp.scale.set(5.4 * dk, 1.9 * dk, 1); u.ring.scale.setScalar(1 + Math.sin(u.t * 3) * .08); if (u.wet) c.position.y = .35 + Math.sin(u.t * 1.7) * .2; });
   gulls.forEach(g => { const u = g.userData; u.a += dt * u.s; g.position.set(u.cx + Math.cos(u.a) * u.r, u.h + Math.sin(u.a * 3) * 1.5, u.cz + Math.sin(u.a) * u.r); g.rotation.y = -u.a; const f = Math.sin(time * 6 + u.r) * .5; u.w1.rotation.z = f; u.w2.rotation.z = -f; });
   if (npc) { npc.rotation.y += angDiff(Math.atan2(ST.px - npc.position.x, ST.pz - npc.position.z), npc.rotation.y) * Math.min(1, dt * 3); }

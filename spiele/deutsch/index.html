@@ -51,9 +51,12 @@ input,textarea{font:700 16px Nunito,sans-serif;color:#fff;background:#120a28;bor
 .obj .t{font:900 12px Nunito;color:var(--sun)}.obj .m{font-family:'Lilita One';font-size:clamp(17px,2.4vw,22px);line-height:1.1}
 .bar{height:8px;border-radius:5px;background:#3a2a6e;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pink),var(--sun));transition:width .3s}
 .score{position:absolute;right:max(12px,env(safe-area-inset-right));top:178px;text-align:right;font-family:'Lilita One';font-size:30px;text-shadow:0 3px 0 #000a}
-.score small{display:block;font:900 13px Nunito;color:var(--sun)}
+.score small{display:block;font:900 13px Nunito;color:var(--sun)}.score .taler{color:#ffe9a8;font-size:12px;margin-top:2px}
+.tts{position:absolute;right:12px;top:12px;width:44px;height:44px;padding:0;border-radius:50%;background:#3a2a6e;box-shadow:0 3px 0 #24184a;font-size:20px}#dlg,#sBrief .card{position:relative}
+.stb{display:grid;grid-template-columns:110px 1fr 54px 110px;align-items:center;gap:8px;margin:4px 0}.stb i{display:block;height:14px;border-radius:7px;min-width:3px}.stb small{color:#c9bde8}
+.code.big{font-size:15px;word-break:break-all;background:#f6ecd8;color:#2a1b4a;border-radius:12px;padding:10px;margin:8px 0}
 #mini{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:156px;height:156px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 3px var(--pink),0 8px 20px #0007;background:#1b1036}
-#toast{position:absolute;left:50%;top:14%;transform:translateX(-50%);font-family:'Lilita One';font-size:clamp(20px,3.4vw,32px);text-align:center;text-shadow:0 3px 0 #000b;opacity:0;transition:opacity .25s;width:min(90vw,640px)}
+#toast{position:absolute;left:50%;top:14%;transform:translateX(-50%);background:#1b1036d9;border-radius:18px;padding:8px 16px 10px;pointer-events:none;font-family:'Lilita One';font-size:clamp(20px,3.4vw,32px);text-align:center;text-shadow:0 3px 0 #000b;opacity:0;transition:opacity .25s;width:min(90vw,640px)}
 #toast.on{opacity:1}#toast small{display:block;font:800 16px Nunito;text-shadow:0 2px 0 #000b}
 #arrow{position:absolute;width:46px;height:46px;margin:-23px;display:none}
 @keyframes shake{0%,100%{transform:none}20%{transform:translate(-9px,4px)}40%{transform:translate(8px,-5px)}60%{transform:translate(-6px,3px)}80%{transform:translate(4px,-2px)}}#game.shake{animation:shake .45s}
@@ -74,7 +77,7 @@ ul.rules{text-align:left;line-height:1.5;padding-left:22px}ul.rules li{margin:8p
 #joyb{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid #fff8;background:#fff2;display:none;margin:-60px}
 #joyk{position:absolute;width:52px;height:52px;border-radius:50%;background:#fffd;margin:-26px;display:none}
 .tbtn{position:absolute;pointer-events:auto;width:74px;height:74px;border-radius:50%;padding:0;font:900 14px Nunito}
-#bRun{right:22px;bottom:30px}#bUp{right:22px;bottom:122px;background:#5ee38a;box-shadow:0 4px 0 #2e9a58;display:none}#bCar{right:108px;bottom:22px;background:#11a9cf;box-shadow:0 4px 0 #0a6d86;display:none}
+#bRun{right:22px;bottom:30px}#bUp{right:194px;bottom:30px;background:#5ee38a;box-shadow:0 4px 0 #2e9a58;display:none}#bCar{right:108px;bottom:22px;background:#11a9cf;box-shadow:0 4px 0 #0a6d86;display:none}
 #carHint{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:#11a9cf;border-radius:12px;padding:8px 14px;font-weight:900;display:none}
 /* Dialoge */
 .quote{background:#f6ecd8;color:#2a1b4a;border-radius:16px;padding:16px;margin:14px 0;font-size:clamp(18px,2.8vw,24px);line-height:1.9}
@@ -102,7 +105,8 @@ table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:8px 6px;
 .typechips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.typechips span{font:900 13px Nunito;border-radius:8px;padding:3px 9px;color:#1b1036}
 claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nunito,sans-serif}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:50;background:var(--bg);font-family:'Lilita One';font-size:28px}
-@media(max-width:600px){#bMap{top:200px}#wanted{top:auto;bottom:190px;font-size:22px;padding:2px 12px 4px}#bView{top:104px}#bSound{top:150px}#mini{width:112px;height:112px}.score{top:132px;font-size:24px}#pause{top:186px}.obj{max-width:52vw;padding:8px 10px 10px}}
+@media(max-width:600px){#bMap{top:200px}#wanted{top:auto;bottom:190px;font-size:22px;padding:2px 12px 4px}#bView{top:104px}#bSound{top:150px}#mini{width:112px;height:112px}.score{top:132px;font-size:24px}#pause{top:208px}.obj{max-width:52vw;padding:8px 10px 10px}}
+@media(max-height:500px){#mini{width:104px;height:104px}.score{top:122px;font-size:22px}.score small{font-size:11px}#pause{top:200px;width:40px;height:40px}.tbtn{width:62px;height:62px;font-size:11px}#bRun{right:16px;bottom:18px}#bCar{right:88px;bottom:14px}#bUp{right:160px;bottom:18px}#toast{top:6%;font-size:20px}#toast small{font-size:13px}.obj{padding:6px 10px 8px}#carHint{bottom:84px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -114,7 +118,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
 <div id="hud">
   <div class="obj"><div class="t" id="hCase">FALL 1</div><div class="m" id="hObj">Finde 8 Nomen</div><div class="bar"><i id="hBar"></i></div></div>
   <canvas id="mini" width="312" height="312"></canvas>
-  <div class="score"><span id="hScore">0</span><small id="hStreak">PUNKTE</small></div>
+  <div class="score"><span id="hScore">0</span><small id="hStreak">PUNKTE</small><small class="taler" id="hTaler">0 Taler</small></div>
   <button id="pause" aria-label="Pause">II</button>
   <button id="bView" aria-pressed="false">Ich-Perspektive</button>
   <button id="bSound" class="snd" aria-label="Ton an oder aus">🔊</button>
@@ -123,7 +127,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <div id="toast"></div>
   <div id="wanted"></div>
   <div id="bigmap"><canvas id="bmC"></canvas></div>
-  <div id="help">W/S: vor und zurück · A/D oder Maus ziehen: drehen · Shift: rennen · F: Fahrzeug · V: Ich-Perspektive · K: Karte · M: Ton · Esc: Pause<br>Im Fahrzeug: Maus halten = Gas, ziehen = lenken, rechte Maustaste oder S = Bremse, Leertaste = Handbremse zum Driften, H = Hupe</div>
+  <div id="help">W/S laufen · A/D drehen · Shift rennen · F einsteigen, ausleihen oder fragen · K Karte · Esc Pause mit allen Tasten</div>
   <div id="carHint">Fahrzeug in der Nähe: F drücken</div>
   <div class="touch"><div id="joy"></div><div id="joyb"></div><div id="joyk"></div>
     <button class="tbtn" id="bUp">HOCH</button><button class="tbtn" id="bRun">RENNEN</button><button class="tbtn" id="bCar">AUTO</button></div>
@@ -138,7 +142,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <div class="row" style="margin-top:8px"><input id="iKlasse" maxlength="16" placeholder="Klasse, z. B. 6b" aria-label="Klasse"></div>
   <div class="row" style="margin-top:14px"><button id="bStart">Neue Detektivakte anlegen</button></div>
   <div class="row" style="margin-top:16px"><button class="sec" id="bLoad">Spielstand mit Code laden</button><button class="sec" id="bTeacher">Für Lehrpersonen</button><claude-share></claude-share></div>
-  <div class="sndrow"><button class="sec" id="tMus2">Musik: an</button><button class="sec" id="tSfx2">Geräusche: an</button></div>
+  <div class="sndrow"><button class="sec" id="tMus2">Musik: an</button><button class="sec" id="tSfx2">Geräusche: an</button><button class="sec" id="tTts2">Vorlesen: aus</button><button class="sec" id="tLow2">Grafik: schön</button></div>
   <p class="mut small" id="saveWarn" style="display:none">Dieser Browser kann nichts speichern. Notiere am Schluss deinen Punkte-Code!</p>
 </div></section>
 
@@ -160,7 +164,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
 
 <!-- Briefing -->
 <section class="scr" id="sBrief"><div class="card">
-  <div class="mut" id="bNum">FALL 1</div><h2 id="bTitle" style="font-size:clamp(28px,5vw,42px);margin:4px 0 10px">Titel</h2>
+  <button class="tts" id="bBriefTts" aria-label="Vorlesen" title="Vorlesen">🔈</button><div class="mut" id="bNum">FALL 1</div><h2 id="bTitle" style="font-size:clamp(28px,5vw,42px);margin:4px 0 10px">Titel</h2>
   <p id="bStory"></p>
   <div class="quote" style="line-height:1.5;font-size:18px"><b id="bRule"></b><br><span id="bProbe"></span></div>
   <p class="mut small" id="bSteps"></p>
@@ -173,8 +177,8 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
 <!-- Pause -->
 <section class="scr" id="sPause"><div class="card">
   <h2>Pause</h2>
-  <p class="mut">Laptop: W/S oder Pfeil hoch/runter laufen, A/D oder Pfeil links/rechts drehen, Maus ziehen dreht ebenfalls, Shift rennen, F steigt auf ein Fahrzeug (Auto, Töff, Velo, E-Bike, E-Scooter) oder wieder ab, im Fahrzeug lenkst du auch mit der Maus (linke Taste halten = Gas, ziehen = lenken, rechte Taste = Bremse), die Leertaste ist die Handbremse zum Driften, H hupt oder klingelt, V wechselt in die Ich-Perspektive, K öffnet die Inselkarte. Am Flugplatz und am Strand stehen Flugzeug und Helikopter: Leertaste steigt, Shift sinkt, W gibt Gas (das Flugzeug hebt ab Tempo 20 ab). Drückst du in der Luft F, springst du mit dem Fallschirm ab. Neben Passanten fragst du mit F nach dem Weg zum nächsten Wort. M schaltet den Ton aus.<br>Tablet und Handy: links ziehen zum Laufen und Drehen, rechts wischen zum Drehen. Der Knopf oben links wechselt die Perspektive. Steht ein Fahrzeug in der Nähe, erscheint unten rechts ein Knopf zum Aufsteigen. Im Fahrzeug wird RENNEN zur BREMSE: in der Kurve gedrückt halten zum Driften. Fahrzeug ausleihen: Stell dich vor ein Auto oder neben einen Töff oder ein Velo, das anhält, und drücke F (oder AUSLEIHEN). Fragst du freundlich und hast genug Punkte, steigt die Person aus und leiht es dir als Dank für Punkte (Auto 40, Töff 30, Velo und Scooter 15, E-Bike 20). Ohne Gewalt, kein Diebstahl. Achtung im Verkehr: Ein Zusammenstoss kostet 20 Punkte. Wer bei Rot fährt, zu schnell ist, links fährt oder mit dem Auto auf die Promenade fährt, wird von der Polizei gesucht (Fahndungsstufe mit Sternen). Häng sie ab, indem du ausser Sichtweite bleibst, oder halte an und lass dich kontrollieren.</p>
-  <div class="sndrow"><button class="sec" id="tMus">Musik: an</button><button class="sec" id="tSfx">Geräusche: an</button></div>
+  <p class="mut">Laptop: W/S oder Pfeil hoch/runter laufen, A/D oder Pfeil links/rechts drehen, Maus ziehen dreht ebenfalls, Shift rennen, F steigt auf ein Fahrzeug (Auto, Töff, Velo, E-Bike, E-Scooter) oder wieder ab, im Fahrzeug lenkst du auch mit der Maus (linke Taste halten = Gas, ziehen = lenken, rechte Taste = Bremse), die Leertaste ist die Handbremse zum Driften, H hupt oder klingelt, V wechselt in die Ich-Perspektive, K öffnet die Inselkarte. Am Flugplatz und am Strand stehen Flugzeug und Helikopter: Leertaste steigt, Shift sinkt, W gibt Gas (das Flugzeug hebt ab Tempo 20 ab). Drückst du in der Luft F, springst du mit dem Fallschirm ab. Neben Passanten fragst du mit F nach dem Weg zum nächsten Wort. M schaltet den Ton aus.<br>Tablet und Handy: links ziehen zum Laufen und Drehen, rechts wischen zum Drehen. Der Knopf oben links wechselt die Perspektive. Steht ein Fahrzeug in der Nähe, erscheint unten rechts ein Knopf zum Aufsteigen. Im Fahrzeug wird RENNEN zur BREMSE: in der Kurve gedrückt halten zum Driften. Fahrzeug ausleihen: Stell dich vor ein Auto oder neben einen Töff oder ein Velo, das anhält, und drücke F (oder AUSLEIHEN). Fragst du freundlich und hast genug Detektiv-Taler, steigt die Person aus und leiht es dir (Auto 30, Töff 20, E-Bike 15, Velo und Scooter 10 Taler). Taler bekommst du für richtige Spuren und für Sterne. Am Steg und am Lagunensee liegen Jetski, Ruderboot, Pedalo, Tretboot und Yacht: Damit erreichst du Wörter auf dem Wasser. Ohne Gewalt, kein Diebstahl. Achtung im Verkehr: Ein Zusammenstoss kostet 20 Punkte. Wer bei Rot fährt, zu schnell ist, links fährt oder mit dem Auto auf die Promenade fährt, wird von der Polizei gesucht (Fahndungsstufe mit Sternen). Häng sie ab, indem du ausser Sichtweite bleibst, oder halte an und lass dich kontrollieren.</p>
+  <div class="sndrow"><button class="sec" id="tMus">Musik: an</button><button class="sec" id="tSfx">Geräusche: an</button><button class="sec" id="tTts">Vorlesen: aus</button><button class="sec" id="tLow">Grafik: schön</button></div>
   <div class="row"><button id="bResume">Weiterspielen</button><button class="sec" id="bAbort">Fall abbrechen</button></div>
 </div></section>
 
@@ -184,6 +188,8 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <div class="stars" id="rStars"></div>
   <table id="rTab"></table>
   <p class="mut small" id="rBest" style="text-align:center"></p>
+  <p class="small" style="text-align:center;margin:10px 0 0"><b>Dein Punkte-Code</b> (für die Lehrperson und zum Weiterspielen auf einem anderen Gerät). Schreib ihn ab oder mach ein Foto:</p>
+  <div class="code big" id="rCode"></div>
   <div class="row" style="justify-content:center"><button id="rNext">Nächster Fall</button><button class="sec" id="rAgain">Nochmals</button><button class="sec" data-go="sCases">Zur Akte</button></div>
 </div></section>
 
@@ -208,6 +214,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <div class="row" style="margin-top:10px"><button id="tAdd">Codes einlesen</button><button class="cy" id="tCopy">Rangliste kopieren</button><button class="sec" id="tClear">Liste leeren</button><button class="sec" data-go="sTitle">Zurück</button></div>
   <div class="fb" id="tFb"></div>
   <div id="tTable"></div>
+  <div id="tStat"></div>
   <h2 style="margin-top:22px">Wortarten und Schwierigkeit</h2>
   <p class="mut">Wähle, was deine Klasse üben soll. Das Spiel zeigt dann nur diese Fälle, und im Finale kommen nur diese Wortarten vor. Damit die Auswahl auch auf den Geräten der Kinder gilt, geben die Kinder den Klassen-Code einmal unter «Spielstand mit Code laden» ein (oder du gibst ihnen den Klassen-Link, falls angezeigt).</p>
   <div id="waBox" class="waBox"></div>
@@ -215,6 +222,9 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <h3 style="margin:14px 0 6px">Schwierigkeit</h3>
   <div class="row" id="lvBox"><button class="sec lv" data-lv="1">Leicht</button><button class="sec lv" data-lv="2">Mittel</button><button class="sec lv" data-lv="3">Schwer</button></div>
   <p class="small mut">Leicht: 6 Wörter pro Fall, kleiner Abzug, Tipp bei Fehlern, 2 Verhörsätze, langsamere Polizei. Mittel: 8 Wörter, 3 Sätze. Schwer: 10 Wörter, mehr falsche Spuren, grösserer Abzug, 4 Sätze, schnellere Polizei.</p>
+  <h3 style="margin:14px 0 6px">Zusatzfunktionen</h3>
+  <p class="small mut">Wenn die Kinder sich zu sehr ablenken lassen, schalte hier Teile aus. Die Auswahl steckt ebenfalls im Klassen-Code.</p>
+  <div id="exBox" class="waBox"></div>
   <p class="small"><span id="waLinkRow">Klassen-Link: <code id="waLink" style="word-break:break-all"></code><br></span>Klassen-Code: <b id="waCode" style="font-size:20px"></b></p>
   <div class="row"><button class="cy" id="waCopy">Link kopieren</button></div>
   <div class="fb" id="waFb"></div>
