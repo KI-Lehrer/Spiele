@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Die Palmhafen-Akten</title>
+<meta name="claude:search" content="Ein 3D-Detektivspiel im Browser zu den Wortarten für die 5. und 6. Klasse. Man läuft oder fährt durch eine sonnige Küstenstadt bei Sonnenuntergang, sammelt Wörter als Spuren, verhört Zeugen und zerlegt Wörter in Morpheme. Open-World-Stil von oben hinter der Figur, mit Punkten, Sternen und Klassen-Rangliste.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sonniger Krimi für Kinder, verspielt, nie bedrohlich
+   IDEA: eine Fallakte aus einem Detektivbüro am Meer bei Sonnenuntergang
+   PICTURE: die 3D-Küstenstadt selbst, bildschirmfüllend
+   COLOUR and TYPE: Violett-Nacht, Sonnenuntergangs-Pink, Cyan-Neon; Lilita One + Nunito
+   LAYOUT: Spiel im Vollbild, Panels schweben als Akten-Karten darüber */
+:root{--bg:#1b1036;--panel:rgba(27,16,54,.92);--ink:#fff;--pink:#ff5fa2;--cyan:#23d5ff;--sun:#ffb347;--mut:#c9b8ff;--ok:#5ee38a;--bad:#ff5a5a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:600 16px/1.45 Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#game{position:fixed;inset:0}#game canvas{display:block;width:100%;height:100%}
+h1,h2,h3,.lil{font-family:'Lilita One',Nunito,sans-serif;font-weight:400;letter-spacing:.01em;margin:0;line-height:1.05}
+button{font:800 16px Nunito,sans-serif;color:#fff;background:var(--pink);border:0;border-radius:14px;min-height:46px;padding:10px 18px;cursor:pointer;box-shadow:0 4px 0 #b8306b;transition:transform .08s}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #b8306b}
+button.sec{background:#3a2a6e;box-shadow:0 4px 0 #24184a}
+button.cy{background:#11a9cf;box-shadow:0 4px 0 #0a6d86}
+button:disabled{opacity:.45;pointer-events:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+input,textarea{font:700 16px Nunito,sans-serif;color:#fff;background:#120a28;border:2px solid #4b3a86;border-radius:12px;padding:11px 12px;width:100%;user-select:text;-webkit-user-select:text}
+.scr{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px 16px;z-index:20;overflow:auto}
+.scr.on{display:flex}
+.card{background:var(--panel);border:2px solid #4b3a86;border-radius:22px;padding:clamp(18px,3vw,30px);width:min(640px,100%);box-shadow:0 20px 60px rgba(0,0,0,.45);max-height:calc(100dvh - 32px);overflow:auto}
+.card.wide{width:min(900px,100%)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut)}.small{font-size:14px}
+.logo{font-family:'Lilita One';font-size:clamp(40px,8vw,76px);line-height:.95;color:#fff;text-shadow:0 4px 0 #b8306b,0 0 30px rgba(255,95,162,.6)}
+.logo span{color:var(--cyan);text-shadow:0 4px 0 #0a6d86,0 0 30px rgba(35,213,255,.6)}
+.sub{font-family:'Lilita One';font-size:22px;color:var(--sun);margin:6px 0 18px}
+.prof{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.prof button{background:#2b1d58;box-shadow:0 4px 0 #170f33;min-height:40px;padding:6px 14px;font-size:15px}
+.cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:12px;margin:16px 0}
+.case{position:relative;text-align:left;background:#f6ecd8;color:#2a1b4a;border-radius:6px 16px 16px 16px;padding:14px 14px 12px;box-shadow:0 5px 0 #b9a27d;min-height:132px;display:flex;flex-direction:column;gap:4px}
+.case:before{content:'';position:absolute;top:-10px;left:0;width:44%;height:12px;background:#f6ecd8;border-radius:8px 8px 0 0}
+.case .n{font:900 13px Nunito;color:#8a6f4a}.case h3{font-size:20px}.case .st{margin-top:auto;font-size:20px;color:#e0a100;letter-spacing:2px}.case .st i{font-style:normal;color:#d8c9ad}
+.case .tag{display:inline-block;align-self:flex-start;font:900 12px Nunito;color:#fff;border-radius:8px;padding:2px 8px}
+.case.lock{filter:grayscale(1) brightness(.6);pointer-events:none}
+.case.boss{background:#ffe0ef;box-shadow:0 5px 0 #c98aa8}.case.boss:before{background:#ffe0ef}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+#hud.on{display:block}
+.obj{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));background:var(--panel);border-radius:16px;padding:10px 14px 12px;border-left:6px solid var(--pink);max-width:min(330px,58vw)}
+.obj .t{font:900 12px Nunito;color:var(--sun)}.obj .m{font-family:'Lilita One';font-size:clamp(17px,2.4vw,22px);line-height:1.1}
+.bar{height:8px;border-radius:5px;background:#3a2a6e;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pink),var(--sun));transition:width .3s}
+.score{position:absolute;right:max(12px,env(safe-area-inset-right));top:178px;text-align:right;font-family:'Lilita One';font-size:30px;text-shadow:0 3px 0 #000a}
+.score small{display:block;font:900 13px Nunito;color:var(--sun)}
+#mini{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:156px;height:156px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 3px var(--pink),0 8px 20px #0007;background:#1b1036}
+#toast{position:absolute;left:50%;top:14%;transform:translateX(-50%);font-family:'Lilita One';font-size:clamp(20px,3.4vw,32px);text-align:center;text-shadow:0 3px 0 #000b;opacity:0;transition:opacity .25s;width:min(90vw,640px)}
+#toast.on{opacity:1}#toast small{display:block;font:800 16px Nunito;text-shadow:0 2px 0 #000b}
+#arrow{position:absolute;width:46px;height:46px;margin:-23px;display:none}
+#help{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:var(--panel);border-radius:12px;padding:8px 14px;font-size:14px;white-space:nowrap;transition:opacity 1s}
+#pause{pointer-events:auto;position:absolute;right:max(12px,env(safe-area-inset-right));top:240px;width:46px;height:46px;padding:0;border-radius:50%;background:#3a2a6e;box-shadow:0 4px 0 #24184a;font-size:18px}
+.touch{display:none}.is-touch .touch{display:block}.is-touch #help{display:none}
+#joy{position:absolute;left:0;bottom:0;width:50%;height:60%;pointer-events:auto}
+#joyb{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid #fff8;background:#fff2;display:none;margin:-60px}
+#joyk{position:absolute;width:52px;height:52px;border-radius:50%;background:#fffd;margin:-26px;display:none}
+.tbtn{position:absolute;pointer-events:auto;width:74px;height:74px;border-radius:50%;padding:0;font:900 14px Nunito}
+#bRun{right:22px;bottom:30px}#bCar{right:108px;bottom:22px;background:#11a9cf;box-shadow:0 4px 0 #0a6d86;display:none}
+#carHint{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:#11a9cf;border-radius:12px;padding:8px 14px;font-weight:900;display:none}
+/* Dialoge */
+.quote{background:#f6ecd8;color:#2a1b4a;border-radius:16px;padding:16px;margin:14px 0;font-size:clamp(18px,2.8vw,24px);line-height:1.9}
+.w{display:inline-block;padding:0 6px;border-radius:9px;cursor:pointer;border:2px solid transparent;font-weight:800}
+.w.sel{background:#2a1b4a;color:#fff}.w.ok{background:var(--ok);color:#10351f}.w.bad{background:var(--bad);color:#fff}.w.miss{border-color:#e0a100;border-style:dashed}.w.hi{background:#ffe08a;outline:3px solid #e0a100}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:10px}
+.types button{color:#1b1036;font-size:17px}
+.big{font-family:'Lilita One';font-size:clamp(38px,8vw,64px);text-align:center;color:#2a1b4a;background:#f6ecd8;border-radius:16px;padding:12px;margin:14px 0}
+.morph{display:flex;justify-content:center;flex-wrap:wrap;background:#f6ecd8;border-radius:16px;padding:18px 8px;margin:14px 0;color:#2a1b4a;font-family:'Lilita One';font-size:clamp(34px,7vw,56px)}
+.morph .l{padding:0 1px}.morph .g{width:22px;cursor:pointer;position:relative;margin:0 -4px;z-index:1}
+.morph .g:after{content:'';position:absolute;left:50%;top:8%;bottom:8%;border-left:3px dotted #c4a97e;transform:translateX(-50%)}
+.morph .g.cut:after{border-left:5px solid var(--pink)}
+.parts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.part{display:flex;flex-direction:column;align-items:center;gap:6px;background:#2b1d58;border-radius:14px;padding:10px 12px}
+.part b{font-family:'Lilita One';font-size:26px;font-weight:400}
+.part button{min-height:40px;padding:6px 12px;font-size:14px;background:#3a2a6e;box-shadow:0 3px 0 #170f33}
+.part button.VS{background:#ff8a3d}.part button.ST{background:#11a9cf}.part button.NS{background:#9d6bff}.part button.EN{background:#2fbf71}
+.part.ok{outline:3px solid var(--ok)}.part.bad{outline:3px solid var(--bad)}
+.fb{min-height:24px;font-weight:800;margin:8px 0}
+.stars{font-size:54px;letter-spacing:6px;color:#ffc53d;text-align:center;text-shadow:0 4px 0 #a86f00}
+.stars i{color:#3a2a6e;text-shadow:none;font-style:normal}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:8px 6px;border-bottom:1px solid #3a2a6e;text-align:left}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:8px;margin:12px 0}.tabs button{flex:1}.tabs button.off{background:#2b1d58;box-shadow:0 4px 0 #170f33}
+.code{font:800 14px ui-monospace,Menlo,monospace;background:#120a28;border:2px dashed var(--cyan);border-radius:12px;padding:12px;word-break:break-all;user-select:all;-webkit-user-select:all}
+.typechips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.typechips span{font:900 13px Nunito;border-radius:8px;padding:3px 9px;color:#1b1036}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:50;background:var(--bg);font-family:'Lilita One';font-size:28px}
+@media(max-width:600px){#mini{width:112px;height:112px}.score{top:132px;font-size:24px}#pause{top:186px}.obj{max-width:52vw;padding:8px 10px 10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="loading">Palmhafen wird gebaut …</div>
+<div id="game"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="obj"><div class="t" id="hCase">FALL 1</div><div class="m" id="hObj">Finde 8 Nomen</div><div class="bar"><i id="hBar"></i></div></div>
+  <canvas id="mini" width="312" height="312"></canvas>
+  <div class="score"><span id="hScore">0</span><small id="hStreak">PUNKTE</small></div>
+  <button id="pause" aria-label="Pause">II</button>
+  <svg id="arrow" viewBox="0 0 46 46"><path d="M23 3 L41 39 L23 30 L5 39 Z" fill="#ffc53d" stroke="#1b1036" stroke-width="3"/></svg>
+  <div id="toast"></div>
+  <div id="help">WASD / Pfeile: laufen · Shift: rennen · Maus ziehen: Kamera · F: ins Auto · Esc: Pause</div>
+  <div id="carHint">Auto in der Nähe: F drücken</div>
+  <div class="touch"><div id="joy"></div><div id="joyb"></div><div id="joyk"></div>
+    <button class="tbtn" id="bRun">RENNEN</button><button class="tbtn" id="bCar">AUTO</button></div>
+</div>
+
+<!-- Start -->
+<section class="scr" id="sTitle"><div class="card">
+  <div class="logo">Die Palmhafen-<br><span>Akten</span></div>
+  <div class="sub">Ein Wortarten-Krimi</div>
+  <div id="profList"></div>
+  <div class="row"><input id="iName" maxlength="16" placeholder="Detektiv-Name (Vorname oder Spitzname)" aria-label="Detektiv-Name"></div>
+  <div class="row" style="margin-top:8px"><input id="iKlasse" maxlength="16" placeholder="Klasse, z. B. 6b" aria-label="Klasse"></div>
+  <div class="row" style="margin-top:14px"><button id="bStart">Neue Detektivakte anlegen</button></div>
+  <div class="row" style="margin-top:16px"><button class="sec" id="bLoad">Spielstand mit Code laden</button><button class="sec" id="bTeacher">Für Lehrpersonen</button></div>
+  <p class="mut small" id="saveWarn" style="display:none">Dieser Browser kann nichts speichern. Notiere am Schluss deinen Punkte-Code!</p>
+</div></section>
+
+<section class="scr" id="sLoad"><div class="card">
+  <h2>Spielstand laden</h2>
+  <p class="mut">Füge deinen Punkte-Code ein. So spielst du auf einem anderen Gerät weiter.</p>
+  <textarea id="iCode" rows="3" placeholder="PH-…"></textarea>
+  <div class="fb" id="loadFb"></div>
+  <div class="row"><button id="bLoadGo">Laden</button><button class="sec" data-go="sTitle">Zurück</button></div>
+</div></section>
+
+<!-- Fallakte -->
+<section class="scr" id="sCases"><div class="card wide">
+  <div class="row" style="justify-content:space-between"><div><h2 id="cWho">Akte von …</h2><div class="mut" id="cTot">0 Punkte</div></div>
+  <div class="row"><button class="cy" id="bRank">Rangliste</button><button class="sec" id="bSwitch">Profil wechseln</button></div></div>
+  <div class="cases" id="caseGrid"></div>
+  <p class="mut small">Tipp: Mit Sternen und mehr Punkten verbesserst du deinen Rang. Jeder Fall kann beliebig oft gespielt werden.</p>
+</div></section>
+
+<!-- Briefing -->
+<section class="scr" id="sBrief"><div class="card">
+  <div class="mut" id="bNum">FALL 1</div><h2 id="bTitle" style="font-size:clamp(28px,5vw,42px);margin:4px 0 10px">Titel</h2>
+  <p id="bStory"></p>
+  <div class="quote" style="line-height:1.5;font-size:18px"><b id="bRule"></b><br><span id="bProbe"></span></div>
+  <p class="mut small" id="bSteps"></p>
+  <div class="row"><button id="bGo">Fall starten</button><button class="sec" data-go="sCases">Zurück zur Akte</button></div>
+</div></section>
+
+<!-- Dialog -->
+<section class="scr" id="sDlg"><div class="card" id="dlg"></div></section>
+
+<!-- Pause -->
+<section class="scr" id="sPause"><div class="card">
+  <h2>Pause</h2>
+  <p class="mut">Laptop: WASD oder Pfeiltasten laufen, Shift rennen, Maus ziehen dreht die Kamera, F steigt ins Auto.<br>Tablet und Handy: links ziehen zum Laufen, rechts wischen für die Kamera.</p>
+  <div class="row"><button id="bResume">Weiterspielen</button><button class="sec" id="bAbort">Fall abbrechen</button></div>
+</div></section>
+
+<!-- Resultat -->
+<section class="scr" id="sResult"><div class="card">
+  <h2 id="rTitle" style="text-align:center">Fall gelöst!</h2>
+  <div class="stars" id="rStars"></div>
+  <table id="rTab"></table>
+  <p class="mut small" id="rBest" style="text-align:center"></p>
+  <div class="row" style="justify-content:center"><button id="rNext">Nächster Fall</button><button class="sec" id="rAgain">Nochmals</button><button class="sec" data-go="sCases">Zur Akte</button></div>
+</div></section>
+
+<!-- Rangliste -->
+<section class="scr" id="sRank"><div class="card wide">
+  <h2>Rangliste</h2>
+  <div class="tabs"><button id="tDev">Auf diesem Gerät</button><button id="tCls" class="off">Für die Klasse</button></div>
+  <div id="rankDev"></div>
+  <div id="rankCls" style="display:none">
+    <p>Das ist dein <b>Punkte-Code</b>. Kopiere ihn und gib ihn deiner Lehrperson (z. B. per Teams, Mail oder Padlet). Sie erstellt daraus die Klassen-Rangliste. Mit dem Code kannst du auch auf einem anderen Gerät weiterspielen.</p>
+    <div class="code" id="myCode"></div>
+    <div class="row" style="margin-top:10px"><button class="cy" id="bCopy">Code kopieren</button><span class="fb" id="copyFb"></span></div>
+  </div>
+  <div class="row" style="margin-top:14px"><button class="sec" data-go="sCases">Zurück zur Akte</button></div>
+</div></section>
+
+<!-- Lehrperson -->
+<section class="scr" id="sTeacher"><div class="card wide">
+  <h2>Klassen-Rangliste (Lehrperson)</h2>
+  <p class="mut">Die Kinder finden ihren Punkte-Code unter «Rangliste → Für die Klasse». Füge alle Codes hier ein, einen pro Zeile oder einfach hintereinander. Die Rangliste bleibt in diesem Browser gespeichert; neue Codes derselben Person ersetzen die alten.</p>
+  <textarea id="tCodes" rows="5" placeholder="PH-…"></textarea>
+  <div class="row" style="margin-top:10px"><button id="tAdd">Codes einlesen</button><button class="cy" id="tCopy">Rangliste kopieren</button><button class="sec" id="tClear">Liste leeren</button><button class="sec" data-go="sTitle">Zurück</button></div>
+  <div class="fb" id="tFb"></div>
+  <div id="tTable"></div>
+</div></section>
+
+<script src="three.min.js"></script>
+<script src="daten.js"></script>
+<script src="spiel.js"></script>
+</body>
+</html>
