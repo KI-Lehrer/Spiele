@@ -144,7 +144,7 @@ function soundUpdate(dt, d) {
   ENG.city.g.gain.setTargetAtTime(d.z < 62 ? .018 : .006, t, .5);
   ENG.tg.gain.setTargetAtTime(Math.min(.05, d.traffic), t, k); ENG.traf.frequency.setTargetAtTime(42 + d.trafSp * 2.2, t, k);
   const v = d.veh, sp = Math.abs(d.speed);
-  const fuel = v === 'auto' || v === 'motorrad' || v === 'flugzeug' || v === 'heli', elec = v === 'ebike' || v === 'scooter';
+  const fuel = v === 'auto' || v === 'motorrad' || v === 'flugzeug' || v === 'heli' || v === 'jetski' || v === 'yacht', elec = v === 'ebike' || v === 'scooter';
   const ef = v === 'motorrad' ? 62 + sp * 5.5 : v === 'heli' ? 26 + sp * .8 + Math.abs(Math.sin(time * 14)) * 8 : v === 'flugzeug' ? 70 + sp * 2.5 : 44 + sp * 3.3;
   ENG.e1.frequency.setTargetAtTime(ef, t, k); ENG.e2.frequency.setTargetAtTime(ef * 1.008, t, k); ENG.ef.frequency.setTargetAtTime((v === 'motorrad' ? 900 : 420) + sp * 35, t, k);
   ENG.eg.gain.setTargetAtTime(fuel ? (v === 'motorrad' ? .05 : .04) + Math.min(.04, sp * .0015) : 0, t, k);
@@ -940,6 +940,49 @@ function makeHeliMesh(col) {
   const tr = new T.Group(); tr.position.set(.18, 2.5, -5.75); tr.add(B().box(.05, 1.3, .14, dark, 0, 0, 0).box(.05, .14, 1.3, dark, 0, 0, 0).mesh()); g.add(tr);
   g.userData = { wheels: [], len: 6.5, wid: 2.6, prop: rotor, tail: tr }; return g;
 }
+/* ---------------- Wasserfahrzeuge ---------------- */
+const BOATS = {
+  jetski(col) {
+    const g = new T.Group(), dark = 0x1b1036;
+    const b = B().box(1.05, .5, 2.4, col, 0, .3, -.2).sph(.55, col, 0, .32, 1.05, .95, .45, 1.4).box(1.1, .12, 2.5, 0xffffff, 0, .08, -.2)
+      .box(.5, .28, 1.2, dark, 0, .68, -.45).box(.25, .5, .25, dark, 0, .75, .5, -.5, 0, 0).box(.9, .08, .08, dark, 0, 1.05, .6).box(.6, .2, .4, 0x7fd8ff, 0, .6, .75, -.4, 0, 0);
+    const m = b.mesh(); m.castShadow = true; g.add(m); g.userData = { wheels: [], len: 3, wid: 1.2 }; return g;
+  },
+  ruderboot(col) {
+    const g = new T.Group(), wood = 0x9a6b48, lt = 0xd9b07a;
+    const b = B().box(1.5, .55, 3.6, wood, 0, .28, 0).box(1.2, .2, 3.4, lt, 0, .1, 0).sph(.75, wood, 0, .3, 1.8, 1, .4, 1.1).box(.12, .12, 3.62, col, .72, .6, 0).box(.12, .12, 3.62, col, -.72, .6, 0).box(1.5, .12, .12, col, 0, .6, -1.8)
+      .box(1.3, .08, .35, wood, 0, .45, -.3).box(1.3, .08, .3, wood, 0, .45, 1.1).box(1.3, .08, .3, wood, 0, .45, -1.4);
+    const m = b.mesh(); m.castShadow = true; g.add(m);
+    const oars = [-1, 1].map(sd => { const o = new T.Group(); o.position.set(sd * .78, .62, .05); o.add(B().box(.06, .06, 2.6, wood, sd * 1.1, 0, 0, 0, sd * 1.2, 0).box(.05, .3, .5, lt, sd * 2.2, -.1, -.6, 0, sd * 1.2, 0).mesh()); g.add(o); return o; });
+    g.userData = { wheels: [], len: 3.8, wid: 1.6, oars }; return g;
+  },
+  pedalo(col) {
+    const g = new T.Group(), w = 0xf6efe6;
+    const b = B().cyl(.42, .42, 3.4, w, .85, .3, 0, Math.PI / 2, 0, 0, 10).cyl(.42, .42, 3.4, w, -.85, .3, 0, Math.PI / 2, 0, 0, 10).sph(.42, w, .85, .3, 1.7).sph(.42, w, -.85, .3, 1.7)
+      .box(2.1, .12, 2.6, col, 0, .62, 0).box(1.9, .25, .6, col, 0, .82, -.5).box(1.9, .7, .12, col, 0, 1.1, -.85)
+      .box(.9, .08, 2.6, 0xffc53d, 0, 1.55, -1.3, -.55, 0, 0).box(.1, 1.6, .1, 0x8a8aa0, .45, 1.4, -2.0).box(.1, 1.6, .1, 0x8a8aa0, -.45, 1.4, -2.0).box(1, .1, .1, 0x8a8aa0, 0, 2.2, -2.0)
+      .cyl(.45, .45, .5, 0x8a8aa0, 0, .55, -1.55, 0, 0, Math.PI / 2, 12);
+    const m = b.mesh(); m.castShadow = true; g.add(m); g.userData = { wheels: [], len: 3.6, wid: 2.2 }; return g;
+  },
+  tretboot(col) {
+    const g = new T.Group(), w = 0xffffff;
+    const b = B().box(2, .7, 3.2, w, 0, .4, 0).sph(1, w, 0, .45, 1.4, 1, .45, .9).sph(1, w, 0, .5, -1.5, 1, .55, .7)
+      .sph(.7, w, .95, .9, -.2, .3, .6, 1.4).sph(.7, w, -.95, .9, -.2, .3, .6, 1.4)
+      .cyl(.18, .26, 1.6, w, 0, 1.5, 1.75, -.35, 0, 0, 10).sph(.3, w, 0, 2.35, 2.05, 1, .9, 1.2).cyl(.02, .1, .35, 0xff8a1f, 0, 2.3, 2.4, Math.PI / 2, 0, 0, 8)
+      .sph(.05, 0x1b1036, .2, 2.42, 2.2).sph(.05, 0x1b1036, -.2, 2.42, 2.2).box(1.6, .3, .9, col, 0, .82, -.5).box(1.6, .7, .12, col, 0, 1.1, -.95);
+    const m = b.mesh(); m.castShadow = true; g.add(m); g.userData = { wheels: [], len: 3.6, wid: 2.1 }; return g;
+  },
+  yacht(col) {
+    const g = new T.Group(), w = 0xffffff, dk = 0x2a2450, gl = 0x3d6f9a;
+    const b = B().box(4, 1.5, 9, w, 0, .75, -1).box(4, 1.5, 3.2, w, 0, .75, 4.6, 0, 0, 0).box(2.84, 1.5, 2.84, w, 0, .75, 6.2, 0, Math.PI / 4, 0)
+      .box(4.05, .3, 12.5, col, 0, .35, .4).box(3.7, .1, 11.4, 0xc9945a, 0, 1.52, .5)
+      .box(3, 1.4, 4.5, w, 0, 2.25, -1.2).box(3.05, .55, 4.2, gl, 0, 2.35, -1.1).box(3.2, .12, 5.2, w, 0, 3.0, -1.2)
+      .box(2.2, .9, 2, w, 0, 3.5, -1.8).box(2.25, .4, 1.8, gl, 0, 3.6, -1.6).box(.15, 1.8, .15, dk, 0, 4.6, -2.2).box(.8, .08, .08, dk, 0, 5.2, -2.2)
+      .box(.06, .6, 11, 0xd8d8e8, 1.9, 1.85, .6).box(.06, .6, 11, 0xd8d8e8, -1.9, 1.85, .6).cyl(.35, .35, .3, dk, 0, 2.0, 2.3, 0, 0, 0, 12)
+      .box(3.9, .25, .9, 0x7fd8d0, 0, 1.68, -6.2);
+    const m = b.mesh(); m.castShadow = true; g.add(m); g.userData = { wheels: [], len: 13, wid: 4.2 }; return g;
+  }
+};
 function makeMoto(col) {
   const g = new T.Group(), b = B(), dark = 0x1b1036, chrome = 0xd8d8e8;
   b.box(.5, .55, .6, 0x5a5a70, 0, .78, -.1).sph(.34, col, 0, 1.28, .3, .8, .55, 1.25).box(.38, .14, .95, dark, 0, 1.22, -.5).box(.3, .1, .4, col, 0, 1.18, -1.1)
@@ -961,10 +1004,15 @@ const VT = {
   ebike: { name: 'E-Bike', btn: 'E-BIKE', max: 19, rev: 2, acc: 10, brk: 18, steer: 2.8, r: .8, camD: 10, camP: .4, camH: 1.9, near: 2.6, exitD: 1.2, hit: 2.6, verb: 'aufsteigen', pose: 'pedal', seat: [0, 1.52 - HIP, -.42] },
   flugzeug: { name: 'Flugzeug', btn: 'FLUGZEUG', max: 46, rev: 0, acc: 9, brk: 12, steer: 1.2, r: 3, camD: 22, camP: .26, camH: 3, near: 6.5, exitD: 4, hit: 5, verb: 'einsteigen', air: true },
   heli: { name: 'Helikopter', btn: 'HELI', max: 26, rev: 0, acc: 10, brk: 12, steer: 1.7, r: 2.6, camD: 17, camP: .32, camH: 2.6, near: 5, exitD: 3.6, hit: 5, verb: 'einsteigen', air: true },
+  jetski: { name: 'Jetski', btn: 'JETSKI', max: 26, rev: 3, acc: 14, brk: 18, steer: 2.4, r: 1.2, camD: 10, camP: .36, camH: 1.8, near: 4.8, exitD: 2, hit: 3.2, verb: 'aufsteigen', water: true, pose: 'moto', seat: [0, -.18, -.35] },
+  ruderboot: { name: 'Ruderboot', btn: 'RUDERBOOT', max: 6, rev: 2, acc: 3, brk: 5, steer: 1.4, r: 1.3, camD: 10, camP: .4, camH: 1.8, near: 5.2, exitD: 2.2, hit: 3.2, verb: 'einsteigen', water: true, pose: 'row', seat: [0, -.5, -.3] },
+  pedalo: { name: 'Pedalo', btn: 'PEDALO', max: 5.5, rev: 2, acc: 3, brk: 5, steer: 1.3, r: 1.5, camD: 10, camP: .4, camH: 1.9, near: 5.4, exitD: 2.4, hit: 3.4, verb: 'einsteigen', water: true, pose: 'pedal', seat: [-.45, -.35, -.2] },
+  tretboot: { name: 'Schwanen-Tretboot', btn: 'TRETBOOT', max: 5, rev: 2, acc: 3, brk: 5, steer: 1.3, r: 1.5, camD: 10, camP: .4, camH: 1.9, near: 5.4, exitD: 2.4, hit: 3.4, verb: 'einsteigen', water: true, pose: 'pedal', seat: [0, -.35, -.5] },
+  yacht: { name: 'Yacht', btn: 'YACHT', max: 18, rev: 3, acc: 5, brk: 7, steer: .9, r: 3.4, camD: 24, camP: .3, camH: 4, near: 8.5, exitD: 5, hit: 5, verb: 'einsteigen', water: true, pose: 'stand', seat: [0, 1.3, 2.2] },
   scooter: { name: 'E-Scooter', btn: 'SCOOTER', max: 15, rev: 2, acc: 9, brk: 16, steer: 3.0, r: .7, camD: 10, camP: .4, camH: 2.0, near: 2.4, exitD: 1.1, hit: 2.5, verb: 'aufsteigen', pose: 'stand', seat: [0, .34, -.12] }
 };
 function makeVehicle(type, col, style) {
-  const mesh = type === 'flugzeug' ? makePlaneMesh(col) : type === 'heli' ? makeHeliMesh(col) : type === 'auto' ? makeCarMesh(style || 'limo', col) : type === 'scooter' ? makeScooter(col) : type === 'motorrad' ? makeMoto(col) : makeBike(type, col);
+  const mesh = BOATS[type] ? BOATS[type](col) : type === 'flugzeug' ? makePlaneMesh(col) : type === 'heli' ? makeHeliMesh(col) : type === 'auto' ? makeCarMesh(style || 'limo', col) : type === 'scooter' ? makeScooter(col) : type === 'motorrad' ? makeMoto(col) : makeBike(type, col);
   const lean = new T.Group(); lean.add(mesh); // Neigung in Kurven bei Zweirädern
   const root = new T.Group(); root.add(lean); scene.add(root);
   return { type, cfg: VT[type], root, lean, mesh, wheels: mesh.userData.wheels, len: mesh.userData.len, wid: mesh.userData.wid, x: 0, z: 0, h: 0, speed: 0, ph: 0, style };
@@ -1211,8 +1259,8 @@ function moveCircle(o, dx, dz, r, dyn) {
 const vehicles = [];
 function parkVeh(type, col, x, z, h, style) {
   const v = makeVehicle(type, col, style); v.home = [x, z, h]; v.x = x; v.z = z; v.h = h;
-  v.seat = v.cfg.air ? [0, .5, type === 'heli' ? .9 : 1.2] : type === 'auto' ? (style === 'cabrio' ? [.48, .22, -.4] : [.48, -.32, -.3]) : v.cfg.seat;
-  v.showRider = !v.cfg.air && (type !== 'auto' || style === 'cabrio'); v.y = 0;
+  v.seat = v.cfg.water ? v.cfg.seat : v.cfg.air ? [0, .5, type === 'heli' ? .9 : 1.2] : type === 'auto' ? (style === 'cabrio' ? [.48, .22, -.4] : [.48, -.32, -.3]) : v.cfg.seat;
+  v.showRider = !v.cfg.air && (v.cfg.water || type !== 'auto' || style === 'cabrio'); v.y = 0;
   vehicles.push(v); placeVeh(v); return v;
 }
 function placeVeh(v) { v.root.position.set(v.x, v.y || 0, v.z); v.root.rotation.y = v.h; }
@@ -1228,6 +1276,12 @@ parkVeh('velo', 0xff5fa2, -128, 10.5, Math.PI); parkVeh('ebike', 0xffc53d, -130,
 parkVeh('scooter', 0x5ee38a, PLAZA.x - 3, PLAZA.z + 12.5, 0);
 parkVeh('motorrad', 0x2a2450, 180, 77, -Math.PI / 2);
 parkVeh('velo', 0x7fd8d0, 22.5, 92, Math.PI);
+// Boote: am Steg im Meer und am Ufer des Lagunensees
+function waterSpot(x, z, dx, dz, m) { for (let i = 0; i < 300; i++) { x += dx; z += dz; if (isWater(x, z) && isWater(x + dx * m, z + dz * m) && isWater(x + dz * m, z - dx * m) && isWater(x - dz * m, z + dx * m)) return [x + dx * m, z + dz * m]; } return [x, z]; }
+[['jetski', 0xff5fa2, 27, 114, 0, 2.2], ['jetski', 0x23d5ff, 27, 120, 0, 2.2], ['tretboot', 0xff8fb1, 13, 110, Math.PI, 2.2], ['yacht', 0x23d5ff, 33, 128, 0, 4.6]].forEach(([t, c, x, z, h, m]) => {
+  const p = t === 'tretboot' ? waterSpot(PIER.x0, z, -1, 0, m) : t === 'yacht' ? waterSpot(PIER.x1 + 2, z, 1, 0, m) : waterSpot(PIER.x1, z, 1, 0, m); parkVeh(t, c, p[0], p[1], h);
+});
+[['ruderboot', 0x23d5ff, -95], ['pedalo', 0xff5fa2, -15], ['tretboot', 0xffc53d, -65], ['jetski', 0x5ee38a, 10]].forEach(([t, c, x]) => { const p = waterSpot(x, LAKE.z + LAKE.rz + 20, 0, -1, t === 'jetski' ? 1.8 : 2.4); parkVeh(t, c, p[0], p[1], Math.PI); });
 // Luftfahrzeuge: Flugzeug auf der Piste, Helikopter am Strand und am Flugplatz
 parkVeh('flugzeug', 0xff5fa2, 240, -642, Math.PI / 2); parkVeh('heli', 0x23d5ff, 40, 88, -Math.PI / 2); parkVeh('heli', 0xffc53d, 478, -630, -Math.PI / 2);
 [[40, 88], [478, -630]].forEach(([x, z]) => { const t = canvasTex(128, 128, g => { g.fillStyle = '#2a2450'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = '#ffc53d'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.font = '900 70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', 64, 68); });
@@ -1366,7 +1420,7 @@ function updateLife(dt) {
     o.m.visible = Math.hypot(o.x - cx, o.z - cz) < far;
     if (o.m.visible) animPerson(o.m, sp > 0 ? 3.4 : 0, dt);
   }
-  updateWalkers(dt); updateAuto(dt);
+  updateWalkers(dt); updateAuto(dt); bobBoats();
   for (const v of vehicles) if (v.borrowed && v !== ST.veh && Math.hypot(v.x - P.x, v.z - P.z) > 160) { returnBorrowed(v, P); break; }
   updateLights();
   return { traffic: traf, trafSp };
@@ -1425,11 +1479,20 @@ function addClue(x, z, data, label, col) {
   const ring = new T.Mesh(ringG, new T.MeshBasicMaterial({ color: col || 0x23f0ff })); ring.position.y = .15; g.add(ring);
   const beam = new T.Mesh(beamG, new T.MeshBasicMaterial({ color: col || 0x23f0ff, transparent: true, opacity: .16, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide })); g.add(beam);
   const sp = cardSprite(label); sp.position.y = 2.7; g.add(sp);
-  g.userData = { data, sp, ring, t: Math.random() * 6 }; scene.add(g); clues.push(g); return g;
+  const wet = isWater(x, z); if (wet) { const buoy = new T.Mesh(new T.CylinderGeometry(1.2, 1.4, .5, 16), new T.MeshLambertMaterial({ color: 0xff8a1f })); buoy.position.y = .1; g.add(buoy); }
+  g.userData = { data, sp, ring, t: Math.random() * 6, wet }; scene.add(g); clues.push(g); return g;
 }
 function clearClues() { clues.splice(0).forEach(c => { scene.remove(c); c.userData.sp.material.map.dispose(); }); if (npc) { scene.remove(npc); npc = null; } }
-function freeSpots(n, minD = 13) {
+function freeSpots(n, minD = 13, wet = 0) {
   const out = []; let tries = 0;
+  // ein paar Wörter schwimmen auf dem Meer vor dem Strand und im Lagunensee
+  for (let k = 0; k < wet && tries < 3000; tries++) {
+    const lake = k === wet - 1, a = Math.random() * 6.28, q = Math.sqrt(Math.random()) * .75;
+    const x = lake ? LAKE.x + Math.cos(a) * LAKE.rx * q : rand(-260, 260), z = lake ? LAKE.z + Math.sin(a) * LAKE.rz * q : rand(112, 175);
+    if (!boatOK(x, z, 4) || Math.abs(x - 20) < 12 || out.some(p => Math.hypot(p.x - x, p.z - z) < 30)) continue;
+    out.push({ x, z }); k++;
+  }
+  tries = 0;
   while (out.length < n && tries++ < 5000) {
     const x = rand(-140, 140), z = rand(-150, 94);
     if (blocked(x, z, 2.2)) continue;
@@ -1437,7 +1500,7 @@ function freeSpots(n, minD = 13) {
     if (out.some(p => Math.hypot(p.x - x, p.z - z) < minD)) continue;
     out.push({ x, z });
   }
-  return out;
+  return wet ? shuffle(out) : out;
 }
 
 /* ---------------- Verkehrsregeln und Polizei ---------------- */
@@ -1540,7 +1603,7 @@ function updatePolice(dt) {
   return { siren: POL.cars.some(c => c.mode === 'chase') ? near : 1e9 };
 }
 function checkRules(dt) {
-  const v = ST.veh; if (!v || v.cfg.air) { RC.tempoT = RC.wrongT = RC.promT = 0; return; }
+  const v = ST.veh; if (!v || v.cfg.air || v.cfg.water) { RC.tempoT = RC.wrongT = RC.promT = 0; return; }
   const sp = Math.abs(v.speed), motor = v.type === 'auto' || v.type === 'motorrad';
   // Rotlicht: beim Einfahren in eine Kreuzung
   let inN = null; for (const n of NODES) if (n.light && Math.hypot(v.x - n.x, v.z - n.z) < n.R * .75) { inN = n; break; }
@@ -1571,17 +1634,17 @@ function startCase(i) {
     const nm = LV().needM, ws = shuffle(D.morpheme).slice(0, nm + 2); L.bossWords = ws.slice(nm);
     freeSpots(nm, 18).forEach((p, k) => addClue(p.x, p.z, { morph: ws[k] }, '???', 0xb26bff));
   } else if (f.typ === 'X') {
-    const types = selTypes(); const spots = freeSpots(LV().needX + 4, 12);
+    const types = selTypes(); const spots = freeSpots(LV().needX + 4, 12, 3);
     spots.forEach((p, k) => { const ty = types[k % types.length]; const w = pick(D.woerter[ty]); addClue(p.x, p.z, { word: w, typ: ty }, w); });
   } else {
     const good = shuffle(D.woerter[f.typ]).slice(0, LV().need + 5);
     const oth = selTypes().filter(t => t !== f.typ), others = shuffle((oth.length ? oth : Object.keys(D.wortarten).filter(t => t !== f.typ)).flatMap(t => shuffle(D.woerter[t]).slice(0, 6).map(w => ({ w, t })))).slice(0, LV().oth);
-    const spots = freeSpots(good.length + others.length, 11);
+    const spots = freeSpots(good.length + others.length, 11, 3);
     spots.forEach((p, k) => { const d = k < good.length ? { word: good[k], typ: f.typ } : others[k - good.length] && { word: others[k - good.length].w, typ: others[k - good.length].t }; if (d) addClue(p.x, p.z, d, d.word); });
   }
   showScreen(null); $('#hud').classList.add('on'); ST.mode = 'play'; ST.paused = false;
   $('#hCase').textContent = 'FALL ' + (visCases().indexOf(i) + 1) + ' · ' + f.titel.toUpperCase();
-  updHud(); toast(f.typ === 'M' ? 'Finde die verschlüsselten Botschaften!' : f.typ === 'X' ? 'Untersuche alle Spuren!' : 'Sammle nur ' + D.wortarten[f.typ].mehrzahl + '!', 'Die Punkte auf der Karte zeigen die Spuren.');
+  updHud(); toast(f.typ === 'M' ? 'Finde die verschlüsselten Botschaften!' : f.typ === 'X' ? 'Untersuche alle Spuren!' : 'Sammle nur ' + D.wortarten[f.typ].mehrzahl + '!', 'Die Punkte auf der Karte zeigen die Spuren. Einige schwimmen auf dem Meer und im Lagunensee: Nimm ein Boot!');
   $('#help').style.opacity = 1; setTimeout(() => $('#help').style.opacity = 0, 9000);
 }
 function objText() {
@@ -1877,7 +1940,8 @@ function nearVeh() {
 function enterVeh(v) {
   ST.veh = v; v.speed = 0; v.vx = v.vz = 0; v.ph = 0; mouse.steer = 0;
   if (!touch && !store.mouseTip && !v.cfg.air) { store.mouseTip = 1; save(); setTimeout(() => toast('Fahren mit der Maus', 'Linke Taste halten = Gas, ziehen = lenken, rechte Taste = Bremse, Leertaste = Handbremse zum Driften'), 400); } ST.yaw = v.h; ST.heading = v.h; ST.occ = null;
-  v.lean.add(hero); hero.position.set(...v.seat); hero.rotation.set(0, 0, 0); posePerson(hero, v.type === 'auto' ? 'drive' : v.cfg.pose);
+  v.lean.add(hero); hero.position.set(...v.seat); hero.rotation.set(0, 0, 0); posePerson(hero, v.type === 'auto' || v.cfg.pose === 'row' ? 'drive' : v.cfg.pose);
+  if (v.cfg.water) { v.vx = v.vz = 0; if (!store.boatTip) { store.boatTip = 1; save(); setTimeout(() => toast('Auf dem Wasser', 'Mit Booten erreichst du Wörter, die auf dem Meer und im Lagunensee schwimmen. Aussteigen geht nur am Ufer oder am Steg.', '#23d5ff'), 300); } }
   if (v.cfg.air) { v.y = v.y || 0; v.vy = 0; v.rot = 0; v.auto = 0; setTimeout(() => toast(v.type === 'heli' ? 'Helikopter fliegen' : 'Flugzeug fliegen', touch ? (v.type === 'heli' ? 'HOCH zum Steigen, RUNTER zum Sinken, Joystick fliegt und lenkt. RAUS in der Luft = Fallschirm!' : 'Joystick nach vorn = Gas, ab Tempo 20 mit HOCH abheben. RAUS in der Luft = Fallschirm!') : (v.type === 'heli' ? 'Leertaste steigen, Shift sinken, W/S fliegen, A/D drehen. F in der Luft = Fallschirmsprung!' : 'W = Gas, ab Tempo 20 mit Leertaste abheben, Shift sinkt, A/D lenkt. F in der Luft = Fallschirmsprung!'), '#23d5ff'), 300); }
   if (v.type === 'auto' || v.type === 'motorrad') { tone(420, .1); tone(560, .1, 'sine', .08, .08); noiseHit(300, .4, .08, 'lowpass', 1, .15); } else tone(900, .06, 'triangle', .05);
 }
@@ -1886,6 +1950,12 @@ function leaveVeh(force) {
   if (v.cfg.air && !force && ((v.y || 0) > 2.5 || roofAt(v.x, v.z) > .5)) return jumpOut(v);
   if (v.cfg.air && !force && Math.abs(v.speed) > 4) { toast('Zuerst anhalten!', 'Bremse mit S oder dem Joystick.'); return; }
   ST.py = 0; v.y = 0; v.rot = 0;
+  if (v.cfg.water) {
+    for (let r = d; r < d + 7 && !spot; r += 1) for (let a = 0; a < 16; a++) { const x = v.x + Math.cos(a * .393) * r, z = v.z + Math.sin(a * .393) * r; if (!blocked(x, z, .6)) { spot = [x, z]; break; } }
+    if (!spot) { if (!force) { toast('Hier ist kein Ufer.', 'Fahr näher ans Land oder an den Steg.'); return; } ST.veh = null; v.speed = 0; v.vx = v.vz = 0; scene.add(hero); toShore(); hero.rotation.set(0, v.h, 0); animPerson(hero, 0, 0); return; }
+    ST.veh = null; v.speed = 0; v.vx = v.vz = 0; scene.add(hero); ST.px = spot[0]; ST.pz = spot[1]; ST.heading = ST.yaw = v.h; ST.occ = null;
+    const u = hero.userData; u.armL.rotation.z = u.armR.rotation.z = 0; u.root.rotation.x = 0; animPerson(hero, 0, 0); hero.position.set(ST.px, 0, ST.pz); hero.rotation.set(0, ST.heading, 0); tone(300, .1); return;
+  }
   for (const s of [1, -1]) { const sx = v.x - Math.cos(v.h) * d * s, sz = v.z + Math.sin(v.h) * d * s; if (!blocked(sx, sz, .6)) { spot = [sx, sz]; break; } }
   if (!spot) { if (!force) { toast('Hier kannst du nicht absteigen.'); return; } spot = [v.x, v.z]; }
   ST.veh = null; v.speed = 0; v.vx = v.vz = 0; v.lean.rotation.z = 0; scene.add(hero); ST.px = spot[0]; ST.pz = spot[1]; ST.heading = ST.yaw = v.h; ST.occ = null;
@@ -1931,6 +2001,34 @@ function returnBorrowed(v, P) {
   if (v.rider) { scene.remove(v.rider); v.lean.add(v.rider); v.rider.position.set(...v.cfg.seat); v.rider.rotation.set(0, 0, 0); posePerson(v.rider, v.cfg.pose); }
   v.lean.rotation.z = 0; placeTraffic(v, P); plan(v); v.speed = v.cruise * .6; traffic.push(v); placeVeh(v);
 }
+/* ---------------- Boot fahren ---------------- */
+function boatOK(x, z, r) { return isWater(x, z) && isWater(x + r, z) && isWater(x - r, z) && isWater(x, z + r) && isWater(x, z - r) && !solidHit(x, z, r * .7); }
+function boatUpdate(v, dt, st, gas, hb) {
+  const c = v.cfg;
+  let vf = v.vx * Math.sin(v.h) + v.vz * Math.cos(v.h);
+  if (gas > 0) vf += (vf < -.3 ? c.brk : c.acc) * gas * dt; else if (gas < 0) vf += (vf > .3 ? c.brk : c.acc * .6) * gas * dt; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 1.5 * dt);
+  if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), c.brk * dt);
+  vf = Math.max(-c.rev, Math.min(c.max, vf));
+  v.h -= st * dt * c.steer * Math.min(1, .35 + Math.abs(vf) / 4) * (vf < -.2 ? -1 : 1);
+  const fx = Math.sin(v.h), fz = Math.cos(v.h), rx = -fz, rz = fx; let vl = (v.vx * rx + v.vz * rz) * Math.exp(-2.5 * dt);
+  v.vx = fx * vf + rx * vl; v.vz = fz * vf + rz * vl; v.speed = vf;
+  const nx = v.x + v.vx * dt, nz = v.z + v.vz * dt, r = c.r;
+  if (boatOK(nx, nz, r)) { v.x = nx; v.z = nz; }
+  else if (boatOK(nx, v.z, r)) { v.x = nx; v.vz *= .3; } else if (boatOK(v.x, nz, r)) { v.z = nz; v.vx *= .3; }
+  else { if (Math.abs(vf) > 3) { noiseHit(200, .2, .1, 'lowpass'); tone(110, .1, 'square', .03); } v.vx *= -.3; v.vz *= -.3; v.speed *= -.3; }
+  v.y = Math.sin(time * 2 + v.x * .3) * .12 + (v.type === 'jetski' ? Math.min(.25, Math.abs(vf) * .01) : 0);
+  v.lean.rotation.x = -Math.min(.12, Math.abs(vf) * .006) + Math.sin(time * 1.6 + v.z) * .02;
+  v.lean.rotation.z = (v.type === 'jetski' ? st * Math.min(1, Math.abs(vf) / 8) * .3 : 0) + Math.sin(time * 1.3 + v.x) * .025;
+  ST.px = v.x; ST.pz = v.z; ST.py = 0; ST.heading = v.h; ST.speed = Math.abs(vf);
+  const vdir = Math.hypot(v.vx, v.vz) > 2 && vf > 0 ? v.h + angDiff(Math.atan2(v.vx, v.vz), v.h) * .5 : v.h; ST.yaw += angDiff(vdir, ST.yaw) * Math.min(1, dt * 5);
+  placeVeh(v);
+  // Ruder- und Tretbewegung
+  v.ph += Math.abs(gas) * dt * 4;
+  if (c.pose === 'pedal') posePerson(hero, 'pedal', v.ph);
+  if (c.pose === 'row') { const a = Math.sin(v.ph); posePerson(hero, 'drive'); const u = hero.userData; u.armL.rotation.x = u.armR.rotation.x = -1.2 + a * .5; u.root.rotation.x = .05 + a * .15; v.mesh.userData.oars.forEach((o, i) => { o.rotation.y = (i ? -1 : 1) * a * .5; o.rotation.z = (i ? -1 : 1) * Math.cos(v.ph) * .12; }); }
+  if (Math.abs(vf) > 4 && Math.random() < dt * 6) { const sm = smokes[smokeI]; smokeI = (smokeI + 1) % smokes.length; sm.position.set(v.x - fx * v.len * .5, .3, v.z - fz * v.len * .5); sm.userData.t = 0; sm.visible = true; }
+}
+function bobBoats() { for (const v of vehicles) if (v.cfg.water && v !== ST.veh) { v.y = Math.sin(time * 1.6 + v.x * .3) * .1; v.lean.rotation.z = Math.sin(time * 1.2 + v.z) * .03; placeVeh(v); } }
 /* ---------------- Fliegen ---------------- */
 const roofAt = (x, z) => { let h = 0; for (const s of solidsAt(x, z)) if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) h = Math.max(h, s.h); return h; };
 function flyUpdate(v, dt, ix, gas, up, dn) {
@@ -2151,7 +2249,12 @@ function update(dt) {
   $('#bRun').textContent = AIR || ST.para ? 'RUNTER' : ST.veh ? 'BREMSE' : 'RENNEN';
   const upK = keys.Space || keys.KeyE || upBtn ? 1 : 0, dnK = keys.ShiftLeft || keys.ShiftRight || keys.KeyQ || runBtn ? 1 : 0;
   if (ST.para) paraUpdate(dt, ix, iy, dnK);
-  else if (AIR) {
+  else if (ST.veh && ST.veh.cfg.water) {
+    let gas = iy, st = ix;
+    if (mouse.down && ST.stun <= 0) { if (mouse.btn === 0) gas = Math.max(gas, 1); if (mouse.btn === 2) gas = Math.min(gas, -1); st = Math.max(-1, Math.min(1, st + mouse.steer)); }
+    else if (camTouch) st = Math.max(-1, Math.min(1, st + mouse.steer));
+    boatUpdate(ST.veh, dt, st, gas, (keys.Space || runBtn) && ST.stun <= 0);
+  } else if (AIR) {
     let gas = iy, st = ix;
     if (mouse.down && ST.stun <= 0) { if (mouse.btn === 0) gas = Math.max(gas, 1); if (mouse.btn === 2) gas = Math.min(gas, -1); st = Math.max(-1, Math.min(1, st + mouse.steer)); }
     else if (camTouch) st = Math.max(-1, Math.min(1, st + mouse.steer));
@@ -2220,7 +2323,7 @@ function animateWorld(dt) {
   const p = waterGeo.attributes.position, a = p.array;
   for (let i = 0; i < a.length; i += 3) a[i + 1] = wBase[i + 1] + Math.sin(wBase[i] * .08 + time * 1.3) * .35 + Math.cos(wBase[i + 2] * .11 + time * .9) * .3;
   p.needsUpdate = true;
-  clues.forEach(c => { const u = c.userData; u.t += dt; u.sp.position.y = 2.7 + Math.sin(u.t * 2) * .25; const dk = Math.min(3, Math.max(1, cam.position.distanceTo(c.position) / 30)); u.sp.scale.set(5.4 * dk, 1.9 * dk, 1); u.ring.scale.setScalar(1 + Math.sin(u.t * 3) * .08); });
+  clues.forEach(c => { const u = c.userData; u.t += dt; u.sp.position.y = 2.7 + Math.sin(u.t * 2) * .25; const dk = Math.min(3, Math.max(1, cam.position.distanceTo(c.position) / 30)); u.sp.scale.set(5.4 * dk, 1.9 * dk, 1); u.ring.scale.setScalar(1 + Math.sin(u.t * 3) * .08); if (u.wet) c.position.y = .35 + Math.sin(u.t * 1.7) * .2; });
   gulls.forEach(g => { const u = g.userData; u.a += dt * u.s; g.position.set(u.cx + Math.cos(u.a) * u.r, u.h + Math.sin(u.a * 3) * 1.5, u.cz + Math.sin(u.a) * u.r); g.rotation.y = -u.a; const f = Math.sin(time * 6 + u.r) * .5; u.w1.rotation.z = f; u.w2.rotation.z = -f; });
   if (npc) { npc.rotation.y += angDiff(Math.atan2(ST.px - npc.position.x, ST.pz - npc.position.z), npc.rotation.y) * Math.min(1, dt * 3); }
   lamp.material.color.setHSL(.14, 1, .78 + Math.sin(time * 3) * .1);
@@ -2278,5 +2381,5 @@ function frame(now) {
 });
 
 /* Zugriff für Tests und Trailer */
-window.PH = { flyUpdate, jumpOut, roofAt, resetVeh, chute, nearPed, askWay, nearTraffic, borrowAsk, borrowDo, returnBorrowed, walkers, BORROW, scene, POL, RC, violation, updatePolice, checkRules, caught, clearPolice, NODES, EDGES, nearestRoad, lightOf, axisOf, update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
+window.PH = { boatUpdate, boatOK, freeSpots, flyUpdate, jumpOut, roofAt, resetVeh, chute, nearPed, askWay, nearTraffic, borrowAsk, borrowDo, returnBorrowed, walkers, BORROW, scene, POL, RC, violation, updatePolice, checkRules, caught, clearPolice, NODES, EDGES, nearestRoad, lightOf, axisOf, update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
 }
