@@ -89,6 +89,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:8px 6px;
 .tabs{display:flex;gap:8px;margin:12px 0}.tabs button{flex:1}.tabs button.off{background:#2b1d58;box-shadow:0 4px 0 #170f33}
 .code{font:800 14px ui-monospace,Menlo,monospace;background:#120a28;border:2px dashed var(--cyan);border-radius:12px;padding:12px;word-break:break-all;user-select:all;-webkit-user-select:all}
 .typechips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.typechips span{font:900 13px Nunito;border-radius:8px;padding:3px 9px;color:#1b1036}
+claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nunito,sans-serif}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:50;background:var(--bg);font-family:'Lilita One';font-size:28px}
 @media(max-width:600px){#mini{width:112px;height:112px}.score{top:132px;font-size:24px}#pause{top:186px}.obj{max-width:52vw;padding:8px 10px 10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -120,7 +121,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:8px 6px;
   <div class="row"><input id="iName" maxlength="16" placeholder="Detektiv-Name (Vorname oder Spitzname)" aria-label="Detektiv-Name"></div>
   <div class="row" style="margin-top:8px"><input id="iKlasse" maxlength="16" placeholder="Klasse, z. B. 6b" aria-label="Klasse"></div>
   <div class="row" style="margin-top:14px"><button id="bStart">Neue Detektivakte anlegen</button></div>
-  <div class="row" style="margin-top:16px"><button class="sec" id="bLoad">Spielstand mit Code laden</button><button class="sec" id="bTeacher">Für Lehrpersonen</button></div>
+  <div class="row" style="margin-top:16px"><button class="sec" id="bLoad">Spielstand mit Code laden</button><button class="sec" id="bTeacher">Für Lehrpersonen</button><claude-share></claude-share></div>
   <p class="mut small" id="saveWarn" style="display:none">Dieser Browser kann nichts speichern. Notiere am Schluss deinen Punkte-Code!</p>
 </div></section>
 
