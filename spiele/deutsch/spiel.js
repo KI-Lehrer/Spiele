@@ -738,6 +738,7 @@ function person(o = {}) {
     const t = seg(B().cyl(.15, .12, .52, o.shorts ? pants : legCol, 0, -.26, 0).sph(.15, o.shorts ? pants : legCol, 0, 0, 0), root, s * .15, HIP, 0, o.shadow);
     const k = seg(B().cyl(.12, .09, .46, o.shorts ? sk : legCol, 0, -.23, 0).sph(.11, o.shorts ? sk : legCol, 0, 0, 0)
       .box(.21, .11, .36, shoes, 0, -.48, .07).box(.22, .03, .37, 0xf6efe6, 0, -.535, .07), t, 0, -.52, 0, o.shadow);
+    if (o.hero) k.add(B().cyl(.1, .1, .05, shade(legCol, .8), 0, -.38, 0).box(.1, .02, .16, shade(shoes, 1.35), 0, -.42, .12).box(.08, .012, .012, 0xf6efe6, 0, -.41, .1).box(.08, .012, .012, 0xf6efe6, 0, -.41, .14).mesh());
     th.push(t); kn.push(k);
   });
   // Rumpf
@@ -748,6 +749,16 @@ function person(o = {}) {
     tb.cyl(.31, .43, 1.12, top, 0, HIP + .28, 0, 0, 0, 0, 14, 1, .8).box(.5, .08, .38, 0x4a3020, 0, HIP + .3, 0)
       .box(.14, .24, .05, shade(top, .8), -.14, HIP + .78, .19, 0, .3, 0).box(.14, .24, .05, shade(top, .8), .14, HIP + .78, .19, 0, -.3, 0)
       .sph(.025, 0x2a1b10, .06, HIP + .55, .25).sph(.025, 0x2a1b10, .06, HIP + .42, .27).sph(.025, 0x2a1b10, .06, HIP + .15, .3);
+    if (o.hero) {
+      const dk = shade(top, .72), lt = shade(top, 1.12);
+      tb.box(.15, .26, .03, 0xf6efe6, 0, HIP + .72, .262, -.09).box(.065, .24, .02, 0xb5304a, 0, HIP + .69, .282, -.09).box(.08, .05, .025, 0x8a1f36, 0, HIP + .8, .284)
+        .box(.12, .03, .03, dk, -.17, HIP + .14, .285, 0, .5, 0).box(.12, .03, .03, dk, .17, HIP + .14, .285, 0, -.5, 0)
+        .box(.11, .02, .03, dk, -.16, HIP + .58, .245, 0, .45, 0)
+        .box(.1, .09, .03, 0xffc53d, 0, HIP + .3, .305).box(.06, .05, .035, 0x4a3020, 0, HIP + .3, .31)
+        .cyl(.05, .05, .02, 0xffc53d, .16, HIP + .6, .25, Math.PI / 2, 0, -.45, 6).sph(.022, 0x23d5ff, .165, HIP + .6, .265)
+        .box(.12, .025, .2, dk, -.3, HIP + .935, 0).box(.12, .025, .2, dk, .3, HIP + .935, 0).sph(.018, 0xffc53d, -.3, HIP + .95, .07).sph(.018, 0xffc53d, .3, HIP + .95, .07)
+        .cyl(.2, .26, .16, dk, 0, HIP + .9, -.03, -.25, 0, 0, 14).box(.42, .04, .05, lt, 0, HIP + .02, -.33, .1);
+    }
   } else {
     tb.cyl(.3, .25, .74, top, 0, HIP + .5, 0, 0, 0, 0, 12, 1, .72);
     if (o.stripe) tb.cyl(.305, .29, .1, o.stripe, 0, HIP + .6, 0, 0, 0, 0, 12, 1, .73);
@@ -764,6 +775,7 @@ function person(o = {}) {
     const a = seg(ab, root, s * .36, HIP + .78, 0, o.shadow);
     const fb = B().cyl(.075, .065, .36, o.coat || !o.short ? (o.coat ? top : sleeve) : sk, 0, -.18, 0).sph(.08, sk, 0, -.42, .01, 1, 1.15, .8).sph(.08, o.coat ? top : sleeve, 0, 0, 0);
     if (o.coat) fb.cyl(.09, .09, .06, shade(top, .8), 0, -.33, 0);
+    if (o.hero) { fb.sph(.085, 0x5a3a24, 0, -.42, .01, 1, 1.15, .8).box(.04, .1, .06, 0x5a3a24, s * -.06, -.42, .05); if (s < 0) fb.cyl(.08, .08, .045, 0x2a1b4a, 0, -.29, 0).box(.06, .01, .06, 0xd8d8e8, 0, -.29, .075, Math.PI / 2); }
     if (o.lupe && s > 0) fb.tor(.15, .03, 0xffc53d, 0, -.5, .2, 0, Math.PI / 2, 0).cyl(.035, .035, .2, 0x4a3020, 0, -.4, .08, 1.2, 0, 0, 6);
     const e = seg(fb, a, 0, -.42, 0, o.shadow); e.rotation.x = -.25;
     ar.push(a); el.push(e);
@@ -787,7 +799,13 @@ function person(o = {}) {
     if (hs === 'cap') hb.box(.3, .03, .2, o.capC || 0xff5fa2, 0, hy + .15, .27, -.1, 0, 0);
   }
   if (o.hat) hb.cyl(.5, .5, .04, o.hat, 0, hy + .24, 0, 0, 0, 0, 20).cyl(.26, .3, .32, o.hat, 0, hy + .41, 0, 0, 0, 0, 16).cyl(.305, .305, .08, o.accent || 0x23d5ff, 0, hy + .3, 0, 0, 0, 0, 16);
-  if (o.glasses) hb.box(.46, .1, .04, 0x120a28, 0, hy + .03, .265).box(.04, .03, .3, 0x120a28, -.23, hy + .04, .12).box(.04, .03, .3, 0x120a28, .23, hy + .04, .12);
+  if (o.hero) {
+    [-1, 1].forEach(s => { hb.sph(.045, 0xff9e8a, s * .15, hy - .07, .205, 1, .6, .4).box(.05, .14, .06, hair, s * .245, hy - .02, .06).sph(.022, shade(sk, .8), s * .265, hy, .01); [0, 1, 2].forEach(i => hb.sph(.009, 0xb5733e, s * (.12 + i * .03), hy - .03 - (i % 2) * .02, .235)); });
+    [-1, 1].forEach(s => hb.tor(.075, .014, 0x2a1b10, s * .095, hy + .03, .268, 0, 0, 0, 14).box(.1, .012, .012, 0x2a1b10, s * .21, hy + .05, .2, 0, s * .9, 0));
+    hb.box(.06, .012, .012, 0x2a1b10, 0, hy + .05, .272)
+      .box(.03, .2, .015, 0x23d5ff, .2, hy + .5, -.12, -.4, 0, -.5).box(.02, .14, .02, 0xffc53d, .16, hy + .44, -.14, -.4, 0, -.5);
+  }
+  if (o.glasses && !o.hero) hb.box(.46, .1, .04, 0x120a28, 0, hy + .03, .265).box(.04, .03, .3, 0x120a28, -.23, hy + .04, .12).box(.04, .03, .3, 0x120a28, .23, hy + .04, .12);
   const head = seg(hb, root, 0, HIP + .98, 0, o.shadow);
   g.userData = { legL: th[0], legR: th[1], kneeL: kn[0], kneeR: kn[1], armL: ar[0], armR: ar[1], elbL: el[0], elbR: el[1], root, head, ph: Math.random() * 6, step: 0 };
   return g;
@@ -819,7 +837,7 @@ function citizen(extra = {}) {
     hs, skirt: skirt ? pick(TOPS) : null, short: Math.random() < .6, shorts: !skirt && Math.random() < .3, stripe: Math.random() < .3 ? pick(TOPS) : null,
     glasses: Math.random() < .2, beard: !skirt && hs !== 'long' && Math.random() < .14, bag: Math.random() < .25 ? pick([0x8a5a3a, 0xff5fa2, 0x23d5ff, 0x2a1b4a]) : null, capC: pick(TOPS) }, extra));
 }
-const hero = person({ top: 0xc9a36b, coat: true, hat: 0x5a3a24, accent: 0x23d5ff, lupe: true, glasses: true, hair: 0x3a2414, skin: 0xf1c09a, pants: 0x2a2450, shadow: true }); scene.add(hero);
+const hero = person({ top: 0xc9a36b, coat: true, hero: true, hat: 0x5a3a24, accent: 0x23d5ff, lupe: true, glasses: true, hair: 0x3a2414, skin: 0xf1c09a, pants: 0x2a2450, shoes: 0x5a3220, bag: 0x7a4a2a, shadow: true }); scene.add(hero);
 
 /* ---------------- Fahrzeuge ---------------- */
 const wheelGeoC = {};
@@ -1316,6 +1334,8 @@ function updateLife(dt) {
     o.m.visible = Math.hypot(o.x - cx, o.z - cz) < far;
     if (o.m.visible) animPerson(o.m, sp > 0 ? 3.4 : 0, dt);
   }
+  updateWalkers(dt);
+  for (const v of vehicles) if (v.borrowed && v !== ST.veh && Math.hypot(v.x - P.x, v.z - P.z) > 160) { returnBorrowed(v, P); break; }
   updateLights();
   return { traffic: traf, trafSp };
 }
@@ -1511,6 +1531,7 @@ function startCase(i) {
   clearClues();
   if (ST.veh) leaveVeh(true);
   ST.px = 0; ST.pz = 73.5; ST.heading = Math.PI; ST.yaw = Math.PI; ST.occ = null;
+  vehicles.filter(v => v.borrowed).forEach(v => returnBorrowed(v, { x: ST.px, z: ST.pz }));
   vehicles.forEach(v => { [v.x, v.z, v.h] = v.home; v.speed = 0; v.lean.rotation.z = 0; placeVeh(v); });
   hero.visible = true;
   if (f.typ === 'M') {
@@ -1680,7 +1701,7 @@ function finish() {
   ST.paused = true; ST.mode = 'result'; $('#hud').classList.remove('on'); clearClues(); sWin();
   $('#rTitle').textContent = L.i === NL - 1 ? 'Die grosse Akte ist geschlossen!' : f.boss ? 'Silbendieb überführt!' : 'Fall gelöst!';
   $('#rStars').innerHTML = '★'.repeat(stars) + '<i>' + '★'.repeat(3 - stars) + '</i>';
-  $('#rTab').innerHTML = [['Spuren richtig', L.right + ' von ' + (L.right + L.wrong)], ['Verhör', Math.round(interAcc * 100) + ' %'], ['Zeitbonus', '+' + timeBonus], ...(L.crashes ? [['Zusammenstösse', L.crashes + ' (−' + L.crashes * 20 + ')']] : []), ...(L.police ? [['Polizeikontrollen', L.police + ' (−' + L.fines + ')']] : []), ['Punkte', '<b>' + L.score + '</b>']].map(r => '<tr><td>' + r[0] + '</td><td class="r">' + r[1] + '</td></tr>').join('');
+  $('#rTab').innerHTML = [['Spuren richtig', L.right + ' von ' + (L.right + L.wrong)], ['Verhör', Math.round(interAcc * 100) + ' %'], ['Zeitbonus', '+' + timeBonus], ...(L.crashes ? [['Zusammenstösse', L.crashes + ' (−' + L.crashes * 20 + ')']] : []), ...(L.police ? [['Polizeikontrollen', L.police + ' (−' + L.fines + ')']] : []), ...(L.borrow ? [['Ausgeliehene Fahrzeuge', L.borrow + ' (−' + L.borrowPts + ')']] : []), ['Punkte', '<b>' + L.score + '</b>']].map(r => '<tr><td>' + r[0] + '</td><td class="r">' + r[1] + '</td></tr>').join('');
   $('#rBest').textContent = L.score > old ? 'Neuer Bestwert für diesen Fall!' : 'Dein Bestwert bleibt ' + old + ' Punkte.';
   $('#rNext').style.display = visCases().some(j => j > L.i) ? '' : 'none';
   showScreen('sResult');
@@ -1833,7 +1854,54 @@ function leaveVeh(force) {
   const u = hero.userData; u.armL.rotation.z = u.armR.rotation.z = 0; u.root.rotation.x = 0; animPerson(hero, 0, 0);
   hero.position.set(ST.px, 0, ST.pz); hero.rotation.set(0, ST.heading, 0); tone(300, .1);
 }
-function toggleVeh() { if (ST.veh) leaveVeh(); else { const v = nearVeh(); if (v) enterVeh(v); } }
+function toggleVeh() { if (ST.veh) leaveVeh(); else { const v = nearVeh(); if (v) enterVeh(v); else { const t = nearTraffic(); if (t) borrowAsk(t); } } }
+/* ---------------- Fahrzeug ausleihen: freundlich fragen, mit Punkten danken ---------------- */
+const BORROW = { auto: 40, motorrad: 30, velo: 15, ebike: 20, scooter: 15 };
+const walkers = [];
+function nearTraffic() {
+  if (ST.veh || ST.mode !== 'play' || !L || !L.f) return null; let best = null, bd = 1e9;
+  for (const v of traffic) { const d = Math.hypot(ST.px - v.x, ST.pz - v.z); if (d < v.cfg.near + .8 && Math.abs(v.speed) < 1.5 && d < bd) { bd = d; best = v; } }
+  return best;
+}
+function borrowAsk(v) {
+  const cost = BORROW[v.type], nm = v.cfg.name, ok = L.score >= cost, art = v.type === 'auto' || v.type === 'motorrad' || v.type === 'velo' ? 'Ihr' : 'Ihren';
+  v.speed = 0; tone(660, .08); tone(880, .1, 'sine', .06, .09);
+  dlg('<div class="mut">FAHRZEUG AUSLEIHEN</div><h2>Detektiv-Einsatz!</h2><div class="quote">«Grüezi! Ich ermittle für die Palmhafen-Akten. Darf ich ' + art + ' ' + esc(nm) + ' kurz ausleihen? Als Dankeschön bekommen Sie ' + cost + ' Punkte von meinem Konto.»</div>' +
+    (ok ? '<p>Die Person überlegt kurz und lächelt: <b>«Für die Detektivarbeit gerne! Stellen Sie es einfach irgendwo ab, ich hole es dann.»</b></p><div class="row"><button id="bwYes">Ausleihen (−' + cost + ' Punkte)</button><button id="bwNo" class="sec">Lieber nicht</button></div>'
+      : '<p>«Tut mir leid, dafür brauchst du <b>' + cost + ' Punkte</b>. Du hast erst ' + L.score + '. Untersuche zuerst ein paar Spuren!»</p><div class="row"><button id="bwNo">Okay</button></div>'));
+  $('#bwNo').onclick = () => closeDlg();
+  if (ok) { $('#bwYes').onclick = () => { closeDlg(); borrowDo(v, cost); }; $('#bwYes').focus(); } else $('#bwNo').focus();
+}
+function borrowDo(v, cost) {
+  L.score -= cost; L.borrow = (L.borrow || 0) + 1; L.borrowPts = (L.borrowPts || 0) + cost; updHud();
+  traffic.splice(traffic.indexOf(v), 1);
+  // Fahrerin oder Fahrer steigt aus, geht aufs Trottoir und winkt
+  let drv = v.rider; if (drv) v.lean.remove(drv); else drv = citizen(); scene.add(drv);
+  const rx = Math.cos(v.h), rz = -Math.sin(v.h), d = v.wid / 2 + .8; let sd = 1;
+  if (blocked(v.x + rx * d, v.z + rz * d, .4)) sd = -1;
+  const w = { m: drv, x: v.x + rx * d * sd, z: v.z + rz * d * sd, dx: rx * sd, dz: rz * sd, t: 0, v };
+  w.h = Math.atan2(w.dx, w.dz); drv.position.set(w.x, 0, w.z); walkers.push(w);
+  v.seat = v.type === 'auto' ? (v.style === 'cabrio' ? [.48, .22, -.4] : [.48, -.32, -.3]) : v.cfg.seat;
+  v.showRider = v.type !== 'auto' || v.style === 'cabrio'; v.borrowed = true; v.ph = 0;
+  v.root.visible = true; vehicles.push(v); enterVeh(v); sGood();
+  toast('Danke fürs Ausleihen!', v.cfg.name + ' gegen ' + cost + ' Punkte geliehen. Einfach irgendwo abstellen.', '#5ee38a');
+}
+// Ausgeliehenes Fahrzeug geht zurück in den Verkehr, wenn du weit weg bist
+function returnBorrowed(v, P) {
+  const i = vehicles.indexOf(v); if (i >= 0) vehicles.splice(i, 1); v.borrowed = false;
+  const w = walkers.find(o => o.v === v); if (w) { scene.remove(w.m); walkers.splice(walkers.indexOf(w), 1); }
+  if (v.rider) { scene.remove(v.rider); v.lean.add(v.rider); v.rider.position.set(...v.cfg.seat); v.rider.rotation.set(0, 0, 0); posePerson(v.rider, v.cfg.pose); }
+  v.lean.rotation.z = 0; placeTraffic(v, P); plan(v); v.speed = v.cruise * .6; traffic.push(v); placeVeh(v);
+}
+function updateWalkers(dt) {
+  for (let i = walkers.length - 1; i >= 0; i--) {
+    const w = walkers[i], u = w.m.userData; w.t += dt;
+    if (w.t < 2.2) { const o = { x: w.x, z: w.z }; moveCircle(o, w.dx * 1.5 * dt, w.dz * 1.5 * dt, .35); w.x = o.x; w.z = o.z; animPerson(w.m, 1.5, dt); }
+    else { const tx = (ST.veh ? ST.veh.x : ST.px) - w.x, tz = (ST.veh ? ST.veh.z : ST.pz) - w.z; w.h += angDiff(Math.atan2(tx, tz), w.h) * Math.min(1, dt * 4); animPerson(w.m, 0, dt); if (w.t < 6) { u.armR.rotation.x = -2.6; u.armR.rotation.z = .4 + Math.sin(w.t * 9) * .35; } }
+    w.m.position.set(w.x, 0, w.z); w.m.rotation.y = w.h;
+    if (w.t > 9) { scene.remove(w.m); if (w.v.rider !== w.m) w.v.driverGone = true; walkers.splice(i, 1); }
+  }
+}
 function sndUI() {
   const a = store.snd.music, b = store.snd.sfx;
   $('#bSound').textContent = a || b ? '🔊' : '🔇';
@@ -1927,10 +1995,11 @@ function update(dt) {
   if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
   if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1;
   ix += joy.x; iy += joy.y; const il = Math.hypot(ix, iy); if (il > 1) { ix /= il; iy /= il; }
-  const nv = !ST.veh && nearVeh();
+  const nv = !ST.veh && nearVeh(), nt = !ST.veh && !nv && nearTraffic();
   if (nv && !touch) $('#carHint').textContent = nv.cfg.name + ': F drücken zum ' + (nv.cfg.verb === 'einsteigen' ? 'Einsteigen' : 'Aufsteigen');
-  $('#carHint').style.display = nv && !touch ? 'block' : 'none';
-  $('#bCar').style.display = touch && (nv || ST.veh) ? 'block' : 'none'; $('#bCar').textContent = ST.veh ? 'RAUS' : nv ? nv.cfg.btn : '';
+  if (nt && !touch) $('#carHint').textContent = nt.cfg.name + ': F drücken zum Ausleihen (' + BORROW[nt.type] + ' Punkte)';
+  $('#carHint').style.display = (nv || nt) && !touch ? 'block' : 'none';
+  $('#bCar').style.display = touch && (nv || nt || ST.veh) ? 'block' : 'none'; $('#bCar').textContent = ST.veh ? 'RAUS' : nv ? nv.cfg.btn : nt ? 'AUSLEIHEN' : '';
 
   if (ST.crashT > 0) ST.crashT -= dt;
   if (ST.stun > 0) { ST.stun -= dt; ix = iy = 0; }
@@ -2056,5 +2125,5 @@ function frame(now) {
 });
 
 /* Zugriff für Tests und Trailer */
-window.PH = { scene, POL, RC, violation, updatePolice, checkRules, caught, clearPolice, NODES, EDGES, nearestRoad, lightOf, axisOf, update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
+window.PH = { nearTraffic, borrowAsk, borrowDo, returnBorrowed, walkers, BORROW, scene, POL, RC, violation, updatePolice, checkRules, caught, clearPolice, NODES, EDGES, nearestRoad, lightOf, axisOf, update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
 }
