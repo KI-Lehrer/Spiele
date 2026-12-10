@@ -11,19 +11,33 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 let seed = 7; const srnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 /* ---------------- Speicher ---------------- */
+const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64d = t => { let b = t.replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; return JSON.parse(decodeURIComponent(escape(atob(b)))); };
+function cleanEigen(o) {
+  if (!o || typeof o !== 'object') return null; const w = {};
+  'NVAPT'.split('').forEach(t => { w[t] = [...new Set((Array.isArray(o.w && o.w[t]) ? o.w[t] : []).map(x => String(x).replace(/[^\p{L}\p{N}' -]/gu, '').trim().slice(0, 24)).filter(Boolean))].slice(0, 80); });
+  const ss = (Array.isArray(o.s) ? o.s : []).map(x => String(x).trim().replace(/\s+/g, ' ').slice(0, 200)).filter(x => /^(\S+\/[NVAPT]\s*)+$/.test(x)).slice(0, 40);
+  const n = Object.values(w).reduce((a, l) => a + l.length, 0) + ss.length;
+  return n ? { w, s: ss, nur: !!o.nur } : null;
+}
+function unpackEigen(t) { try { return cleanEigen(b64d(t)); } catch (e) { return null; } }
+const packEigen = o => b64e({ w: Object.fromEntries(Object.entries(o.w).filter(([, l]) => l.length)), s: o.s, nur: o.nur ? 1 : 0 });
 const KEY = 'palmhafen-akten.v1';
 let canSave = true, store = { profiles: {}, current: null, teacher: {} };
 try { const raw = localStorage.getItem(KEY); if (raw) store = Object.assign(store, JSON.parse(raw)); localStorage.setItem(KEY + '.t', '1'); } catch (e) { canSave = false; }
 // Auswahl der Lehrperson: welche Wortarten und Fälle gespielt werden (N V A P T, M = Morpheme, X = Finale)
-const WA_ALL = 'NVAPTMX';
-const cleanWA = v => [...new Set(String(v || '').toUpperCase().replace(/[^NVAPTMX]/g, ''))].join('');
+const WA_ALL = 'NVAPTMXGZK', WA_OLD = 'NVAPTMX';
+const cleanWA = v => [...new Set(String(v || '').toUpperCase().replace(/[^NVAPTMXGZK]/g, ''))].join('');
 { const m = (location.search + '&' + location.hash).match(/[?&#]wortarten=([A-Za-z,]+)/); if (m && cleanWA(m[1])) { store.wa = cleanWA(m[1]); store.waNew = 1; } }
 const waOn = t => (store.wa || WA_ALL).includes(t);
 // Zusatzfunktionen, die die Lehrperson ausschalten kann: F Fliegen, B Boote, P Polizei, A Ausleihen
 const EX_ALL = 'FBPA';
 const cleanEx = v => [...new Set(String(v || '').toUpperCase().replace(/[^FBPA]/g, ''))].join('');
 { const m = (location.search + '&' + location.hash).match(/[?&#]aus=([A-Za-z]*)/); if (m) { store.off = cleanEx(m[1]); store.waNew = 1; } }
-const exOn = k => !(store.off || '').includes(k);
+const exOn = k => !store.fokus && !(store.off || '').includes(k);
+// Zeitlimit pro Lektion (Minuten) und Fokus-Modus
+{ const q = location.search + '&' + location.hash, m = q.match(/[?&#]zeit=(\d+)/), f = q.match(/[?&#]fokus=([01])/), e = q.match(/[?&#]eigen=([A-Za-z0-9_-]+)/);
+  if (m) { store.zeit = Math.min(240, +m[1]); store.waNew = 1; } if (f) { store.fokus = +f[1]; store.waNew = 1; } if (e) { const o = unpackEigen(e[1]); if (o) { store.eigen = o; store.waNew = 1; } } }
 const selTypes = () => Object.keys(D.wortarten).filter(waOn);
 const caseOn = i => { const t = D.faelle[i].typ; return waOn(t) && (t !== 'X' || selTypes().length >= 2); };
 const visCases = () => D.faelle.map((f, i) => i).filter(caseOn);
@@ -35,6 +49,18 @@ const needOf = f => f.typ === 'M' ? LV().needM : f.typ === 'X' ? LV().needX : LV
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { canSave = false; } };
 if (store.waNew) { delete store.waNew; save(); }
 const NL = D.faelle.length;
+Object.values(store.profiles).forEach(p => { while (p.best.length < NL) p.best.push(0); while (p.stars.length < NL) p.stars.push(0); });
+const D0 = { woerter: JSON.parse(JSON.stringify(D.woerter)), saetze: D.saetze.slice() };
+function applyEigen() {
+  const e = store.eigen;
+  for (const t in D0.woerter) {
+    const own = e ? e.w[t] || [] : [];
+    D.woerter[t] = e && e.nur && own.length >= 8 ? own.slice() : [...new Set(D0.woerter[t].concat(own))];
+  }
+  const os = e ? e.s : [];
+  D.saetze = e && e.nur && os.length >= 3 ? os.slice() : D0.saetze.concat(os);
+}
+applyEigen();
 const prof = () => store.profiles[store.current];
 const total = p => p.best.reduce((a, b) => a + b, 0);
 const starsOf = p => p.stars.reduce((a, b) => a + b, 0);
@@ -45,7 +71,7 @@ function newProfile(name, klasse) {
 }
 function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36).slice(0, 5); }
 function makeCode(p) {
-  const pay = btoa(unescape(encodeURIComponent(JSON.stringify({ n: p.name, k: p.klasse, b: p.best, s: p.stars, t: p.taler || 0, e: p.st || {} })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const pay = b64e({ n: p.name, k: p.klasse, b: p.best, s: p.stars, t: p.taler || 0, e: p.st || {} });
   return 'PH-' + pay + '.' + hash(pay + 'palm');
 }
 function readCodes(text) {
@@ -55,7 +81,7 @@ function readCodes(text) {
     try {
       let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
       const o = JSON.parse(decodeURIComponent(escape(atob(b))));
-      if (typeof o.n === 'string' && Array.isArray(o.b)) out.push({ name: o.n.slice(0, 16), klasse: String(o.k || '').slice(0, 16), best: o.b.map(x => +x || 0).slice(0, NL), stars: (o.s || []).map(x => Math.min(3, +x || 0)).slice(0, NL), taler: Math.max(0, +o.t || 0), st: o.e && typeof o.e === 'object' ? Object.fromEntries(Object.entries(o.e).filter(([k, a]) => D.wortarten[k] && Array.isArray(a)).map(([k, a]) => [k, [+a[0] || 0, +a[1] || 0]])) : {} });
+      if (typeof o.n === 'string' && Array.isArray(o.b)) out.push({ name: o.n.slice(0, 16), klasse: String(o.k || '').slice(0, 16), best: o.b.map(x => +x || 0).slice(0, NL), stars: (o.s || []).map(x => Math.min(3, +x || 0)).slice(0, NL), taler: Math.max(0, +o.t || 0), st: o.e && typeof o.e === 'object' ? Object.fromEntries(Object.entries(o.e).filter(([k, a]) => (D.wortarten[k] || D.satz[k]) && Array.isArray(a)).map(([k, a]) => [k, [+a[0] || 0, +a[1] || 0]])) : {} });
     } catch (e) {}
   }
   return out;
@@ -1488,7 +1514,7 @@ function addClue(x, z, data, label, col) {
   g.userData = { data, sp, ring, t: Math.random() * 6, wet }; scene.add(g); clues.push(g); return g;
 }
 function clearClues() { clues.splice(0).forEach(c => { scene.remove(c); c.userData.sp.material.map.dispose(); }); if (npc) { scene.remove(npc); npc = null; } }
-const REGIONS = { N: ['Palmhafen', 0, -40, 120], V: ['Containerhafen', 440, 15, 85], A: ['Altstadt', -268, -92, 78], P: ['Villenhügel', 165, -300, 90], T: ['Hochhausviertel', 40, -150, 95], X: ['ganze Insel', -60, -230, 330] };
+const REGIONS = { G: ['Altstadt', -268, -92, 78], Z: ['Hochhausviertel', 40, -150, 95], K: ['Containerhafen', 440, 15, 85], N: ['Palmhafen', 0, -40, 120], V: ['Containerhafen', 440, 15, 85], A: ['Altstadt', -268, -92, 78], P: ['Villenhügel', 165, -300, 90], T: ['Hochhausviertel', 40, -150, 95], X: ['ganze Insel', -60, -230, 330] };
 function freeSpots(n, minD = 13, wet = 0, reg = null) {
   const out = []; let tries = 0;
   // ein paar Wörter schwimmen auf dem Meer vor dem Strand und im Lagunensee
@@ -1627,6 +1653,8 @@ function checkRules(dt) {
 
 /* ---------------- Fälle ---------------- */
 function startCase(i) {
+  if (lessonLeft() <= 0) return timeUp();
+  lessonStart();
   const f = D.faelle[i];
   ST.crashT = 0; ST.stun = 0; clearPolice();
   L = { crashes: 0, police: 0, fines: 0, i, f, found: 0, need: needOf(f), right: 0, wrong: 0, score: 0, streak: 0, t0: performance.now(), phase: 'search', inter: 0, interMax: 0 };
@@ -1640,6 +1668,10 @@ function startCase(i) {
   if (f.typ === 'M') {
     const nm = LV().needM, ws = shuffle(D.morpheme).slice(0, nm + 2); L.bossWords = ws.slice(nm);
     freeSpots(nm, 18).forEach((p, k) => addClue(p.x, p.z, { morph: ws[k] }, '???', 0xb26bff));
+  } else if (D.satz[f.typ]) {
+    const its = shuffle(D.satz[f.typ].items); L.items = its;
+    const spots = freeSpots(LV().need + 3, 12, exOn('B') ? 2 : 0, REGIONS[f.typ]);
+    spots.forEach((p, k) => { const it = its[k % its.length]; addClue(p.x, p.z, { satz: it, typ: f.typ }, satzLabel(it[0]), 0x3dd6a5); });
   } else if (f.typ === 'X') {
     const types = selTypes(); const spots = freeSpots(LV().needX + 4, 12, exOn('B') ? 3 : 0, REGIONS.X);
     spots.forEach((p, k) => { const ty = types[k % types.length]; const w = pick(D.woerter[ty]); addClue(p.x, p.z, { word: w, typ: ty }, w); });
@@ -1650,9 +1682,9 @@ function startCase(i) {
     spots.forEach((p, k) => { const d = k < good.length ? { word: good[k], typ: f.typ } : others[k - good.length] && { word: others[k - good.length].w, typ: others[k - good.length].t }; if (d) addClue(p.x, p.z, d, d.word); });
   }
   showScreen(null); $('#hud').classList.add('on'); ST.mode = 'play'; ST.paused = false;
-  $('#hCase').textContent = 'FALL ' + (visCases().indexOf(i) + 1) + ' · ' + f.titel.toUpperCase();
-  updHud(); toast(f.typ === 'M' ? 'Finde die verschlüsselten Botschaften!' : f.typ === 'X' ? 'Untersuche alle Spuren!' : 'Sammle nur ' + D.wortarten[f.typ].mehrzahl + '!', (REGIONS[f.typ] && f.typ !== 'N' ? 'Die Spuren liegen diesmal: ' + REGIONS[f.typ][0] + '. Folge dem gelben Pfeil! ' : 'Die Punkte auf der Karte zeigen die Spuren. ') + (exOn('B') && f.typ !== 'M' ? 'Einige schwimmen auf dem Wasser: Nimm ein Boot!' : ''));
-  applyExtras(); { let c0 = null, bd = 1e9; clues.forEach(c => { const d = Math.hypot(c.position.x - ST.px, c.position.z - ST.pz); if (d < bd) { bd = d; c0 = c; } }); if (c0) ST.guide = { c: c0, t: 40 }; }
+  $('#hCase').textContent = (f.frei ? 'ZUSATZAKTE' : 'FALL ' + (visCases().indexOf(i) + 1)) + ' · ' + f.titel.toUpperCase();
+  updHud(); toast(f.typ === 'M' ? 'Finde die verschlüsselten Botschaften!' : f.typ === 'X' || D.satz[f.typ] ? 'Untersuche alle Spuren!' : 'Sammle nur ' + D.wortarten[f.typ].mehrzahl + '!', (REGIONS[f.typ] && f.typ !== 'N' ? 'Die Spuren liegen diesmal: ' + REGIONS[f.typ][0] + '. Folge dem gelben Pfeil! ' : 'Die Punkte auf der Karte zeigen die Spuren. ') + (exOn('B') && f.typ !== 'M' ? 'Einige schwimmen auf dem Wasser: Nimm ein Boot!' : ''));
+  $('#bJump').style.display = store.fokus ? '' : 'none'; applyExtras(); { let c0 = null, bd = 1e9; clues.forEach(c => { const d = Math.hypot(c.position.x - ST.px, c.position.z - ST.pz); if (d < bd) { bd = d; c0 = c; } }); if (c0) ST.guide = { c: c0, t: 40 }; }
   if (!store.tut) setTimeout(tutorial, 600);
   $('#help').style.opacity = 1; setTimeout(() => $('#help').style.opacity = 0, 9000);
 }
@@ -1660,7 +1692,7 @@ function objText() {
   const f = L.f;
   if (L.phase === 'witness') return 'Geh zu ' + f.zeuge + ' (' + POI[f.ort].name + ')';
   if (f.typ === 'M') return 'Botschaften entschlüsselt: ' + L.found + '/' + L.need;
-  if (f.typ === 'X') return 'Spuren bestimmt: ' + L.found + '/' + L.need;
+  if (f.typ === 'X' || D.satz[f.typ]) return 'Spuren bestimmt: ' + L.found + '/' + L.need;
   return D.wortarten[f.typ].mehrzahl + ' gefunden: ' + L.found + '/' + L.need;
 }
 function updHud() {
@@ -1677,6 +1709,7 @@ function collect(c) {
   const d = c.userData.data, f = L.f;
   if (f.typ === 'M') { openMorph(d.morph, () => { removeClue(c); afterFind(); }); return; }
   if (f.typ === 'X') { openClassify(d.word, d.typ, () => { removeClue(c); afterFind(); }); return; }
+  if (d.satz) { openSatz(d.satz, d.typ, false, () => { removeClue(c); afterFind(); }); return; }
   openCheck(c, d);
 }
 function removeClue(c) { scene.remove(c); clues.splice(clues.indexOf(c), 1); }
@@ -1695,19 +1728,20 @@ function afterFind() {
 }
 
 /* ---------------- Kurzes Tutorial beim ersten Fall ---------------- */
-function tutorial() {
-  if (ST.mode !== 'play' || ST.paused) return;
-  const pages = touch ? [
+const TUT = [[
     ['Laufen', 'Zieh links mit dem Daumen: nach vorn laufen, zur Seite drehen. Rechts wischen dreht die Sicht. RENNEN macht dich schneller.'],
     ['Wörter prüfen', 'Lauf zu einem leuchtenden Wort. Dann entscheidest du: Gehört es zur gesuchten Wortart? «Probe zeigen» hilft dir.'],
     ['Karte und Hilfe', 'Oben rechts siehst du die Minikarte mit allen Spuren. Der gelbe Pfeil zeigt zur nächsten Spur. Neben Passanten kannst du nach dem Weg FRAGEN.'],
     ['Fahrzeuge', 'Steht ein Fahrzeug in der Nähe, erscheint ein Knopf zum Einsteigen. Halte dich an die Verkehrsregeln!']
-  ] : [
+  ], [
     ['Laufen', 'W und S laufen vor und zurück, A und D drehen. Mit Shift rennst du. Mit der Maus ziehen dreht die Sicht.'],
     ['Wörter prüfen', 'Lauf zu einem leuchtenden Wort. Dann entscheidest du: Gehört es zur gesuchten Wortart? «Probe zeigen» hilft dir.'],
     ['Karte und Hilfe', 'Oben rechts siehst du die Minikarte, mit K die ganze Insel. Der gelbe Pfeil zeigt zur nächsten Spur. Neben Passanten fragst du mit F nach dem Weg.'],
     ['Fahrzeuge', 'Mit F steigst du in Fahrzeuge ein und aus. Halte dich an die Verkehrsregeln! Alle Tasten findest du unter Pause (Esc).']
-  ];
+  ]];
+function tutorial() {
+  if (ST.mode !== 'play' || ST.paused) return;
+  const pages = TUT[touch ? 0 : 1];
   let k = 0;
   const show = () => {
     dlg('<div class="mut">SO GEHT\'S · ' + (k + 1) + ' VON ' + pages.length + '</div><h2>' + pages[k][0] + '</h2><p style="font-size:19px;line-height:1.5">' + pages[k][1] + '</p><div class="row"><button id="tuNext">' + (k < pages.length - 1 ? 'Weiter' : 'Los geht\'s!') + '</button><button id="tuSkip" class="sec">Überspringen</button></div>');
@@ -1718,19 +1752,68 @@ function tutorial() {
   show();
 }
 /* ---------------- Dialoge ---------------- */
-let ttsVoice = null;
-function speak(text) {
-  if (!('speechSynthesis' in window)) return; speechSynthesis.cancel();
-  if (!ttsVoice) { const vs = speechSynthesis.getVoices(); ttsVoice = vs.find(v => /de-CH/i.test(v.lang)) || vs.find(v => /^de/i.test(v.lang)) || null; }
-  const u = new SpeechSynthesisUtterance(text.replace(/[«»]/g, '"').replace(/\s+/g, ' ')); u.lang = ttsVoice ? ttsVoice.lang : 'de-DE'; if (ttsVoice) u.voice = ttsVoice; u.rate = .92; speechSynthesis.speak(u);
+/* Vorlesen: Aufnahmen (ElevenLabs) aus stimme/, Browser-Stimme nur als Reserve */
+let ttsVoice = null, VOX = null, voxTok = 0, voxSrc = null;
+const voxBuf = {};
+fetch('stimme/index.json').then(r => r.ok ? r.json() : null).then(j => { VOX = j; }).catch(() => {});
+const vkey = s => s.replace(/[«»"„“‹›]/g, '').replace(/\s+/g, ' ').trim().replace(/^[\s.,!?:;…–-]+|[\s.,!?:;…]+$/g, '').toLowerCase();
+const vskip = s => !s || /^[+−–-]?\s?\d+(\s*(Punkte|Taler|Meter))?$/i.test(s);
+function vsegs(text) {
+  const out = [];
+  for (const part of text.replace(/\s+/g, ' ').split(/[«»]/)) for (const s0 of part.split(/(?<=[.!?:…])\s+/)) {
+    const s = s0.trim(); const k = vkey(s); if (!k || vskip(k) || s.split(/,\s+/).every(p => vskip(vkey(p)))) continue;
+    if (VOX && VOX[k]) { out.push({ f: VOX[k], t: s }); continue; }
+    const parts = s.split(/,\s+/);
+    if (parts.length > 1 && VOX) parts.forEach(p => { const q = vkey(p); if (q && !vskip(q)) out.push(VOX[q] ? { f: VOX[q], t: p } : { t: p }); });
+    else out.push({ t: s });
+  }
+  return out;
 }
-function readOut(el) { const c = el.cloneNode(true); c.querySelectorAll('button,.tts').forEach(b => b.remove()); speak(c.innerText); }
+function voxLoad(f) {
+  if (!voxBuf[f]) voxBuf[f] = fetch('stimme/' + f).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).catch(() => null);
+  return voxBuf[f];
+}
+function stopSpeak() {
+  voxTok++; if (voxSrc) { try { voxSrc.stop(); } catch (e) {} voxSrc = null; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (AC && MUS) MUS.gain.setTargetAtTime(store.snd.music ? .32 : 0, AC.currentTime, .3);
+}
+function ttsSay(text) {
+  return new Promise(res => {
+    if (!('speechSynthesis' in window)) return res();
+    if (!ttsVoice) { const vs = speechSynthesis.getVoices(); ttsVoice = vs.find(v => /de-CH/i.test(v.lang)) || vs.find(v => /^de/i.test(v.lang)) || null; }
+    const u = new SpeechSynthesisUtterance(text.replace(/[«»]/g, '"')); u.lang = ttsVoice ? ttsVoice.lang : 'de-DE'; if (ttsVoice) u.voice = ttsVoice; u.rate = .92;
+    u.onend = u.onerror = () => res(); speechSynthesis.speak(u); setTimeout(res, 1500 + text.length * 150);
+  });
+}
+async function speak(text) {
+  stopSpeak(); audioInit(); const tok = voxTok, segs = vsegs(text);
+  if (window.__voxLog) segs.forEach(s => window.__voxLog.push(s.t));
+  if (AC && MUS) MUS.gain.setTargetAtTime(store.snd.music ? .08 : 0, AC.currentTime, .2);
+  segs.forEach(s => { if (s.f && AC) voxLoad(s.f); });
+  for (const s of segs) {
+    if (tok !== voxTok) return;
+    const buf = s.f && AC ? await voxLoad(s.f) : null;
+    if (tok !== voxTok) return;
+    if (buf) {
+      await new Promise(res => { const src = AC.createBufferSource(), g = AC.createGain(); g.gain.value = 1.1; src.buffer = buf; src.connect(g).connect(MASTER); src.onended = res; voxSrc = src; src.start(); });
+      await new Promise(r => setTimeout(r, 120));
+    } else await ttsSay(s.t);
+  }
+  if (tok === voxTok) stopSpeak();
+}
+function readOut(el) {
+  const c = el.cloneNode(true); c.querySelectorAll('button,.tts,div.mut,[style*="display:none"],[style*="display: none"]').forEach(b => b.remove());
+  c.querySelectorAll('h2,h3,li,p,div,b').forEach(b => { const t = b.textContent.trim(); if (t && !/[.!?:…»]$/.test(t) && (b.tagName !== 'B' || b.parentNode.tagName === 'LI')) b.append('. '); else b.append(' '); });
+  speak(c.textContent);
+}
+const sayIf = t => { if (store.tts) speak(t); };
 function dlg(html) {
   ST.paused = true; $('#dlg').innerHTML = html + '<button class="tts" aria-label="Vorlesen" title="Vorlesen">🔈</button>'; showScreen('sDlg');
   $('#dlg .tts').onclick = () => readOut($('#dlg'));
   if (store.tts) setTimeout(() => readOut($('#dlg')), 150);
 }
-function closeDlg() { if ('speechSynthesis' in window) speechSynthesis.cancel(); showScreen(null); ST.paused = false; last = performance.now(); }
+function closeDlg() { stopSpeak(); showScreen(null); ST.paused = false; last = performance.now(); }
 const PROBE = {
   N: 'Artikelprobe: Passt der, die oder das davor (die Idee, der Hafen)? Dann ist es ein Nomen. Nomen schreibt man gross.',
   V: 'Personalformprobe: Kannst du ich, du oder sie davorsetzen und das Wort verändern (ich renne, du rennst)? Dann ist es ein Verb.',
@@ -1746,13 +1829,13 @@ const WHY = {
   T: w => '«' + w + '» ist unveränderlich: nicht konjugierbar, nicht steigerbar, ohne Artikel.'
 };
 // Statistik pro Wortart: [richtig, falsch]
-function stat(t, ok) { if (!L || !t || !D.wortarten[t]) return; L.st = L.st || {}; const a = L.st[t] = L.st[t] || [0, 0]; a[ok ? 0 : 1]++; }
+function stat(t, ok) { if (!L || !t || !(D.wortarten[t] || D.satz[t])) return; L.st = L.st || {}; const a = L.st[t] = L.st[t] || [0, 0]; a[ok ? 0 : 1]++; }
 function openCheck(c, d) {
   const f = L.f, w = d.word; c.userData.skip = true;
   if (ST.veh) { ST.veh.speed = 0; ST.veh.vx = ST.veh.vz = 0; }
   dlg('<div class="mut">SPUR PRÜFEN</div><h2>Ist dieses Wort ' + esc(art(f.typ)) + '?</h2><div class="big">' + esc(w) + '</div><p class="small" id="pHelp" style="display:none">' + esc(PROBE[f.typ]) + '</p><div class="row" id="cBtns"><button id="cYes">Ja, einsammeln</button><button id="cNo" class="sec">Nein, liegen lassen</button><button id="cHelp" class="sec">Probe zeigen</button></div><div class="fb" id="fb"></div><div class="row" id="nx"></div>');
-  $('#cHelp').onclick = () => { $('#pHelp').style.display = ''; $('#cHelp').remove(); };
-  const done = (msg, col, next) => { $('#cBtns').remove(); $('#fb').innerHTML = '<span style="color:' + col + '">' + msg + '</span>'; $('#nx').innerHTML = '<button id="go">Weiter</button>'; $('#go').onclick = () => { closeDlg(); next(); }; $('#go').focus(); updHud(); };
+  $('#cHelp').onclick = () => { $('#pHelp').style.display = ''; $('#cHelp').remove(); sayIf(PROBE[f.typ]); };
+  const done = (msg, col, next) => { $('#cBtns').remove(); $('#fb').innerHTML = '<span style="color:' + col + '">' + msg + '</span>'; sayIf($('#fb').textContent); $('#nx').innerHTML = '<button id="go">Weiter</button>'; $('#go').onclick = () => { closeDlg(); next(); }; $('#go').focus(); updHud(); };
   $('#cYes').onclick = () => {
     if (d.typ === f.typ) { stat(f.typ, true); L.streak++; L.right++; L.found++; const p = 50 + Math.min(5, L.streak - 1) * 10; L.score += p; addTaler(5); sGood(); removeClue(c); done('Richtig! +' + p + ' Punkte, +5 Taler. ' + esc(WHY[d.typ](w)), 'var(--ok)', afterFind); }
     else { stat(d.typ, false); L.streak = 0; L.wrong++; L.score = Math.max(0, L.score - LV().bad); sBad(); removeClue(c); done('Falsche Spur! −' + LV().bad + '. «' + esc(w) + '» ist ' + esc(art(d.typ)) + '. ' + esc(WHY[d.typ](w)), '#ff8a8a', () => {}); }
@@ -1763,6 +1846,23 @@ function openCheck(c, d) {
   };
   $('#cYes').focus();
 }
+const satzLabel = s => (s.match(/\[([^\]]+)\]/g) || []).map(x => x.slice(1, -1)).join(' … ');
+const satzHtml = s => esc(s).replace(/\[([^\]]+)\]/g, '<mark class="hl">$1</mark>');
+function openSatz(item, t, verh, done, head) {
+  const S = D.satz[t], [s, k] = item, f = D.faelle.find(x => x.typ === t);
+  dlg('<div class="mut">' + (head || 'SPUR UNTERSUCHEN') + '</div><h2>' + esc(S.frage) + '</h2><div class="big satz">' + satzHtml(s) + '</div><div class="types">' + Object.entries(S.kat).map(([c, n]) => '<button data-k="' + c + '" style="background:' + S.farbe + ';color:#1b1036;box-shadow:0 4px 0 #0005">' + esc(n) + '</button>').join('') + '</div><p class="small" id="pHelp" style="display:none">' + esc(f.probe) + '</p><div class="row" id="cBtns"><button id="cHelp" class="sec">Probe zeigen</button></div><div class="fb" id="fb"></div><div class="row" id="nx"></div>');
+  $('#cHelp').onclick = () => { $('#pHelp').style.display = ''; $('#cHelp').remove(); sayIf(f.probe); };
+  $('#dlg .types').onclick = e => {
+    const b = e.target.closest('button[data-k]'); if (!b) return; $('#dlg .types').onclick = null; if ($('#cBtns')) $('#cBtns').remove();
+    const ok = b.dataset.k === k; stat(t, ok);
+    if (verh) { const pts = ok ? 100 : 0; L.score += pts; L.inter += pts; L.interMax += 100; }
+    else { L.found++; if (ok) { L.right++; L.streak++; const p = 60 + Math.min(5, L.streak - 1) * 10; L.score += p; addTaler(5); } else { L.wrong++; L.streak = 0; } }
+    (ok ? sGood : sBad)(); b.style.outline = '4px solid ' + (ok ? 'var(--ok)' : 'var(--bad)');
+    $('#fb').innerHTML = ok ? '<span style="color:var(--ok)">Richtig! ' + esc(S.why[k]) + '</span>' : '<span style="color:#ff8a8a">Leider nicht. Richtig ist: ' + esc(S.kat[k]) + '. ' + esc(S.why[k]) + '</span>';
+    sayIf($('#fb').textContent); updHud();
+    $('#nx').innerHTML = '<button id="go">Weiter</button>'; $('#go').onclick = () => { closeDlg(); done(); }; $('#go').focus();
+  };
+}
 const typeBtns = () => Object.entries(D.wortarten).filter(([k]) => waOn(k)).map(([k, v]) => '<button data-t="' + k + '" style="background:' + v.farbe + ';box-shadow:0 4px 0 #0005">' + v.name + '</button>').join('');
 
 function openClassify(word, typ, done) {
@@ -1770,8 +1870,8 @@ function openClassify(word, typ, done) {
   $('#dlg .types').onclick = e => {
     const b = e.target.closest('button[data-t]'); if (!b) return;
     $('#dlg .types').onclick = null; const ok = b.dataset.t === typ; L.found++; stat(typ, ok);
-    if (ok) { L.right++; L.streak++; const p = 60 + Math.min(5, L.streak - 1) * 10; L.score += p; addTaler(5); sGood(); $('#fb').innerHTML = '<span style="color:var(--ok)">Richtig! +' + p + '. ' + esc(WHY[typ](word)) + '</span>'; }
-    else { L.wrong++; L.streak = 0; sBad(); $('#fb').innerHTML = '<span style="color:#ff8a8a">Leider nicht. «' + esc(word) + '» ist ' + esc(art(typ)) + '. ' + esc(WHY[typ](word)) + '</span>'; }
+    if (ok) { L.right++; L.streak++; const p = 60 + Math.min(5, L.streak - 1) * 10; L.score += p; addTaler(5); sGood(); $('#fb').innerHTML = '<span style="color:var(--ok)">Richtig! +' + p + '. ' + esc(WHY[typ](word)) + '</span>'; sayIf($('#fb').textContent); }
+    else { L.wrong++; L.streak = 0; sBad(); $('#fb').innerHTML = '<span style="color:#ff8a8a">Leider nicht. «' + esc(word) + '» ist ' + esc(art(typ)) + '. ' + esc(WHY[typ](word)) + '</span>'; sayIf($('#fb').textContent); }
     b.style.outline = '4px solid ' + (ok ? 'var(--ok)' : 'var(--bad)');
     $('#nx').innerHTML = '<button id="go">Weiter</button>'; $('#go').onclick = () => { closeDlg(); done(); }; $('#go').focus();
   };
@@ -1810,6 +1910,12 @@ function openMorph(m, done, title = 'BOTSCHAFT ENTSCHLÜSSELN') {
 function parseSent(s) { return s.split(' ').map(tok => { const k = tok.lastIndexOf('/'); return { w: tok.slice(0, k), t: tok.slice(k + 1) }; }); }
 function openWitness() {
   const f = L.f;
+  if (D.satz[f.typ]) {
+    const its = L.items.slice(LV().need + 3).concat(L.items).slice(0, LV().verh); let k = 0;
+    const next = () => { if (k >= its.length) return finish(); k++; openSatz(its[k - 1], f.typ, true, () => { next(); }, 'VERHÖR ' + k + '/' + its.length + ' · ' + f.zeuge.toUpperCase()); };
+    dlg('<div class="mut">VERHÖR</div><h2>' + esc(f.zeuge) + ' erzählt …</h2><div class="quote">«Gut, dass du kommst! Ich habe noch ein paar Sätze für dich. Bestimme sie genau.»</div><div class="row"><button id="go">Verhör beginnen</button></div>');
+    $('#go').onclick = () => { closeDlg(); next(); }; return;
+  }
   if (f.typ === 'M') { // Boss: zwei schwere Wörter
     let k = 0; const next = () => { if (k >= L.bossWords.length) return finish(); openMorph(L.bossWords[k++], next, 'DER SILBENDIEB: «Das schaffst du nie!»'); };
     dlg('<div class="mut">BOSS</div><h2>Der Silbendieb ist gestellt!</h2><div class="quote">«Ha! Zwei Botschaften habe ich noch versteckt. Wenn du sie zerlegen kannst, gebe ich alle Silben zurück.»</div><div class="row"><button id="go">Los!</button></div>');
@@ -1846,7 +1952,7 @@ function mixSentence(words, next) {
       const b = e.target.closest('button[data-t]'); if (!b) return; $('#dlg .types').onclick = null;
       const ok = b.dataset.t === words[cur].t; if (ok) { got++; sGood(); } else sBad();
       b.style.outline = '4px solid ' + (ok ? 'var(--ok)' : 'var(--bad)');
-      $('#fb').innerHTML = ok ? '<span style="color:var(--ok)">Richtig!</span>' : '<span style="color:#ff8a8a">«' + esc(words[cur].w.replace(/[.,!?]/g, '')) + '» ist ' + esc(art(words[cur].t)) + '.</span>';
+      $('#fb').innerHTML = ok ? '<span style="color:var(--ok)">Richtig!</span>' : '<span style="color:#ff8a8a">«' + esc(words[cur].w.replace(/[.,!?]/g, '')) + '» ist ' + esc(art(words[cur].t)) + '.</span>'; sayIf($('#fb').textContent);
       j++; $('#nx').innerHTML = '<button id="go">Weiter</button>'; $('#go').onclick = step; $('#go').focus();
     };
   };
@@ -1862,9 +1968,9 @@ function finish() {
   const stars = acc >= .9 ? 3 : acc >= .7 ? 2 : 1;
   const p = prof(); const old = p.best[L.i]; p.best[L.i] = Math.max(old, L.score); p.stars[L.i] = Math.max(p.stars[L.i], stars);
   p.st = p.st || {}; Object.entries(L.st || {}).forEach(([t, [r, w]]) => { const a = p.st[t] = p.st[t] || [0, 0]; a[0] += r; a[1] += w; }); save(); addTaler(stars * 10);
-  $('#rCode').textContent = makeCode(p);
+  $('#rCode').textContent = makeCode(p); $('#rQr').innerHTML = qrSvg(makeCode(p));
   ST.paused = true; ST.mode = 'result'; $('#hud').classList.remove('on'); clearClues(); sWin();
-  $('#rTitle').textContent = L.i === NL - 1 ? 'Die grosse Akte ist geschlossen!' : f.boss ? 'Silbendieb überführt!' : 'Fall gelöst!';
+  $('#rTitle').textContent = f.typ === 'X' ? 'Die grosse Akte ist geschlossen!' : f.boss ? 'Silbendieb überführt!' : 'Fall gelöst!';
   $('#rStars').innerHTML = '★'.repeat(stars) + '<i>' + '★'.repeat(3 - stars) + '</i>';
   $('#rTab').innerHTML = [['Spuren richtig', L.right + ' von ' + (L.right + L.wrong)], ['Verhör', Math.round(interAcc * 100) + ' %'], ['Zeitbonus', '+' + timeBonus], ...(L.crashes ? [['Zusammenstösse', L.crashes + ' (−' + L.crashes * 20 + ')']] : []), ...(L.police ? [['Polizeikontrollen', L.police + ' (−' + L.fines + ')']] : []), ['Detektiv-Taler', taler() + ' (+' + stars * 10 + ' für die Sterne)'], ['Punkte', '<b>' + L.score + '</b>']].map(r => '<tr><td>' + r[0] + '</td><td class="r">' + r[1] + '</td></tr>').join('');
   $('#rBest').textContent = L.score > old ? 'Neuer Bestwert für diesen Fall!' : 'Dein Bestwert bleibt ' + old + ' Punkte.';
@@ -1889,9 +1995,20 @@ $('#bStart').onclick = () => {
   newProfile(n, k); tone(660, .1); openCases();
 };
 $('#bLoad').onclick = () => { $('#loadFb').textContent = ''; showScreen('sLoad'); };
+function classCode() {
+  const pt = ['WA', store.wa || WA_ALL, store.lvl || 2]; if (store.off) pt.push('O' + store.off); if (store.zeit) pt.push('M' + store.zeit); if (store.fokus) pt.push('F');
+  return pt.join('-') + (store.eigen ? '-E' + packEigen(store.eigen) : '');
+}
+function applyClassCode(t) {
+  t = t.trim().replace(/\s+/g, ''); if (!/^WA-[A-Za-z]+/i.test(t)) return false;
+  const ei = t.search(/-E[A-Za-z0-9_]/), pre = ei > 0 ? t.slice(0, ei) : t, eg = ei > 0 ? unpackEigen(t.slice(ei + 2)) : null;
+  const pt = pre.split('-'), wa = cleanWA(pt[1]); if (!wa) return false;
+  const o = { wa: wa === WA_ALL || wa === WA_OLD ? '' : wa, lvl: store.lvl || 2, off: '', zeit: 0, fokus: 0 };
+  for (const x of pt.slice(2)) { if (/^[123]$/.test(x)) o.lvl = +x; else if (/^O[A-Za-z]*$/i.test(x)) o.off = cleanEx(x.slice(1)); else if (/^M\d+$/i.test(x)) o.zeit = Math.min(240, +x.slice(1)); else if (/^F$/i.test(x)) o.fokus = 1; else return false; }
+  Object.assign(store, o); store.eigen = eg; store.lesson = 0; save(); applyEigen(); applyExtras(); return true;
+}
 $('#bLoadGo').onclick = () => {
-  const wm = $('#iCode').value.trim().match(/^WA-([A-Za-z]+)(?:-([123]))?(?:-O([A-Za-z]*))?$/i);
-  if (wm && cleanWA(wm[1])) { store.wa = cleanWA(wm[1]) === WA_ALL ? '' : cleanWA(wm[1]); if (wm[2]) store.lvl = +wm[2]; store.off = cleanEx(wm[3] || ''); save(); applyExtras(); $('#iCode').value = ''; return prof() ? openCases() : openTitle(); }
+  if (applyClassCode($('#iCode').value)) { $('#iCode').value = ''; toast('Klassen-Einstellungen übernommen!'); return prof() ? openCases() : openTitle(); }
   const r = readCodes($('#iCode').value);
   if (!r.length) { $('#loadFb').textContent = 'Dieser Code ist ungültig. Bitte genau kopieren.'; return; }
   const c = r[0]; const id = newProfile(c.name, c.klasse); const p = store.profiles[id];
@@ -1903,20 +2020,22 @@ function openCases() {
   $('#cWho').textContent = 'Akte von ' + p.name; $('#cTot').textContent = total(p) + ' Punkte · ' + starsOf(p) + ' von ' + NL * 3 + ' Sternen';
   const vis = visCases();
   $('#caseGrid').innerHTML = vis.map((i, n) => { const f = D.faelle[i];
-    const open = n === 0 || p.stars[vis[n - 1]] > 0, wa = D.wortarten[f.typ];
-    const tag = f.typ === 'M' ? ['Morpheme', '#b26bff'] : f.typ === 'X' ? ['Alles gemischt', '#ff8a3d'] : [wa.mehrzahl, wa.farbe];
-    return '<button class="case' + (open ? '' : ' lock') + (f.boss ? ' boss' : '') + '" data-c="' + i + '"><span class="n">FALL ' + (n + 1) + (f.boss ? ' · BOSS' : '') + '</span><h3>' + esc(f.titel) + '</h3><span class="tag" style="background:' + tag[1] + '">' + tag[0] + '</span><span class="st">' + (open ? '★'.repeat(p.stars[i]) + '<i>' + '★'.repeat(3 - p.stars[i]) + '</i>' : '🔒') + '</span>' + (p.best[i] ? '<span class="n">Bestwert ' + p.best[i] + '</span>' : '') + '</button>';
+    const open = f.frei || n === 0 || p.stars[vis[n - 1]] > 0, wa = D.wortarten[f.typ];
+    const tag = f.typ === 'M' ? ['Morpheme', '#b26bff'] : f.typ === 'X' ? ['Alles gemischt', '#ff8a3d'] : D.satz[f.typ] ? [D.satz[f.typ].name, D.satz[f.typ].farbe] : [wa.mehrzahl, wa.farbe];
+    return '<button class="case' + (open ? '' : ' lock') + (f.boss ? ' boss' : '') + '" data-c="' + i + '"><span class="n">' + (f.frei ? 'ZUSATZAKTE' : 'FALL ' + (n + 1)) + (f.boss ? ' · BOSS' : '') + '</span><h3>' + esc(f.titel) + '</h3><span class="tag" style="background:' + tag[1] + '">' + tag[0] + '</span><span class="st">' + (open ? '★'.repeat(p.stars[i]) + '<i>' + '★'.repeat(3 - p.stars[i]) + '</i>' : '🔒') + '</span>' + (p.best[i] ? '<span class="n">Bestwert ' + p.best[i] + '</span>' : '') + '</button>';
   }).join('');
   showScreen('sCases');
 }
 $('#caseGrid').onclick = e => { const b = e.target.closest('[data-c]'); if (b) openBrief(+b.dataset.c); };
 $('#bSwitch').onclick = openTitle;
+function briefSteps(f) { const nd = needOf(f); return 'Stufe ' + LV().name + '. ' + (f.typ === 'M' ? 'Ablauf: Finde ' + nd + ' verschlüsselte Botschaften in der Stadt und zerlege sie. Dann stellst du den Silbendieb.' : f.typ === 'X' ? 'Ablauf: Untersuche ' + nd + ' Spuren und bestimme jeweils die Wortart. Danach folgt das Schlussverhör.' : D.satz[f.typ] ? 'Ablauf: Untersuche ' + nd + ' Spuren und bestimme jeweils: ' + Object.values(D.satz[f.typ].kat).join(', ') + '. Danach verhörst du ' + f.zeuge + '.' : 'Ablauf: Lauf oder fahr durch die Stadt und sammle ' + nd + ' ' + D.wortarten[f.typ].mehrzahl + '. Falsche Wörter geben Abzug. Danach verhörst du ' + f.zeuge + '.'); }
 function openBrief(i) {
   const f = D.faelle[i]; L = { i };
-  $('#bNum').textContent = 'FALL ' + (visCases().indexOf(i) + 1) + (f.boss ? ' · BOSSLEVEL' : '');
+  $('#bNum').textContent = (f.frei ? 'ZUSATZAKTE' : 'FALL ' + (visCases().indexOf(i) + 1)) + (f.boss ? ' · BOSSLEVEL' : '');
   $('#bTitle').textContent = f.titel; $('#bStory').textContent = f.story; $('#bRule').textContent = f.regel; $('#bProbe').textContent = f.probe;
-  const nd = needOf(f); $('#bSteps').textContent = 'Stufe ' + LV().name + '. ' + (f.typ === 'M' ? 'Ablauf: Finde ' + nd + ' verschlüsselte Botschaften in der Stadt und zerlege sie. Dann stellst du den Silbendieb.' : f.typ === 'X' ? 'Ablauf: Untersuche ' + nd + ' Spuren und bestimme jeweils die Wortart. Danach folgt das Schlussverhör.' : 'Ablauf: Lauf oder fahr durch die Stadt und sammle ' + nd + ' ' + D.wortarten[f.typ].mehrzahl + '. Falsche Wörter geben Abzug. Danach verhörst du ' + f.zeuge + '.');
+  $('#bSteps').textContent = briefSteps(f);
   $('#bGo').onclick = () => startCase(i);
+  if (lessonLeft() <= 0) return timeUp();
   if (store.tts) setTimeout(() => readOut($('#sBrief .card')), 300);
   showScreen('sBrief');
 }
@@ -1931,46 +2050,162 @@ function rankRows(list, teach) {
   if (!list.length) return '<p class="mut">Noch keine Einträge.</p>';
   return '<table><tr><th>Rang</th><th>Name</th><th>Klasse</th><th class="r">Sterne</th><th class="r">Punkte</th>' + (teach ? '<th>Übungsbedarf</th>' : '') + '</tr>' + list.map((p, i) => '<tr><td>' + (i + 1) + '.</td><td>' + esc(p.name) + '</td><td>' + esc(p.klasse) + '</td><td class="r">' + starsOf(p) + '</td><td class="r"><b>' + total(p) + '</b></td>' + (teach ? '<td class="small">' + (esc(needs(p).join(', ')) || '–') + '</td>' : '') + '</tr>').join('') + '</table>';
 }
-$('#bRank').onclick = () => { $('#rankDev').innerHTML = rankRows(Object.values(store.profiles)); $('#myCode').textContent = makeCode(prof()); $('#copyFb').textContent = ''; tab(0); showScreen('sRank'); };
+$('#bRank').onclick = () => { $('#rankDev').innerHTML = rankRows(Object.values(store.profiles)); $('#myCode').textContent = makeCode(prof()); $('#myQr').innerHTML = qrSvg(makeCode(prof())); $('#copyFb').textContent = ''; tab(0); showScreen('sRank'); };
 function tab(n) { $('#tDev').classList.toggle('off', n !== 0); $('#tCls').classList.toggle('off', n !== 1); $('#rankDev').style.display = n ? 'none' : ''; $('#rankCls').style.display = n ? '' : 'none'; }
 $('#tDev').onclick = () => tab(0); $('#tCls').onclick = () => tab(1);
 async function copyText(t, fb) { try { await navigator.clipboard.writeText(t); fb.textContent = 'Kopiert!'; } catch (e) { fb.textContent = 'Bitte den Text markieren und kopieren.'; } }
 $('#bCopy').onclick = () => copyText($('#myCode').textContent, $('#copyFb'));
 // Lehrperson
-const needs = p => Object.entries(p.st || {}).filter(([t, [r, w]]) => r + w >= 3 && w / (r + w) >= .3).sort((a, b) => b[1][1] / (b[1][0] + b[1][1]) - a[1][1] / (a[1][0] + a[1][1])).map(([t, [r, w]]) => D.wortarten[t].mehrzahl + ' ' + Math.round(w / (r + w) * 100) + ' % falsch');
+const needs = p => Object.entries(p.st || {}).filter(([t, [r, w]]) => r + w >= 3 && w / (r + w) >= .3).sort((a, b) => b[1][1] / (b[1][0] + b[1][1]) - a[1][1] / (a[1][0] + a[1][1])).map(([t, [r, w]]) => (D.wortarten[t] ? D.wortarten[t].mehrzahl : D.satz[t] ? D.satz[t].name : t) + ' ' + Math.round(w / (r + w) * 100) + ' % falsch');
 function teacherDraw() {
   const l = Object.values(store.teacher);
   $('#tTable').innerHTML = rankRows(l, true);
   const sum = {}; l.forEach(p => Object.entries(p.st || {}).forEach(([t, [r, w]]) => { const a = sum[t] = sum[t] || [0, 0]; a[0] += r; a[1] += w; }));
-  $('#tStat').innerHTML = Object.keys(sum).length ? '<h3 style="margin:14px 0 6px">Klasse: Fehlerquote pro Wortart</h3>' + Object.entries(D.wortarten).filter(([t]) => sum[t]).map(([t, v]) => { const [r, w] = sum[t], q = Math.round(w / Math.max(1, r + w) * 100); return '<div class="stb"><span>' + v.mehrzahl + '</span><i style="width:' + q + '%;background:' + v.farbe + '"></i><b>' + q + ' %</b><small>' + (r + w) + ' Antworten</small></div>'; }).join('') : '';
+  $('#tStat').innerHTML = Object.keys(sum).length ? '<h3 style="margin:14px 0 6px">Klasse: Fehlerquote pro Wortart</h3>' + Object.entries(D.wortarten).concat(Object.entries(D.satz).map(([t, v]) => [t, { mehrzahl: v.name, farbe: v.farbe }])).filter(([t]) => sum[t]).map(([t, v]) => { const [r, w] = sum[t], q = Math.round(w / Math.max(1, r + w) * 100); return '<div class="stb"><span>' + v.mehrzahl + '</span><i style="width:' + q + '%;background:' + v.farbe + '"></i><b>' + q + ' %</b><small>' + (r + w) + ' Antworten</small></div>'; }).join('') : '';
   waDraw();
 }
 function waDraw() {
-  const items = Object.entries(D.wortarten).map(([k, v]) => [k, v.mehrzahl, v.farbe]).concat([['M', 'Morpheme (Boss)', '#b26bff'], ['X', 'Finale (gemischt)', '#ff8a3d']]);
+  const items = Object.entries(D.wortarten).map(([k, v]) => [k, v.mehrzahl, v.farbe]).concat([['M', 'Morpheme (Boss)', '#b26bff'], ['X', 'Finale (gemischt)', '#ff8a3d']], Object.entries(D.satz).map(([k, v]) => [k, v.name + ' (Zusatzakte)', v.farbe]));
   $('#waBox').innerHTML = items.map(([k, n, c]) => '<label class="wa" style="border-color:' + c + '"><input type="checkbox" data-wa="' + k + '"' + (waOn(k) ? ' checked' : '') + '> ' + esc(n) + '</label>').join('');
-  const cur = store.wa || WA_ALL, lv = store.lvl || 2, off = store.off || '', link = location.href.split(/[?#]/)[0] + '?wortarten=' + cur + '&stufe=' + lv + (off ? '&aus=' + off : '');
+  const cur = store.wa || WA_ALL, lv = store.lvl || 2, off = store.off || '', link = location.href.split(/[?#]/)[0] + '?wortarten=' + cur + '&stufe=' + lv + (off ? '&aus=' + off : '') + (store.zeit ? '&zeit=' + store.zeit : '') + (store.fokus ? '&fokus=1' : '') + (store.eigen ? '&eigen=' + packEigen(store.eigen) : '');
   $('#exBox').innerHTML = [['F', 'Fliegen (Flugzeug, Helikopter, Fallschirm)'], ['B', 'Boote und Wörter auf dem Wasser'], ['P', 'Polizei-Verfolgungen'], ['A', 'Fahrzeuge ausleihen']].map(([k, n]) => '<label class="wa" style="border-color:#23d5ff"><input type="checkbox" data-ex="' + k + '"' + (exOn(k) ? ' checked' : '') + '> ' + n + '</label>').join('');
   document.querySelectorAll('#lvBox button').forEach(b => b.classList.toggle('on', +b.dataset.lv === lv));
   const framed = window.self !== window.top; // im Artifact stimmt die eigene Adresse nicht mit dem Link überein
   $('#waLinkRow').style.display = framed ? 'none' : ''; $('#waCopy').textContent = framed ? 'Code kopieren' : 'Link kopieren';
-  $('#waLink').textContent = link; $('#waCode').textContent = 'WA-' + cur + '-' + lv + (off ? '-O' + off : '');
+  $('#waLink').textContent = link; const cc = classCode(); $('#waCode').textContent = cc; $('#waCode').style.fontSize = cc.length > 40 ? '13px' : '20px'; $('#waQr').innerHTML = qrSvg(cc);
+  $('#zeitSel').value = String(store.zeit || 0); $('#fokusChk').checked = !!store.fokus; $('#exBox').style.opacity = store.fokus ? .45 : 1;
   $('#waInfo').textContent = visCases().length + ' von ' + NL + ' Fällen sind eingeschaltet.' + (waOn('X') && selTypes().length < 2 ? ' Das Finale braucht mindestens zwei Wortarten.' : '');
 }
 $('#waBox').onchange = () => {
   let v = [...document.querySelectorAll('#waBox input:checked')].map(b => b.dataset.wa).join('');
-  if (!v.replace(/[MX]/g, '') && !v.includes('M')) { $('#waInfo').textContent = 'Bitte mindestens eine Wortart oder die Morpheme wählen.'; return waDraw(); }
+  if (!v.replace(/[MX]/g, '')) { $('#waInfo').textContent = 'Bitte mindestens eine Wortart oder die Morpheme wählen.'; return waDraw(); }
   store.wa = v === WA_ALL ? '' : v; save(); waDraw();
 };
 $('#exBox').onchange = () => { store.off = EX_ALL.split('').filter(k => !document.querySelector('#exBox input[data-ex="' + k + '"]').checked).join(''); save(); applyExtras(); waDraw(); };
+$('#zeitSel').onchange = () => { store.zeit = +$('#zeitSel').value; store.lesson = 0; save(); waDraw(); };
+$('#fokusChk').onchange = () => { store.fokus = $('#fokusChk').checked ? 1 : 0; save(); applyExtras(); waDraw(); };
+function eigenDraw() {
+  const e = store.eigen || { w: {}, s: [], nur: false };
+  $('#eigBox').innerHTML = 'NVAPT'.split('').map(t => '<label class="eig"><b style="color:' + D.wortarten[t].farbe + '">' + D.wortarten[t].mehrzahl + '</b><textarea rows="2" data-e="' + t + '" placeholder="Wörter mit Komma trennen">' + esc((e.w[t] || []).join(', ')) + '</textarea></label>').join('');
+  $('#eigS').value = (e.s || []).join('\n'); $('#eigNur').checked = !!e.nur;
+  const n = Object.values(e.w).reduce((a, l) => a + l.length, 0);
+  $('#eigInfo').textContent = store.eigen ? n + (n === 1 ? ' eigenes Wort' : ' eigene Wörter') + ' und ' + e.s.length + (e.s.length === 1 ? ' eigener Satz' : ' eigene Sätze') + ' aktiv.' : 'Zurzeit spielt die Klasse mit den Wörtern aus dem Spiel.';
+}
+$('#eigSave').onclick = () => {
+  const w = {}; document.querySelectorAll('#eigBox textarea').forEach(a => { w[a.dataset.e] = a.value.split(/[,;\n]+/); });
+  const raw = $('#eigS').value.split('\n').map(x => x.trim()).filter(Boolean), ss = raw.filter(x => /^(\S+\/[NVAPT]\s*)+$/.test(x));
+  store.eigen = cleanEigen({ w, s: ss, nur: $('#eigNur').checked }); save(); applyEigen(); eigenDraw(); waDraw();
+  if (raw.length > ss.length) $('#eigInfo').textContent += ' ' + (raw.length - ss.length) + (raw.length - ss.length === 1 ? ' Satz hat' : ' Sätze haben') + ' nicht das richtige Format und wurde' + (raw.length - ss.length === 1 ? '' : 'n') + ' weggelassen.';
+};
+$('#eigClear').onclick = () => { store.eigen = null; save(); applyEigen(); eigenDraw(); waDraw(); };
 $('#lvBox').onclick = e => { const b = e.target.closest('[data-lv]'); if (!b) return; store.lvl = +b.dataset.lv; save(); waDraw(); };
 $('#waCopy').onclick = () => copyText(window.self !== window.top ? $('#waCode').textContent : $('#waLink').textContent, $('#waFb'));
-$('#bTeacher').onclick = () => { teacherDraw(); $('#tFb').textContent = ''; showScreen('sTeacher'); };
+$('#bTeacher').onclick = () => { teacherDraw(); eigenDraw(); $('#tFb').textContent = ''; showScreen('sTeacher'); };
 $('#tAdd').onclick = () => {
   const r = readCodes($('#tCodes').value); r.forEach(c => { store.teacher[(c.name + '|' + c.klasse).toLowerCase()] = c; }); save();
   $('#tFb').textContent = r.length ? r.length + ' Codes eingelesen.' : 'Keine gültigen Codes gefunden.'; $('#tCodes').value = ''; teacherDraw();
 };
 $('#tClear').onclick = () => { if ($('#tClear').dataset.sure) { store.teacher = {}; save(); teacherDraw(); $('#tClear').textContent = 'Liste leeren'; delete $('#tClear').dataset.sure; } else { $('#tClear').dataset.sure = 1; $('#tClear').textContent = 'Wirklich leeren?'; } };
 $('#tCopy').onclick = () => { const l = Object.values(store.teacher).sort((a, b) => total(b) - total(a)); copyText(l.map((p, i) => (i + 1) + '. ' + p.name + ' (' + p.klasse + '): ' + total(p) + ' Punkte, ' + starsOf(p) + ' Sterne' + (needs(p).length ? ', Übungsbedarf: ' + needs(p).join(', ') : '')).join('\n'), $('#tFb')); };
+
+/* Alle festen Vorlesetexte, aus denen die Sprachaufnahmen erzeugt werden */
+function voxCorpus() {
+  const T0 = [], add = t => T0.push(t), W = new Set();
+  Object.values(D0.woerter).flat().forEach(w => W.add(w)); D0.saetze.forEach(z => parseSent(z).forEach(x => W.add(x.w.replace(/[.,!?]/g, ''))));
+  D.morpheme.forEach(m => W.add(m.map(x => x[0]).join('')));
+  W.forEach(w => add(w + '.'));
+  for (const t in D.wortarten) { add('Ist dieses Wort ' + art(t) + '?'); add(PROBE[t]); add(WHY[t]('x')); add('Leider nicht. «x» ist ' + art(t) + '.'); add('«x» ist ' + art(t) + '.'); add('Tippe alle ' + D.wortarten[t].mehrzahl + ' an'); }
+  D0.saetze.forEach(z => add('«' + parseSent(z).map(x => x.w).join(' ') + '»'));
+  for (const t in D.satz) { const S = D.satz[t]; add(S.frage); Object.values(S.kat).forEach(add); Object.values(S.why).forEach(w => { add('Richtig! ' + w); add(w); }); Object.values(S.kat).forEach(k => add('Leider nicht. Richtig ist: ' + k + '.')); S.items.forEach(i => add(i[0].replace(/[\[\]]/g, ''))); }
+  D.faelle.forEach((f, i) => { add(f.titel + '.'); add(f.story); add(f.regel); add(f.probe); add(f.zeuge + ' erzählt …'); });
+  TUT.flat().forEach(pg => { add(pg[0] + '.'); add(pg[1]); });
+  Object.values(RULES).forEach(r => { add(r[0] + '.'); add(r[1]); });
+  for (let m = 10; m <= 1000; m += m < 90 ? 10 : m < 100 ? 10 : 50) add('Das nächste Wort ist etwa ' + m + ' Meter entfernt,');
+  ['geradeaus vor dir', 'hinter dir', 'schräg links vor dir', 'links von dir', 'schräg rechts vor dir', 'rechts von dir'].forEach(x => add(x + ','));
+  DIRS.forEach(d => add('Richtung ' + d + '.'));
+  LANDMARKS.concat([['Bahnhof'], ['Leuchtturm'], ['Pier']]).forEach(([t]) => add((['Schule', 'Kirche', 'Polizei', 'Markthalle'].includes(t) ? 'bei der' : 'beim') + ' ' + t + '.'));
+  traffic.concat(vehicles).forEach(v => { if (!BORROW[v.type]) return; const art2 = v.type === 'scooter' ? 'Ihren' : 'Ihr'; add('Darf ich ' + art2 + ' ' + v.cfg.name + ' kurz ausleihen?'); add('Als Dankeschön bekommen Sie ' + BORROW[v.type] + ' Detektiv-Taler.'); add('Tut mir leid, dafür brauchst du ' + BORROW[v.type] + ' Detektiv-Taler.'); });
+  const lv0 = store.lvl; [1, 2, 3].forEach(l => { store.lvl = l; D.faelle.forEach(f => add(briefSteps(f))); }); store.lvl = lv0;
+  const out = new Set(); T0.forEach(t => vsegs(t).forEach(x => out.add(x.t))); return [...out];
+}
+/* ---------------- QR-Codes ---------------- */
+function qrSvg(t) {
+  if (typeof qrcode !== 'function' || !t) return '';
+  try { const q = qrcode(0, t.length > 300 ? 'L' : 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 3, scalable: true }); } catch (e) { return ''; }
+}
+let scan = null;
+function loadJsQR() { return window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'jsqr.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
+function decodeCanvas(cv) { const c = cv.getContext('2d'), d = c.getImageData(0, 0, cv.width, cv.height); const r = window.jsQR(d.data, cv.width, cv.height, { inversionAttempts: 'attemptBoth' }); return r && r.data; }
+function openScan(title, onText, back) {
+  scan = { onText, back, last: '', stream: null, timer: 0 };
+  $('#scTitle').textContent = title; $('#scFb').textContent = ''; $('#scInfo').textContent = 'Halte den QR-Code vor die Kamera oder nimm ein Foto davon auf.';
+  showScreen('sScan');
+  loadJsQR().then(async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw 0;
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); if (!scan) { st.getTracks().forEach(t => t.stop()); return; }
+    scan.stream = st; const v = $('#scVid'); v.srcObject = st; v.style.display = ''; await v.play();
+    const cv = document.createElement('canvas');
+    scan.timer = setInterval(() => { if (!v.videoWidth) return; const k = Math.min(1, 720 / v.videoWidth); cv.width = v.videoWidth * k; cv.height = v.videoHeight * k; cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height); const t = decodeCanvas(cv); if (t) scanGot(t); }, 300);
+  }).catch(() => { $('#scVid').style.display = 'none'; $('#scInfo').textContent = 'Die Live-Kamera ist hier nicht verfügbar. Tippe auf «Foto aufnehmen» und fotografiere den QR-Code.'; });
+}
+function scanGot(t) { if (!scan || t === scan.last) return; scan.last = t; tone(880, .08); tone(1320, .1, 'sine', .06, .08); const m = scan.onText(t); if (m) $('#scFb').textContent = m; }
+function closeScan() { if (!scan) return; clearInterval(scan.timer); if (scan.stream) scan.stream.getTracks().forEach(t => t.stop()); $('#scVid').srcObject = null; $('#scVid').style.display = 'none'; const b = scan.back; scan = null; return b; }
+$('#scPhoto').onclick = () => $('#scFile').click();
+$('#scFile').onchange = async () => {
+  const f = $('#scFile').files[0]; $('#scFile').value = ''; if (!f) return; $('#scFb').textContent = 'Ich suche den QR-Code …';
+  try {
+    await loadJsQR(); const img = await createImageBitmap(f); const cv = document.createElement('canvas');
+    let t = null; for (const mx of [1400, 900, 2000]) { const k = Math.min(1, mx / Math.max(img.width, img.height)); cv.width = img.width * k; cv.height = img.height * k; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); t = decodeCanvas(cv); if (t) break; }
+    if (t) { if (scan) scan.last = ''; scanGot(t); } else $('#scFb').textContent = 'Kein QR-Code gefunden. Fotografiere ihn näher und gerade von vorn.';
+  } catch (e) { $('#scFb').textContent = 'Das Foto konnte nicht gelesen werden.'; }
+};
+$('#scBack').onclick = () => { const b = closeScan(); if (b === 'sTeacher') { teacherDraw(); eigenDraw(); } showScreen(b || 'sTitle'); };
+$('#bLoadScan').onclick = () => openScan('Code scannen', t => { closeScan(); showScreen('sLoad'); $('#iCode').value = t; $('#bLoadGo').click(); return ''; }, 'sLoad');
+$('#tScan').onclick = () => openScan('Punkte-Codes scannen', t => {
+  const r = readCodes(t); if (!r.length) return /^WA-/i.test(t) ? 'Das ist ein Klassen-Code, kein Punkte-Code.' : 'Kein Punkte-Code erkannt.';
+  r.forEach(c => { store.teacher[(c.name + '|' + c.klasse).toLowerCase()] = c; }); save();
+  return '✓ ' + r[0].name + ' eingelesen. Schon ' + Object.keys(store.teacher).length + ' Kinder in der Rangliste. Nächster Code …';
+}, 'sTeacher');
+// Speicher-Code
+function openSave(back) {
+  const p = prof(); if (!p) return; const c = makeCode(p);
+  $('#svCode').textContent = c; $('#svQr').innerHTML = qrSvg(c); $('#svFb').textContent = ''; $('#svBack').dataset.back = back; showScreen('sSave');
+}
+$('#bSave').onclick = () => openSave('sCases'); $('#bSave2').onclick = () => openSave('sPause');
+$('#svCopy').onclick = () => copyText($('#svCode').textContent, $('#svFb'));
+$('#svBack').onclick = () => { const b = $('#svBack').dataset.back; if (b === 'sCases') openCases(); else showScreen(b); };
+// Zeitlimit pro Lektion
+const lessonLeft = () => !store.zeit ? Infinity : !store.lesson || Date.now() - store.lesson > (store.zeit + 60) * 60000 ? store.zeit * 60000 : store.zeit * 60000 - (Date.now() - store.lesson);
+function lessonStart() { if (store.zeit && (!store.lesson || Date.now() - store.lesson > (store.zeit + 60) * 60000)) { store.lesson = Date.now(); store.lessonWarn = 0; save(); } }
+function timeUp() {
+  stopSpeak(); if (ST.mode === 'play') { clearClues(); clearPolice(); if (ST.veh) leaveVeh(true); }
+  ST.mode = 'timeup'; ST.paused = true; $('#hud').classList.remove('on');
+  const p = prof(); const c = p ? makeCode(p) : ''; $('#tmCode').textContent = c; $('#tmQr').innerHTML = qrSvg(c); sWin(); showScreen('sTime');
+}
+let timeChk = 0;
+function lessonTick(dt) {
+  if (!store.zeit || ST.mode !== 'play') { $('#hTime').style.display = 'none'; return; }
+  if ((timeChk -= dt) > 0) return; timeChk = .5;
+  const l = lessonLeft(), m = Math.ceil(l / 60000);
+  if (l <= 0) return timeUp();
+  if (l < 5 * 60000) { const ss = Math.ceil(l / 1000); $('#hTime').style.display = ''; $('#hTime').textContent = '⏱ ' + Math.floor(ss / 60) + ':' + String(ss % 60).padStart(2, '0'); } else $('#hTime').style.display = 'none';
+  const w = store.lessonWarn || 0;
+  if (m <= 5 && w < 1) { store.lessonWarn = 1; save(); toast('Noch 5 Minuten!', 'Dann ist die Lektion vorbei.', '#ffc53d'); }
+  if (m <= 1 && w < 2) { store.lessonWarn = 2; save(); toast('Noch 1 Minute!', 'Schliesse deine Spur ab.', '#ffc53d'); }
+}
+// Fokus-Modus: direkt zur nächsten Spur reisen
+function jumpNext() {
+  if (ST.mode !== 'play' || ST.paused || !L) return;
+  let tg = null; if (L.phase === 'witness' && npc) tg = npc.position;
+  else { let bd = 1e9; for (const c of clues) { if (c.userData.skip) continue; const d = Math.hypot(c.position.x - ST.px, c.position.z - ST.pz); if (d < bd) { bd = d; tg = c.position; } } }
+  if (!tg) return; if (ST.veh) leaveVeh(true);
+  let a0 = Math.atan2(ST.px - tg.x, ST.pz - tg.z), pos = null;
+  for (let k = 0; k < 16 && !pos; k++) { const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .4, x = tg.x + Math.sin(a) * 3.2, z = tg.z + Math.cos(a) * 3.2; if (!blocked(x, z, .4)) pos = [x, z]; }
+  if (!pos) pos = [tg.x, tg.z];
+  const fd = $('#fade'); fd.classList.add('on'); tone(520, .1); tone(780, .14, 'sine', .06, .1);
+  setTimeout(() => { ST.px = pos[0]; ST.pz = pos[1]; ST.heading = ST.yaw = Math.atan2(tg.x - ST.px, tg.z - ST.pz); ST.speed = 0; fd.classList.remove('on'); }, 260);
+}
+$('#bJump').onclick = jumpNext;
 
 /* ---------------- Eingabe ---------------- */
 const keys = {}; let joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 }, runBtn = false, drag = null;
@@ -2017,7 +2252,7 @@ function applyExtras() {
   if (!exOn('P') && typeof clearPolice === 'function') clearPolice();
 }
 function nearVeh() {
-  let best = null, bd = 1e9;
+  if (store.fokus) return null; let best = null, bd = 1e9;
   for (const v of vehicles) { if ((v.cfg.air && !exOn('F')) || (v.cfg.water && !exOn('B'))) continue; const d = Math.hypot(ST.px - v.x, ST.pz - v.z); if (d < v.cfg.near && d < bd) { bd = d; best = v; } }
   return best;
 }
@@ -2058,11 +2293,11 @@ function nearTraffic() {
   return best;
 }
 function borrowAsk(v) {
-  const cost = BORROW[v.type], nm = v.cfg.name, ok = taler() >= cost, art = v.type === 'auto' || v.type === 'motorrad' || v.type === 'velo' ? 'Ihr' : 'Ihren';
+  const cost = BORROW[v.type], nm = v.cfg.name, ok = taler() >= cost, art = v.type === 'scooter' ? 'Ihren' : 'Ihr';
   v.speed = 0; tone(660, .08); tone(880, .1, 'sine', .06, .09);
   dlg('<div class="mut">FAHRZEUG AUSLEIHEN</div><h2>Detektiv-Einsatz!</h2><div class="quote">«Grüezi! Ich ermittle für die Palmhafen-Akten. Darf ich ' + art + ' ' + esc(nm) + ' kurz ausleihen? Als Dankeschön bekommen Sie ' + cost + ' Detektiv-Taler.»</div>' +
     (ok ? '<p>Die Person überlegt kurz und lächelt: <b>«Für die Detektivarbeit gerne! Stellen Sie es einfach irgendwo ab, ich hole es dann.»</b></p><div class="row"><button id="bwYes">Ausleihen (−' + cost + ' Taler)</button><button id="bwNo" class="sec">Lieber nicht</button></div>'
-      : '<p>«Tut mir leid, dafür brauchst du <b>' + cost + ' Detektiv-Taler</b>. Du hast erst ' + taler() + '. Für jede richtige Spur bekommst du 5 Taler!»</p><div class="row"><button id="bwNo">Okay</button></div>'));
+      : '<p>«Tut mir leid, dafür brauchst du <b>' + cost + ' Detektiv-Taler</b>. Für jede richtige Spur bekommst du 5 Taler!»</p><div class="mut small">Du hast ' + taler() + ' Taler.</div><div class="row"><button id="bwNo">Okay</button></div>'));
   $('#bwNo').onclick = () => closeDlg();
   if (ok) { $('#bwYes').onclick = () => { closeDlg(); borrowDo(v, cost); }; $('#bwYes').focus(); } else $('#bwNo').focus();
 }
@@ -2205,7 +2440,7 @@ function askWay(o) {
   const where = Math.abs(rel) < .45 ? 'geradeaus vor dir' : Math.abs(rel) > 2.5 ? 'hinter dir' : rel > 0 ? (Math.abs(rel) < 1.2 ? 'schräg links vor dir' : 'links von dir') : (Math.abs(rel) < 1.2 ? 'schräg rechts vor dir' : 'rechts von dir');
   const comp = DIRS[((Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) % 8) + 8) % 8];
   let lm = null, ld = 90; LANDMARKS.concat([['Bahnhof', BHF.x, BHF.z], ['Leuchtturm', 190, 100], ['Pier', 20, 140]]).forEach(([t, x, z]) => { const d = Math.hypot(x - c.position.x, z - c.position.z); if (d < ld) { ld = d; lm = t; } });
-  const m = Math.max(10, Math.round(bd / 10) * 10);
+  const m = bd < 95 ? Math.max(10, Math.round(bd / 10) * 10) : Math.min(1000, Math.round(bd / 50) * 50);
   const intro = pick(['Ein Wort suchst du? Da habe ich vorhin etwas leuchten sehen!', 'Hm, lass mich überlegen … Ja, genau!', 'Ah, die Detektivin oder der Detektiv! Ich helfe gerne.', 'Grüezi! Ja, da war etwas.']);
   o.wait = 5; o.h = Math.atan2(ST.px - o.x, ST.pz - o.z); ST.guide = { c, t: 25 };
   tone(700, .08); tone(900, .08, 'sine', .06, .08);
@@ -2463,7 +2698,7 @@ function frame(now) {
   frameN++;
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (ST.mode === 'play' && !ST.paused) update(dt);
+  if (ST.mode === 'play' && !ST.paused) { update(dt); lessonTick(dt); }
   const life = updateLife(dt); if (ST.mode === 'play' && !ST.paused) checkRules(dt); const pol = updatePolice(dt); animateWorld(dt); animateDetails(dt); animFx(dt); placeCamera(dt);
   soundUpdate(dt, { sea: ST.mode === 'play' ? (frameN % 20 ? lastSea : (lastSea = seaNearOf(ST.px, ST.pz))) : .5, z: ST.mode === 'play' ? ST.pz : 60, veh: ST.mode === 'play' && ST.veh ? ST.veh.type : null, speed: ST.mode === 'play' && !ST.paused && ST.veh ? ST.veh.speed : 0, traffic: life.traffic, trafSp: life.trafSp, slip: ST.mode === 'play' && !ST.paused && ST.veh ? ST.veh.slip : 0, siren: ST.mode === 'play' ? pol.siren : 1e9 });
   R.render(scene, cam);
@@ -2476,5 +2711,5 @@ function frame(now) {
 });
 
 /* Zugriff für Tests und Trailer */
-window.PH = { boatUpdate, boatOK, freeSpots, flyUpdate, jumpOut, roofAt, resetVeh, chute, nearPed, askWay, nearTraffic, borrowAsk, borrowDo, returnBorrowed, walkers, BORROW, scene, POL, RC, violation, updatePolice, checkRules, caught, clearPolice, NODES, EDGES, nearestRoad, lightOf, axisOf, update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
+window.PH = { voxCorpus, openSatz, jumpNext, timeUp, applyClassCode, classCode, lessonLeft, speak, vsegs, boatUpdate, boatOK, freeSpots, flyUpdate, jumpOut, roofAt, resetVeh, chute, nearPed, askWay, nearTraffic, borrowAsk, borrowDo, returnBorrowed, walkers, BORROW, scene, POL, RC, violation, updatePolice, checkRules, caught, clearPolice, NODES, EDGES, nearestRoad, lightOf, axisOf, update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
 }

@@ -54,6 +54,13 @@ input,textarea{font:700 16px Nunito,sans-serif;color:#fff;background:#120a28;bor
 .score small{display:block;font:900 13px Nunito;color:var(--sun)}.score .taler{color:#ffe9a8;font-size:12px;margin-top:2px}
 .tts{position:absolute;right:12px;top:12px;width:44px;height:44px;padding:0;border-radius:50%;background:#3a2a6e;box-shadow:0 3px 0 #24184a;font-size:20px}#dlg,#sBrief .card{position:relative}
 .stb{display:grid;grid-template-columns:110px 1fr 54px 110px;align-items:center;gap:8px;margin:4px 0}.stb i{display:block;height:14px;border-radius:7px;min-width:3px}.stb small{color:#c9bde8}
+.qr{display:flex;justify-content:center;margin:8px 0}.qr svg{width:min(220px,60vw);height:auto;border-radius:10px;background:#fff}
+mark.hl{background:#ffc53d;color:#1b1036;border-radius:6px;padding:0 4px}.big.satz{font-size:clamp(20px,4vw,30px);line-height:1.4;font-family:Nunito;font-weight:900}
+.eigBox{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}.eig b{display:block;margin-bottom:2px}.eig textarea{width:100%;min-height:54px}
+#fade{position:fixed;inset:0;background:#1b1036;opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}#fade.on{opacity:1}
+#bJump{pointer-events:auto;position:absolute;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));background:#3dd6a5;color:#1b1036;box-shadow:0 5px 0 #1f8a69;font-size:18px;padding:12px 22px;border-radius:999px}
+body.is-touch #bJump{bottom:auto;top:70px}
+#hTime{position:absolute;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));font:900 20px Nunito;color:#ffc53d;background:#1b1036d9;border-radius:999px;padding:4px 14px;text-shadow:0 2px 0 #000}
 .code.big{font-size:15px;word-break:break-all;background:#f6ecd8;color:#2a1b4a;border-radius:12px;padding:10px;margin:8px 0}
 #mini{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:156px;height:156px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 3px var(--pink),0 8px 20px #0007;background:#1b1036}
 #toast{position:absolute;left:50%;top:14%;transform:translateX(-50%);background:#1b1036d9;border-radius:18px;padding:8px 16px 10px;pointer-events:none;font-family:'Lilita One';font-size:clamp(20px,3.4vw,32px);text-align:center;text-shadow:0 3px 0 #000b;opacity:0;transition:opacity .25s;width:min(90vw,640px)}
@@ -115,10 +122,13 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
 <div id="game"></div>
 
 <!-- HUD -->
+<div id="fade"></div>
 <div id="hud">
   <div class="obj"><div class="t" id="hCase">FALL 1</div><div class="m" id="hObj">Finde 8 Nomen</div><div class="bar"><i id="hBar"></i></div></div>
   <canvas id="mini" width="312" height="312"></canvas>
   <div class="score"><span id="hScore">0</span><small id="hStreak">PUNKTE</small><small class="taler" id="hTaler">0 Taler</small></div>
+  <div id="hTime" style="display:none"></div>
+  <button id="bJump" style="display:none">Zur nächsten Spur ➜</button>
   <button id="pause" aria-label="Pause">II</button>
   <button id="bView" aria-pressed="false">Ich-Perspektive</button>
   <button id="bSound" class="snd" aria-label="Ton an oder aus">🔊</button>
@@ -151,13 +161,37 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <p class="mut">Füge deinen Punkte-Code ein. So spielst du auf einem anderen Gerät weiter.</p>
   <textarea id="iCode" rows="3" placeholder="PH-… oder WA-…"></textarea>
   <div class="fb" id="loadFb"></div>
-  <div class="row"><button id="bLoadGo">Laden</button><button class="sec" data-go="sTitle">Zurück</button></div>
+  <div class="row"><button id="bLoadGo">Laden</button><button class="cy" id="bLoadScan">Code scannen</button><button class="sec" data-go="sTitle">Zurück</button></div>
+</div></section>
+
+<section class="scr" id="sScan"><div class="card">
+  <h2 id="scTitle">QR-Code scannen</h2>
+  <p class="mut small" id="scInfo"></p>
+  <video id="scVid" playsinline muted style="width:100%;max-height:50vh;object-fit:cover;border-radius:14px;display:none;background:#000"></video>
+  <div class="fb" id="scFb"></div>
+  <input type="file" id="scFile" accept="image/*" capture="environment" hidden>
+  <div class="row"><button class="cy" id="scPhoto">Foto aufnehmen</button><button class="sec" id="scBack">Fertig</button></div>
+</div></section>
+
+<section class="scr" id="sSave"><div class="card">
+  <h2>Spielstand sichern</h2>
+  <p class="mut">Das ist dein <b>Speicher-Code</b>. Auf einem anderen Gerät tippst du auf «Spielstand mit Code laden» und gibst ihn ein oder scannst den QR-Code. Dann spielst du dort mit allen Sternen, Punkten und Talern weiter.</p>
+  <div class="qr" id="svQr"></div>
+  <div class="code" id="svCode"></div>
+  <div class="row" style="margin-top:10px"><button class="cy" id="svCopy">Code kopieren</button><button class="sec" id="svBack">Zurück</button><span class="fb" id="svFb"></span></div>
+</div></section>
+
+<section class="scr" id="sTime"><div class="card">
+  <h2 style="text-align:center">Die Lektion ist vorbei!</h2>
+  <p style="text-align:center">Super gearbeitet, Detektivin oder Detektiv! Zeig deiner Lehrperson diesen QR-Code oder gib ihr deinen Punkte-Code.</p>
+  <div class="qr" id="tmQr"></div>
+  <div class="code" id="tmCode"></div>
 </div></section>
 
 <!-- Fallakte -->
 <section class="scr" id="sCases"><div class="card wide">
   <div class="row" style="justify-content:space-between"><div><h2 id="cWho">Akte von …</h2><div class="mut" id="cTot">0 Punkte</div></div>
-  <div class="row"><button class="cy" id="bRank">Rangliste</button><button class="sec" id="bSwitch">Profil wechseln</button></div></div>
+  <div class="row"><button class="cy" id="bRank">Rangliste</button><button class="sec" id="bSave">Spielstand sichern</button><button class="sec" id="bSwitch">Profil wechseln</button></div></div>
   <div class="cases" id="caseGrid"></div>
   <p class="mut small">Tipp: Mit Sternen und mehr Punkten verbesserst du deinen Rang. Jeder Fall kann beliebig oft gespielt werden.</p>
 </div></section>
@@ -179,7 +213,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <h2>Pause</h2>
   <p class="mut">Laptop: W/S oder Pfeil hoch/runter laufen, A/D oder Pfeil links/rechts drehen, Maus ziehen dreht ebenfalls, Shift rennen, F steigt auf ein Fahrzeug (Auto, Töff, Velo, E-Bike, E-Scooter) oder wieder ab, im Fahrzeug lenkst du auch mit der Maus (linke Taste halten = Gas, ziehen = lenken, rechte Taste = Bremse), die Leertaste ist die Handbremse zum Driften, H hupt oder klingelt, V wechselt in die Ich-Perspektive, K öffnet die Inselkarte. Am Flugplatz und am Strand stehen Flugzeug und Helikopter: Leertaste steigt, Shift sinkt, W gibt Gas (das Flugzeug hebt ab Tempo 20 ab). Drückst du in der Luft F, springst du mit dem Fallschirm ab. Neben Passanten fragst du mit F nach dem Weg zum nächsten Wort. M schaltet den Ton aus.<br>Tablet und Handy: links ziehen zum Laufen und Drehen, rechts wischen zum Drehen. Der Knopf oben links wechselt die Perspektive. Steht ein Fahrzeug in der Nähe, erscheint unten rechts ein Knopf zum Aufsteigen. Im Fahrzeug wird RENNEN zur BREMSE: in der Kurve gedrückt halten zum Driften. Fahrzeug ausleihen: Stell dich vor ein Auto oder neben einen Töff oder ein Velo, das anhält, und drücke F (oder AUSLEIHEN). Fragst du freundlich und hast genug Detektiv-Taler, steigt die Person aus und leiht es dir (Auto 30, Töff 20, E-Bike 15, Velo und Scooter 10 Taler). Taler bekommst du für richtige Spuren und für Sterne. Am Steg und am Lagunensee liegen Jetski, Ruderboot, Pedalo, Tretboot und Yacht: Damit erreichst du Wörter auf dem Wasser. Ohne Gewalt, kein Diebstahl. Achtung im Verkehr: Ein Zusammenstoss kostet 20 Punkte. Wer bei Rot fährt, zu schnell ist, links fährt oder mit dem Auto auf die Promenade fährt, wird von der Polizei gesucht (Fahndungsstufe mit Sternen). Häng sie ab, indem du ausser Sichtweite bleibst, oder halte an und lass dich kontrollieren.</p>
   <div class="sndrow"><button class="sec" id="tMus">Musik: an</button><button class="sec" id="tSfx">Geräusche: an</button><button class="sec" id="tTts">Vorlesen: aus</button><button class="sec" id="tLow">Grafik: schön</button></div>
-  <div class="row"><button id="bResume">Weiterspielen</button><button class="sec" id="bAbort">Fall abbrechen</button></div>
+  <div class="row"><button id="bResume">Weiterspielen</button><button class="sec" id="bSave2">Spielstand sichern</button><button class="sec" id="bAbort">Fall abbrechen</button></div>
 </div></section>
 
 <!-- Resultat -->
@@ -188,7 +222,8 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <div class="stars" id="rStars"></div>
   <table id="rTab"></table>
   <p class="mut small" id="rBest" style="text-align:center"></p>
-  <p class="small" style="text-align:center;margin:10px 0 0"><b>Dein Punkte-Code</b> (für die Lehrperson und zum Weiterspielen auf einem anderen Gerät). Schreib ihn ab oder mach ein Foto:</p>
+  <p class="small" style="text-align:center;margin:10px 0 0"><b>Dein Punkte-Code</b> (für die Lehrperson und zum Weiterspielen auf einem anderen Gerät). Zeig den QR-Code, schreib den Code ab oder mach ein Foto:</p>
+  <div class="qr" id="rQr"></div>
   <div class="code big" id="rCode"></div>
   <div class="row" style="justify-content:center"><button id="rNext">Nächster Fall</button><button class="sec" id="rAgain">Nochmals</button><button class="sec" data-go="sCases">Zur Akte</button></div>
 </div></section>
@@ -200,6 +235,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <div id="rankDev"></div>
   <div id="rankCls" style="display:none">
     <p>Das ist dein <b>Punkte-Code</b>. Kopiere ihn und gib ihn deiner Lehrperson (z. B. per Teams, Mail oder Padlet). Sie erstellt daraus die Klassen-Rangliste. Mit dem Code kannst du auch auf einem anderen Gerät weiterspielen.</p>
+    <div class="qr" id="myQr"></div>
     <div class="code" id="myCode"></div>
     <div class="row" style="margin-top:10px"><button class="cy" id="bCopy">Code kopieren</button><span class="fb" id="copyFb"></span></div>
   </div>
@@ -211,7 +247,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <h2>Klassen-Rangliste (Lehrperson)</h2>
   <p class="mut">Die Kinder finden ihren Punkte-Code unter «Rangliste → Für die Klasse». Füge alle Codes hier ein, einen pro Zeile oder einfach hintereinander. Die Rangliste bleibt in diesem Browser gespeichert; neue Codes derselben Person ersetzen die alten.</p>
   <textarea id="tCodes" rows="5" placeholder="PH-…"></textarea>
-  <div class="row" style="margin-top:10px"><button id="tAdd">Codes einlesen</button><button class="cy" id="tCopy">Rangliste kopieren</button><button class="sec" id="tClear">Liste leeren</button><button class="sec" data-go="sTitle">Zurück</button></div>
+  <div class="row" style="margin-top:10px"><button id="tAdd">Codes einlesen</button><button class="cy" id="tCopy">Rangliste kopieren</button><button class="cy" id="tScan">QR-Codes scannen</button><button class="sec" id="tClear">Liste leeren</button><button class="sec" data-go="sTitle">Zurück</button></div>
   <div class="fb" id="tFb"></div>
   <div id="tTable"></div>
   <div id="tStat"></div>
@@ -225,12 +261,26 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <h3 style="margin:14px 0 6px">Zusatzfunktionen</h3>
   <p class="small mut">Wenn die Kinder sich zu sehr ablenken lassen, schalte hier Teile aus. Die Auswahl steckt ebenfalls im Klassen-Code.</p>
   <div id="exBox" class="waBox"></div>
-  <p class="small"><span id="waLinkRow">Klassen-Link: <code id="waLink" style="word-break:break-all"></code><br></span>Klassen-Code: <b id="waCode" style="font-size:20px"></b></p>
+  <h3 style="margin:14px 0 6px">Lektion</h3>
+  <div class="row"><label class="wa" style="border-color:#ffc53d">Zeitlimit: <select id="zeitSel"><option value="0">keines</option><option value="10">10 Minuten</option><option value="15">15 Minuten</option><option value="20">20 Minuten</option><option value="25">25 Minuten</option><option value="30">30 Minuten</option><option value="45">45 Minuten</option><option value="60">60 Minuten</option></select></label>
+  <label class="wa" style="border-color:#3dd6a5"><input type="checkbox" id="fokusChk"> Fokus-Modus</label></div>
+  <p class="small mut">Zeitlimit: Nach Ablauf stoppt das Spiel und zeigt den Punkte-Code. Fünf und eine Minute vorher kommt eine Warnung. Fokus-Modus: Ein Knopf bringt die Kinder direkt zur nächsten Spur. Fahrzeuge, Fliegen, Boote und Polizei sind dann aus.</p>
+  <h3 style="margin:14px 0 6px">Eigene Wörter und Sätze</h3>
+  <p class="small mut">Zum Beispiel passend zum aktuellen Lesetext. Wörter mit Komma trennen. Sätze: einer pro Zeile, hinter jedes Wort ein Schrägstrich und die Wortart (N Nomen, V Verb, A Adjektiv, P Pronomen, T Partikel), zum Beispiel: <code>Der/P Fuchs/N schleicht/V leise/A durch/T den/P Wald./N</code></p>
+  <div class="eigBox" id="eigBox"></div>
+  <label class="eig" style="display:block;margin-top:8px"><b>Sätze für das Verhör</b><textarea id="eigS" rows="3" placeholder="Der/P Fuchs/N schleicht/V leise/A durch/T den/P Wald./N"></textarea></label>
+  <label class="wa" style="border-color:#ff8a3d;margin-top:8px"><input type="checkbox" id="eigNur"> Nur eigene Wörter verwenden (ab 8 Wörtern pro Wortart, sonst gemischt)</label>
+  <div class="row" style="margin-top:8px"><button id="eigSave">Eigene Wörter speichern</button><button class="sec" id="eigClear">Eigene Wörter löschen</button></div>
+  <div class="fb" id="eigInfo"></div>
+  <p class="small"><span id="waLinkRow">Klassen-Link: <code id="waLink" style="word-break:break-all"></code><br></span>Klassen-Code: <b id="waCode" style="font-size:20px;word-break:break-all"></b></p>
+  <p class="small mut">Die Kinder scannen diesen QR-Code unter «Spielstand mit Code laden → Code scannen». Der Code enthält alle Einstellungen und eigenen Wörter.</p>
+  <div class="qr" id="waQr"></div>
   <div class="row"><button class="cy" id="waCopy">Link kopieren</button></div>
   <div class="fb" id="waFb"></div>
 </div></section>
 
 <script src="three.min.js"></script>
+<script src="qr.js"></script>
 <script src="daten.js"></script>
 <script src="spiel.js"></script>
 </body>

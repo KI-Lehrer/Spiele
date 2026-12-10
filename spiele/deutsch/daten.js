@@ -82,6 +82,22 @@ window.PH_DATEN = {
   ],
   morphemNamen: { VS: 'Vorsilbe', ST: 'Wortstamm', NS: 'Nachsilbe', EN: 'Endung' },
 
+
+  // Zusatzakten: markierte Satzteile bestimmen ([...] = markiert)
+  satz: {
+    G: { name: 'Satzglieder', farbe: '#3dd6a5', frage: 'Welches Satzglied ist markiert?',
+      kat: { S: 'Subjekt', P: 'Prädikat', A: 'Akkusativobjekt', D: 'Dativobjekt', U: 'Adverbiale' },
+      why: { S: 'Frage: Wer oder was? Das ist das Subjekt.', P: 'Das Prädikat ist das Verb mit der Personalform. Frage: Was tut jemand?', A: 'Frage: Wen oder was? Das ist das Akkusativobjekt.', D: 'Frage: Wem? Das ist das Dativobjekt.', U: 'Frage: Wo, wann, wie oder warum? Das ist eine Adverbiale.' },
+      items: [['[Der Kapitän] steuert das Boot in den Hafen.', 'S'], ['Die Möwe [schnappt] sich ein Stück Brot.', 'P'], ['Frau Moretti gibt [dem Detektiv] einen Hinweis.', 'D'], ['Frau Moretti gibt dem Detektiv [einen Hinweis].', 'A'], ['[Am Abend] leuchtet der Leuchtturm.', 'U'], ['Die Kinder spielen [am Strand].', 'U'], ['[Mein Bruder] kauft eine Glace.', 'S'], ['Mein Bruder kauft [eine Glace].', 'A'], ['Der Hund [bellt] laut.', 'P'], ['Ruedi zeigt [den Kindern] die Zeitung.', 'D'], ['Ruedi zeigt den Kindern [die Zeitung].', 'A'], ['[Die alte Brücke] knarrt im Wind.', 'S'], ['Der Zug fährt [pünktlich] ab.', 'U'], ['Ada [repariert] die Lampe.', 'P'], ['Die Detektivin schenkt [ihrer Freundin] eine Lupe.', 'D'], ['[Wir] suchen die Spur.', 'S'], ['Wir suchen [die Spur].', 'A'], ['Der Wind weht [seit Stunden].', 'U'], ['Das Velo gehört [meiner Schwester].', 'D'], ['[Viele Boote] liegen im Hafen.', 'S'], ['Kapitän Bo [erzählt] eine Geschichte.', 'P'], ['Kapitän Bo erzählt [eine Geschichte].', 'A'], ['Die Katze schläft [unter dem Tisch].', 'U'], ['Der Kellner bringt [uns] die Getränke.', 'D']] },
+    Z: { name: 'Zeitformen', farbe: '#ffb13d', frage: 'In welcher Zeitform steht der Satz?',
+      kat: { R: 'Präsens', T: 'Präteritum', F: 'Perfekt', Q: 'Plusquamperfekt', U: 'Futur' },
+      why: { R: 'Präsens: Es geschieht jetzt oder immer wieder, zum Beispiel ich suche.', T: 'Präteritum: Vergangenheit in einem Wort, zum Beispiel ich suchte.', F: 'Perfekt: haben oder sein plus Partizip, zum Beispiel ich habe gesucht.', Q: 'Plusquamperfekt: hatte oder war plus Partizip, zum Beispiel ich hatte gesucht.', U: 'Futur: werden plus Grundform, zum Beispiel ich werde suchen.' },
+      items: [['Die Möwe [fliegt] über den Hafen.', 'R'], ['Die Möwe [flog] über den Hafen.', 'T'], ['Die Möwe [ist] über den Hafen [geflogen].', 'F'], ['Die Möwe [war] über den Hafen [geflogen].', 'Q'], ['Die Möwe [wird] über den Hafen [fliegen].', 'U'], ['Wir [suchen] die Spur.', 'R'], ['Wir [suchten] die Spur.', 'T'], ['Wir [haben] die Spur [gesucht].', 'F'], ['Wir [hatten] die Spur [gesucht].', 'Q'], ['Wir [werden] die Spur [suchen].', 'U'], ['Ruedi [verkauft] Zeitungen.', 'R'], ['Ruedi [verkaufte] Zeitungen.', 'T'], ['Ruedi [hat] Zeitungen [verkauft].', 'F'], ['Ruedi [hatte] Zeitungen [verkauft].', 'Q'], ['Ruedi [wird] Zeitungen [verkaufen].', 'U'], ['Der Zug [kam] zu spät.', 'T'], ['Ich [bin] zum Strand [gegangen].', 'F'], ['Die Kinder [werden] morgen [schwimmen].', 'U'], ['Ada [schreibt] ins Notizbuch.', 'R'], ['Der Hund [hatte] die Spur schon [gefunden].', 'Q'], ['Es [regnete] die ganze Nacht.', 'T'], ['Du [hast] den Schlüssel [verloren].', 'F'], ['Ich [lese] die Zeitung.', 'R'], ['Sie [werden] das Rätsel [lösen].', 'U']] },
+    K: { name: 'Vier Fälle', farbe: '#9b8cff', frage: 'In welchem Fall steht das markierte Satzglied?',
+      kat: { N: 'Nominativ', A: 'Akkusativ', D: 'Dativ', G: 'Genitiv' },
+      why: { N: 'Frage: Wer oder was? Das ist der Nominativ.', A: 'Frage: Wen oder was? Das ist der Akkusativ.', D: 'Frage: Wem? Das ist der Dativ.', G: 'Frage: Wessen? Das ist der Genitiv.' },
+      items: [['[Der Hund] bellt.', 'N'], ['Ich sehe [den Hund].', 'A'], ['Ich gebe [dem Hund] Wasser.', 'D'], ['Das ist der Napf [des Hundes].', 'G'], ['[Die Möwe] kreischt.', 'N'], ['Wir beobachten [die Möwe].', 'A'], ['Der Fischer wirft [der Möwe] einen Fisch zu.', 'D'], ['Die Federn [der Möwe] sind weiss.', 'G'], ['[Das Boot] schaukelt.', 'N'], ['Kapitän Bo putzt [das Boot].', 'A'], ['Wir helfen [dem Kapitän].', 'D'], ['Das Segel [des Bootes] ist rot.', 'G'], ['[Meine Freundin] lacht.', 'N'], ['Ich besuche [meine Freundin].', 'A'], ['Ich schenke [meiner Freundin] ein Buch.', 'D'], ['Das Velo [meiner Freundin] ist neu.', 'G'], ['Die Detektivin folgt [dem Dieb].', 'D'], ['[Der Leuchtturm] leuchtet hell.', 'N'], ['Wir suchen [einen Schlüssel].', 'A'], ['Die Tür [des Kiosks] klemmt.', 'G'], ['Ruedi dankt [den Kindern].', 'D'], ['Ich kaufe [einen Apfel].', 'A'], ['Am Abend kommt [die Polizei].', 'N'], ['Der Name [der Zeugin] ist geheim.', 'G']] }
+  },
   faelle: [
     { typ: 'N', titel: 'Die verschwundenen Namen', ort: 0, zeuge: 'Frau Moretti',
       story: 'Über Nacht sind in Palmhafen Wörter auf die Strassen gefallen. Sammle die Nomen, bevor der Abendwind sie ins Meer weht!',
@@ -110,6 +126,18 @@ window.PH_DATEN = {
     { typ: 'X', titel: 'Die grosse Akte', ort: 2, zeuge: 'Kommissarin Sol',
       story: 'Finale! Alle Spuren führen zusammen. Bestimme bei jeder Spur die Wortart und schliesse die grosse Akte.',
       regel: 'Jetzt kommt alles gemischt: Nomen, Verben, Adjektive, Pronomen und Partikeln.',
-      probe: 'Tipp: Mach die Proben aus den früheren Fällen (Artikel? konjugieren? steigern? unveränderlich?).' }
-  ]
+      probe: 'Tipp: Mach die Proben aus den früheren Fällen (Artikel? konjugieren? steigern? unveränderlich?).' },
+    { typ: 'G', titel: 'Das Satz-Chaos', ort: 3, zeuge: 'Bahnhofvorstand Lenz', frei: true,
+      story: 'Zusatzakte! Am Bahnhof sind alle Sätze in ihre Teile zerfallen. Bestimme bei jeder Spur, welches Satzglied markiert ist.',
+      regel: 'Satzglieder sind die Bausteine eines Satzes: Subjekt, Prädikat, Akkusativobjekt, Dativobjekt und Adverbiale.',
+      probe: 'Frageprobe: Wer oder was? Subjekt. Wen oder was? Akkusativobjekt. Wem? Dativobjekt. Wo, wann, wie? Adverbiale.' },
+    { typ: 'Z', titel: 'Die Zeitmaschine', ort: 4, zeuge: 'Uhrmacherin Frau Tick', frei: true,
+      story: 'Zusatzakte! Eine Zeitmaschine hat die Sätze von Palmhafen durcheinandergewirbelt. Finde heraus, in welcher Zeitform jeder Satz steht.',
+      regel: 'Zeitformen zeigen, wann etwas geschieht: Präsens, Präteritum, Perfekt, Plusquamperfekt und Futur.',
+      probe: 'Tipp: Schau auf die Verbteile. haben oder sein plus Partizip ist Perfekt, hatte oder war plus Partizip ist Plusquamperfekt, werden plus Grundform ist Futur.' },
+    { typ: 'K', titel: 'Der Fall der vier Fälle', ort: 1, zeuge: 'Kapitän Bo', frei: true,
+      story: 'Zusatzakte! Im Hafen weiss niemand mehr, wer wem was gibt. Bestimme bei jeder Spur den Fall des markierten Satzglieds.',
+      regel: 'Es gibt vier Fälle: Nominativ, Akkusativ, Dativ und Genitiv. Du erkennst sie mit der Frageprobe.',
+      probe: 'Frageprobe: Wer oder was? Nominativ. Wen oder was? Akkusativ. Wem? Dativ. Wessen? Genitiv.' }
+  ],
 };
