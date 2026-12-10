@@ -61,6 +61,7 @@ input,textarea{font:700 16px Nunito,sans-serif;color:#fff;background:#120a28;bor
 #bView{pointer-events:auto;position:absolute;left:max(12px,env(safe-area-inset-left));top:118px;min-height:40px;padding:6px 14px;font-size:14px;background:#11a9cf;box-shadow:0 4px 0 #0a6d86}
 #wanted{display:none;position:absolute;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));background:#1b1036e6;border:3px solid #3377ff;border-radius:16px;padding:4px 16px 6px;color:#ffc53d;font-size:30px;letter-spacing:4px;text-align:center;animation:blau .5s steps(1) infinite;z-index:5}#wanted small{display:block;font-size:12px;letter-spacing:3px;color:#fff}#wanted i{font-style:normal;color:#ffffff33}@keyframes blau{50%{border-color:#ff2244}}
 
+.lv.on{background:#ff5fa2;box-shadow:0 4px 0 #a8326a;outline:3px solid #fff}
 .waBox{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.wa{display:flex;align-items:center;gap:8px;padding:8px 14px;border:3px solid;border-radius:14px;background:#ffffff14;cursor:pointer;font-size:17px}.wa input{width:20px;height:20px}
 ul.rules{text-align:left;line-height:1.5;padding-left:22px}ul.rules li{margin:8px 0}
 #bSound{pointer-events:auto;position:absolute;left:max(12px,env(safe-area-inset-left));top:168px;width:44px;height:44px;padding:0;border-radius:50%;font-size:20px;background:#3a2a6e;box-shadow:0 4px 0 #24184a}
@@ -203,10 +204,13 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <div class="row" style="margin-top:10px"><button id="tAdd">Codes einlesen</button><button class="cy" id="tCopy">Rangliste kopieren</button><button class="sec" id="tClear">Liste leeren</button><button class="sec" data-go="sTitle">Zurück</button></div>
   <div class="fb" id="tFb"></div>
   <div id="tTable"></div>
-  <h2 style="margin-top:22px">Wortarten auswählen</h2>
+  <h2 style="margin-top:22px">Wortarten und Schwierigkeit</h2>
   <p class="mut">Wähle, was deine Klasse üben soll. Das Spiel zeigt dann nur diese Fälle, und im Finale kommen nur diese Wortarten vor. Damit die Auswahl auch auf den Geräten der Kinder gilt, geben die Kinder den Klassen-Code einmal unter «Spielstand mit Code laden» ein (oder du gibst ihnen den Klassen-Link, falls angezeigt).</p>
   <div id="waBox" class="waBox"></div>
   <div class="fb" id="waInfo"></div>
+  <h3 style="margin:14px 0 6px">Schwierigkeit</h3>
+  <div class="row" id="lvBox"><button class="sec lv" data-lv="1">Leicht</button><button class="sec lv" data-lv="2">Mittel</button><button class="sec lv" data-lv="3">Schwer</button></div>
+  <p class="small mut">Leicht: 6 Wörter pro Fall, kleiner Abzug, Tipp bei Fehlern, 2 Verhörsätze, langsamere Polizei. Mittel: 8 Wörter, 3 Sätze. Schwer: 10 Wörter, mehr falsche Spuren, grösserer Abzug, 4 Sätze, schnellere Polizei.</p>
   <p class="small"><span id="waLinkRow">Klassen-Link: <code id="waLink" style="word-break:break-all"></code><br></span>Klassen-Code: <b id="waCode" style="font-size:20px"></b></p>
   <div class="row"><button class="cy" id="waCopy">Link kopieren</button></div>
   <div class="fb" id="waFb"></div>
