@@ -784,7 +784,7 @@ function person(o = {}) {
   tb.box(.46, .24, .28, pants, 0, HIP + .04, 0);
   if (o.skirt) tb.cyl(.25, .42, .5, o.skirt, 0, HIP - .12, 0, 0, 0, 0, 14);
   if (o.coat) {
-    tb.cyl(.31, .43, 1.12, top, 0, HIP + .28, 0, 0, 0, 0, 14, 1, .8).box(.5, .08, .38, 0x4a3020, 0, HIP + .3, 0)
+    tb.cyl(.31, .43, 1.12, top, 0, HIP + .28, 0, 0, 0, 0, 14, 1, .8).cyl(.43, .5, .42, top, 0, HIP - .48, 0, 0, 0, 0, 14, 1, .8).box(.5, .08, .38, 0x4a3020, 0, HIP + .3, 0)
       .box(.14, .24, .05, shade(top, .8), -.14, HIP + .78, .19, 0, .3, 0).box(.14, .24, .05, shade(top, .8), .14, HIP + .78, .19, 0, -.3, 0)
       .sph(.025, 0x2a1b10, .06, HIP + .55, .25).sph(.025, 0x2a1b10, .06, HIP + .42, .27).sph(.025, 0x2a1b10, .06, HIP + .15, .3);
     if (o.hero) {
@@ -2653,7 +2653,10 @@ const SHOP = {
 const HAIRSTYLES = [['short', 'Kurz'], ['long', 'Lang'], ['bun', 'Dutt'], ['pony', 'Zopf'], ['afro', 'Locken'], ['bald', 'Glatze']];
 const SECRET = 'LUPENBLICK';
 const shopItem = (k, id) => SHOP[k].find(x => x[0] === id) || SHOP[k][0];
-function lookOf(p) { return Object.assign({}, LOOK0, (p && p.look) || {}); }
+function lookOf(p) {
+  if (p && p.look && (p.lookV || 0) < 2) { const old = { skin: 0xf1c09a, hair: 0x3a2414, coat: 'beige', glasses: 1 }; for (const k in old) if (p.look[k] === old[k]) delete p.look[k]; p.lookV = 2; try { save(); } catch (e) {} }
+  return Object.assign({}, LOOK0, (p && p.look) || {});
+}
 function owns(p, k, id) { const it = shopItem(k, id); if (it[3] === 0) return true; if (it[3] < 0) return goldCount(p) >= SECRET.length; return !!(p && p.owned && p.owned.includes(k + ':' + id)); }
 function heroOpts(lk) {
   const h = shopItem('hat', lk.hat);
