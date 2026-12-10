@@ -110,7 +110,9 @@ function audioInit() {
   const wind = loopNoise('bandpass', 900, .6); wind.g.connect(SFX);
   const scr = loopNoise('bandpass', 2400, 4); scr.g.connect(SFX);
   const sir = osc('square', 466), sirf = AC.createBiquadFilter(), sirg = AC.createGain(); sirf.type = 'lowpass'; sirf.frequency.value = 1400; sirg.gain.value = 0; sir.connect(sirf).connect(sirg).connect(SFX);
-  ENG = { sea, city, traf, tg, e1, e2, ef, eg, wh, whg, wind, scr, sir, sirg };
+  const rainN = loopNoise('highpass', 1600, .4); rainN.g.connect(AMB);
+  ENG = { sea, city, traf, tg, e1, e2, ef, eg, wh, whg, wind, scr, sir, sirg, rain: rainN };
+  if (typeof AMBI !== 'undefined' && AMBI.wet === 'regen') rainN.g.gain.value = .07;
   sndApply(); musicStart();
 }
 function sndApply() {
@@ -203,23 +205,27 @@ Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, n
 sun.shadow.bias = -.0008; scene.add(sun, sun.target);
 
 const sky = new T.Mesh(new T.SphereGeometry(800, 32, 16), new T.ShaderMaterial({
-  side: T.BackSide, depthWrite: false, fog: false, uniforms: { sunDir: { value: SUN } },
+  side: T.BackSide, depthWrite: false, fog: false, uniforms: { sunDir: { value: SUN }, top: { value: new T.Vector3(.17, .09, .38) }, mid: { value: new T.Vector3(.98, .36, .58) }, hor: { value: new T.Vector3(1, .70, .42) }, night: { value: 0 }, sunVis: { value: 1 } },
   vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `uniform vec3 sunDir;varying vec3 vP;void main(){float h=vP.y;
-    vec3 top=vec3(.17,.09,.38),mid=vec3(.98,.36,.58),hor=vec3(1.,.70,.42);
+  fragmentShader: `uniform vec3 sunDir,top,mid,hor;uniform float night,sunVis;varying vec3 vP;
+    float h1(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+    void main(){float h=vP.y;
     vec3 c=mix(mix(hor,mid,smoothstep(0.,.16,h)),top,smoothstep(.14,.62,h));
-    if(h<0.)c=mix(hor,vec3(.98,.55,.5),clamp(-h*5.,0.,1.));
-    float s=max(dot(vP,sunDir),0.);c+=vec3(1.,.85,.55)*smoothstep(.9985,.9992,s)+vec3(1.,.55,.32)*pow(s,10.)*.5;
+    if(h<0.)c=mix(hor,hor*vec3(.98,.78,.85),clamp(-h*5.,0.,1.));
+    float s=max(dot(vP,sunDir),0.);
+    c+=sunVis*((1.-night)*(vec3(1.,.85,.55)*smoothstep(.9985,.9992,s)+vec3(1.,.55,.32)*pow(s,10.)*.5)+night*(vec3(.92,.94,1.)*smoothstep(.9991,.9995,s)+vec3(.25,.3,.55)*pow(s,40.)*.5));
+    if(night>0.){float st=step(.9978,h1(floor(vP*240.)))*smoothstep(.04,.3,h);c+=vec3(st*night);}
     gl_FragColor=vec4(c,1.);}`
 }));
 scene.add(sky);
 
 /* ---------------- Texturen ---------------- */
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.anisotropy = 4; return t; }
+const WINLIT = [];
 const winTex = canvasTex(256, 256, (g) => {
   g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-    const lit = srnd() < .28; g.fillStyle = lit ? '#ffd27a' : '#4a4a86'; g.fillRect(x * 64 + 14, y * 64 + 12, 36, 40);
+    const lit = srnd() < .28; if (lit) WINLIT.push([x, y]); g.fillStyle = lit ? '#ffd27a' : '#4a4a86'; g.fillRect(x * 64 + 14, y * 64 + 12, 36, 40);
     g.fillStyle = lit ? '#fff0c0' : '#8f8fd0'; g.fillRect(x * 64 + 14, y * 64 + 12, 36, 6);
     g.fillStyle = '#d8cbd8'; g.fillRect(x * 64 + 10, y * 64 + 52, 44, 5);
   }
@@ -467,6 +473,7 @@ const isPhoneEarly = touch && Math.min(screen.width, screen.height) < 600;
 const PAL = [0xff8fb1, 0x7fd8d0, 0xffd29a, 0xf6efe6, 0xb9a6ff, 0xff9e6d, 0x9fe3b4, 0xffb8d9];
 const OLD = [0xf2c48d, 0xe8a87c, 0xf6e3c0, 0xd98c6a, 0xf0d6a8, 0xc9a27e];   // Altstadt: warme Töne
 const GLASS = [0x6fb8e0, 0x86c9d9, 0x9aa8e8, 0x5fa8c8, 0xa7d3e6];
+let WALLM = null, SHOPM = null;
 const BLD = { walls: [], glass: [], plain: [], roofs: [], rims: [], tanks: [], bases: [] };
 const signMats = {};
 const glassTex = canvasTex(128, 128, g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128); const gr = g.createLinearGradient(0, 0, 128, 128); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#b9c8e6'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.fillStyle = '#5a6a90'; for (let i = 0; i < 4; i++) { g.fillRect(0, i * 32, 128, 3); g.fillRect(i * 32, 0, 2, 128); } g.fillStyle = '#ffffff66'; g.fillRect(8, 8, 12, 110); });
@@ -521,9 +528,9 @@ function finishBuildings() {
   // in Kacheln von 160 m aufteilen, damit Unsichtbares nicht gezeichnet wird
   const add = (list, mat, shadow) => { const by = new Map(); list.forEach(it => { const e = it[2].elements, k = Math.floor(e[12] / 160) + ',' + Math.floor(e[14] / 160); if (!by.has(k)) by.set(k, []); by.get(k).push(it); });
     by.forEach(l => { const m = new T.Mesh(mergeUV(l), mat); m.castShadow = !!shadow; m.receiveShadow = true; scene.add(m); }); };
-  add(BLD.walls, new T.MeshLambertMaterial({ map: winTex, vertexColors: true }), true);
+  add(BLD.walls, WALLM = new T.MeshLambertMaterial({ map: winTex, vertexColors: true }), true);
   add(BLD.glass, new T.MeshPhongMaterial({ map: glassTex, vertexColors: true, shininess: 90, specular: 0x8899bb }), true);
-  add(BLD.bases, new T.MeshLambertMaterial({ map: shopTex, vertexColors: true }));
+  add(BLD.bases, SHOPM = new T.MeshLambertMaterial({ map: shopTex, vertexColors: true }));
   add(BLD.plain, new T.MeshLambertMaterial({ vertexColors: true }), true);
   add(BLD.roofs, new T.MeshLambertMaterial({ vertexColors: true }), true);
   add(BLD.rims, new T.MeshBasicMaterial({ vertexColors: true }));
@@ -807,7 +814,7 @@ function person(o = {}) {
     const fb = B().cyl(.075, .065, .36, o.coat || !o.short ? (o.coat ? top : sleeve) : sk, 0, -.18, 0).sph(.08, sk, 0, -.42, .01, 1, 1.15, .8).sph(.08, o.coat ? top : sleeve, 0, 0, 0);
     if (o.coat) fb.cyl(.09, .09, .06, shade(top, .8), 0, -.33, 0);
     if (o.hero) { fb.sph(.085, 0x5a3a24, 0, -.42, .01, 1, 1.15, .8).box(.04, .1, .06, 0x5a3a24, s * -.06, -.42, .05); if (s < 0) fb.cyl(.08, .08, .045, 0x2a1b4a, 0, -.29, 0).box(.06, .01, .06, 0xd8d8e8, 0, -.29, .075, Math.PI / 2); }
-    if (o.lupe && s > 0) fb.tor(.15, .03, 0xffc53d, 0, -.5, .2, 0, Math.PI / 2, 0).cyl(.035, .035, .2, 0x4a3020, 0, -.4, .08, 1.2, 0, 0, 6);
+    if (o.lupe && s > 0) fb.tor(.15, .03, o.lupeC || 0xffc53d, 0, -.5, .2, 0, Math.PI / 2, 0).cyl(.035, .035, .2, 0x4a3020, 0, -.4, .08, 1.2, 0, 0, 6);
     const e = seg(fb, a, 0, -.42, 0, o.shadow); e.rotation.x = -.25;
     ar.push(a); el.push(e);
   });
@@ -829,12 +836,18 @@ function person(o = {}) {
     if (hs === 'afro') hb.sph(.32, hair, 0, hy + .12, -.1, 1, .95, .9, 12, 8);
     if (hs === 'cap') hb.box(.3, .03, .2, o.capC || 0xff5fa2, 0, hy + .15, .27, -.1, 0, 0);
   }
-  if (o.hat) hb.cyl(.5, .5, .04, o.hat, 0, hy + .24, 0, 0, 0, 0, 20).cyl(.26, .3, .32, o.hat, 0, hy + .41, 0, 0, 0, 0, 16).cyl(.305, .305, .08, o.accent || 0x23d5ff, 0, hy + .3, 0, 0, 0, 0, 16);
+  const ht = o.hatType || 'hut';
+  if (o.hat && ht === 'hut') hb.cyl(.5, .5, .04, o.hat, 0, hy + .24, 0, 0, 0, 0, 20).cyl(.26, .3, .32, o.hat, 0, hy + .41, 0, 0, 0, 0, 16).cyl(.305, .305, .08, o.accent || 0x23d5ff, 0, hy + .3, 0, 0, 0, 0, 16);
+  if (o.hat && ht === 'muetze') hb.cap(.29, 1.2, o.hat, 0, hy + .05, -.015, -.12, 1.04, 1.08, 1.06).box(.32, .03, .22, shade(o.hat, .8), 0, hy + .16, .28, -.1, 0, 0).sph(.035, 0xffffff, 0, hy + .36, 0);
+  if (o.hat && ht === 'beret') hb.sph(.31, o.hat, .04, hy + .3, -.02, 1.05, .38, 1.05, 14, 8).sph(.035, shade(o.hat, .7), .04, hy + .42, -.02);
+  if (o.hat && ht === 'stroh') hb.cyl(.58, .58, .03, o.hat, 0, hy + .24, 0, 0, 0, 0, 20).cyl(.25, .28, .26, o.hat, 0, hy + .37, 0, 0, 0, 0, 16).cyl(.285, .285, .07, 0xff5fa2, 0, hy + .3, 0, 0, 0, 0, 16);
+  if (o.hat && ht === 'zylinder') hb.cyl(.42, .42, .04, o.hat, 0, hy + .24, 0, 0, 0, 0, 20).cyl(.24, .24, .6, o.hat, 0, hy + .55, 0, 0, 0, 0, 16).cyl(.245, .245, .08, 0xff5fa2, 0, hy + .32, 0, 0, 0, 0, 16);
+  if (o.hat && ht === 'krone') { hb.cyl(.27, .27, .16, o.hat, 0, hy + .32, 0, 0, 0, 0, 16); for (let k = 0; k < 6; k++) { const a = k * 1.047; hb.cyl(0, .06, .18, o.hat, Math.sin(a) * .23, hy + .48, Math.cos(a) * .23, 0, 0, 0, 4).sph(.035, [0xff5fa2, 0x23d5ff, 0x5ee38a][k % 3], Math.sin(a) * .26, hy + .33, Math.cos(a) * .26); } }
   if (o.hero) {
     [-1, 1].forEach(s => { hb.sph(.045, 0xff9e8a, s * .15, hy - .07, .205, 1, .6, .4).box(.05, .14, .06, hair, s * .245, hy - .02, .06).sph(.022, shade(sk, .8), s * .265, hy, .01); [0, 1, 2].forEach(i => hb.sph(.009, 0xb5733e, s * (.12 + i * .03), hy - .03 - (i % 2) * .02, .235)); });
-    [-1, 1].forEach(s => hb.tor(.075, .014, 0x2a1b10, s * .095, hy + .03, .268, 0, 0, 0, 14).box(.1, .012, .012, 0x2a1b10, s * .21, hy + .05, .2, 0, s * .9, 0));
-    hb.box(.06, .012, .012, 0x2a1b10, 0, hy + .05, .272)
-      .box(.03, .2, .015, 0x23d5ff, .2, hy + .5, -.12, -.4, 0, -.5).box(.02, .14, .02, 0xffc53d, .16, hy + .44, -.14, -.4, 0, -.5);
+    if (o.glasses) { [-1, 1].forEach(s => hb.tor(.075, .014, 0x2a1b10, s * .095, hy + .03, .268, 0, 0, 0, 14).box(.1, .012, .012, 0x2a1b10, s * .21, hy + .05, .2, 0, s * .9, 0));
+    hb.box(.06, .012, .012, 0x2a1b10, 0, hy + .05, .272); }
+    if (o.hat && ht === 'hut') hb.box(.03, .2, .015, 0x23d5ff, .2, hy + .5, -.12, -.4, 0, -.5).box(.02, .14, .02, 0xffc53d, .16, hy + .44, -.14, -.4, 0, -.5);
   }
   if (o.glasses && !o.hero) hb.box(.46, .1, .04, 0x120a28, 0, hy + .03, .265).box(.04, .03, .3, 0x120a28, -.23, hy + .04, .12).box(.04, .03, .3, 0x120a28, .23, hy + .04, .12);
   const head = seg(hb, root, 0, HIP + .98, 0, o.shadow);
@@ -1114,7 +1127,7 @@ inst(B().box(1.4, .9, 1.0, 0xcfcfe0, 0, .45, 0).cyl(.3, .3, .05, 0x5a5a70, 0, .9
 inst(B().cyl(.05, .07, 5, 0x5a5a70, 0, 2.5, 0, 0, 0, 0, 6).cyl(.6, .1, .3, 0xf6efe6, .3, 3.8, 0, 0, 0, 1.2, 10).box(1.4, .05, .05, 0x5a5a70, 0, 4.6, 0).build(), VC, DET.ant);
 // Zebrastreifen, Randsteine, Laternen, Hydranten, Strassenschilder, Poller
 function instM(geo, mat, mats, shadow) { const m = new T.InstancedMesh(fitSphere(geo, mats.map(x => [x.elements[12], x.elements[13], x.elements[14], Math.max(x.elements[0], x.elements[10], 1)])), mat, mats.length); mats.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = !!shadow; m.receiveShadow = true; scene.add(m); return m; }
-const SIDEWALKS = [];
+const SIDEWALKS = [], LAMPPOS = [];
 {
   const zl = [], cm = [], lampL = [], hy = [], sg = [], bo = [], dead = [];
   EDGES.forEach(e => {
@@ -1150,6 +1163,7 @@ const SIDEWALKS = [];
   inst(zg, new T.MeshLambertMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), zl);
   instM(new T.BoxGeometry(1, .18, .32), lam(0xf3ece6), cm);
   inst(B().cyl(.1, .14, 6.2, 0x2a1b4a, 0, 3.1, 0, 0, 0, 0, 6).box(.08, .08, 1.4, 0x2a1b4a, 0, 6.1, .65).sph(.36, 0xfff0c0, 0, 5.9, 1.3, 1.2, .6, 1.2).build(), VC, lampL);
+  lampL.forEach(p => LAMPPOS.push([p[0] + Math.sin(p[3]) * 1.3, 5.9, p[2] + Math.cos(p[3]) * 1.3]));
   inst(B().cyl(.2, .24, .7, 0xff4f7b, 0, .35, 0, 0, 0, 0, 8).sph(.2, 0xff4f7b, 0, .72, 0).cyl(.08, .08, .5, 0xd9d9e6, 0, .45, 0, 0, 0, Math.PI / 2, 6).build(), VC, hy);
   inst(B().cyl(.05, .05, 3.4, 0x5a5a70, 0, 1.7, 0, 0, 0, 0, 6).box(1.3, .3, .04, 0x2f7ad8, .6, 3.2, 0).box(.04, .3, 1.3, 0x2f7ad8, 0, 2.85, .6).build(), VC, sg);
   inst(B().cyl(.13, .15, .9, 0x2a2450, 0, .45, 0, 0, 0, 0, 8).cyl(.14, .14, .1, 0xffffff, 0, .75, 0, 0, 0, 0, 8).build(), VC, bo);
@@ -1652,6 +1666,7 @@ function checkRules(dt) {
 }
 
 /* ---------------- Fälle ---------------- */
+let forceComic = false;
 function startCase(i) {
   if (lessonLeft() <= 0) return timeUp();
   lessonStart();
@@ -1685,7 +1700,12 @@ function startCase(i) {
   $('#hCase').textContent = (f.frei ? 'ZUSATZAKTE' : 'FALL ' + (visCases().indexOf(i) + 1)) + ' · ' + f.titel.toUpperCase();
   updHud(); toast(f.typ === 'M' ? 'Finde die verschlüsselten Botschaften!' : f.typ === 'X' || D.satz[f.typ] ? 'Untersuche alle Spuren!' : 'Sammle nur ' + D.wortarten[f.typ].mehrzahl + '!', (REGIONS[f.typ] && f.typ !== 'N' ? 'Die Spuren liegen diesmal: ' + REGIONS[f.typ][0] + '. Folge dem gelben Pfeil! ' : 'Die Punkte auf der Karte zeigen die Spuren. ') + (exOn('B') && f.typ !== 'M' ? 'Einige schwimmen auf dem Wasser: Nimm ein Boot!' : ''));
   $('#bJump').style.display = store.fokus ? '' : 'none'; applyExtras(); { let c0 = null, bd = 1e9; clues.forEach(c => { const d = Math.hypot(c.position.x - ST.px, c.position.z - ST.pz); if (d < bd) { bd = d; c0 = c; } }); if (c0) ST.guide = { c: c0, t: 40 }; }
-  if (!store.tut) setTimeout(tutorial, 600);
+  setAmbience(f.zeit, f.wetter); placeGold(i, f); if (f.typ === 'X' && !store.fokus) spawnThief(); else removeThief();
+  if (AMBI.tod !== 'abend' || AMBI.wet !== 'klar') setTimeout(() => { if (L && L.f === f && !ST.paused) toast(ZEITNAME[AMBI.tod] + (AMBI.wet !== 'klar' ? ' · ' + WETTERNAME[AMBI.wet] : '') + ' in Palmhafen', goldL ? 'Irgendwo ist ein goldener Buchstabe versteckt.' : ''); }, 3200);
+  else if (goldL) setTimeout(() => { if (L && L.f === f && !ST.paused) toast('Psst!', 'Irgendwo ist ein goldener Buchstabe versteckt.', '#ffc53d'); }, 3200);
+  const pc = prof(); pc.seen = pc.seen || [];
+  if (f.comic && (!pc.seen[i] || forceComic)) { forceComic = false; pc.seen[i] = 1; save(); introComic(i, () => { showScreen(null); ST.paused = false; last = performance.now(); if (!store.tut) setTimeout(tutorial, 600); }); }
+  else if (!store.tut) setTimeout(tutorial, 600);
   $('#help').style.opacity = 1; setTimeout(() => $('#help').style.opacity = 0, 9000);
 }
 function objText() {
@@ -1759,7 +1779,7 @@ fetch('stimme/index.json').then(r => r.ok ? r.json() : null).then(j => { VOX = j
 const vkey = s => s.replace(/[«»"„“‹›]/g, '').replace(/\s+/g, ' ').trim().replace(/^[\s.,!?:;…–-]+|[\s.,!?:;…]+$/g, '').toLowerCase();
 const vskip = s => !s || /^[+−–-]?\s?\d+(\s*(Punkte|Taler|Meter))?$/i.test(s);
 function vsegs(text) {
-  const out = [];
+  const out = [], kw = vkey(text); if (VOX && VOX[kw]) return [{ f: VOX[kw], t: text }];
   for (const part of text.replace(/\s+/g, ' ').split(/[«»]/)) for (const s0 of part.split(/(?<=[.!?:…])\s+/)) {
     const s = s0.trim(); const k = vkey(s); if (!k || vskip(k) || s.split(/,\s+/).every(p => vskip(vkey(p)))) continue;
     if (VOX && VOX[k]) { out.push({ f: VOX[k], t: s }); continue; }
@@ -1977,19 +1997,22 @@ function finish() {
   const p = prof(); const old = p.best[L.i]; p.best[L.i] = Math.max(old, L.score); p.stars[L.i] = Math.max(p.stars[L.i], stars);
   p.st = p.st || {}; Object.entries(L.st || {}).forEach(([t, [r, w]]) => { const a = p.st[t] = p.st[t] || [0, 0]; a[0] += r; a[1] += w; }); save(); addTaler(stars * 10);
   $('#rCode').textContent = makeCode(p); $('#rQr').innerHTML = qrSvg(makeCode(p));
+  const pE = prof(); pE.seenE = pE.seenE || []; const outro = f.ende && !pE.seenE[L.i] ? outroShot() : null; if (outro) { pE.seenE[L.i] = 1; save(); }
+  removeGold(); removeThief();
   ST.paused = true; ST.mode = 'result'; $('#hud').classList.remove('on'); clearClues(); sWin();
   $('#rTitle').textContent = f.typ === 'X' ? 'Die grosse Akte ist geschlossen!' : f.boss ? 'Silbendieb überführt!' : 'Fall gelöst!';
   $('#rStars').innerHTML = '★'.repeat(stars) + '<i>' + '★'.repeat(3 - stars) + '</i>';
-  $('#rTab').innerHTML = [['Spuren richtig', L.right + ' von ' + (L.right + L.wrong)], ['Verhör', Math.round(interAcc * 100) + ' %'], ['Zeitbonus', '+' + timeBonus], ...(L.crashes ? [['Zusammenstösse', L.crashes + ' (−' + L.crashes * 20 + ')']] : []), ...(L.police ? [['Polizeikontrollen', L.police + ' (−' + L.fines + ')']] : []), ['Detektiv-Taler', taler() + ' (+' + stars * 10 + ' für die Sterne)'], ['Punkte', '<b>' + L.score + '</b>']].map(r => '<tr><td>' + r[0] + '</td><td class="r">' + r[1] + '</td></tr>').join('');
+  $('#rTab').innerHTML = [['Spuren richtig', L.right + ' von ' + (L.right + L.wrong)], ['Verhör', Math.round(interAcc * 100) + ' %'], ['Zeitbonus', '+' + timeBonus], ...(L.crashes ? [['Zusammenstösse', L.crashes + ' (−' + L.crashes * 20 + ')']] : []), ...(L.police ? [['Polizeikontrollen', L.police + ' (−' + L.fines + ')']] : []), ...(L.thief ? [['Wortdieb erwischt', L.thief + '×']] : []), ['Detektiv-Taler', taler() + ' (+' + stars * 10 + ' für die Sterne)'], ['Punkte', '<b>' + L.score + '</b>']].map(r => '<tr><td>' + r[0] + '</td><td class="r">' + r[1] + '</td></tr>').join('');
   $('#rBest').textContent = L.score > old ? 'Neuer Bestwert für diesen Fall!' : 'Dein Bestwert bleibt ' + old + ' Punkte.';
   $('#rNext').style.display = visCases().some(j => j > L.i) ? '' : 'none';
-  showScreen('sResult');
+  if (outro) playComic([outro], f.titel, () => showScreen('sResult'), 'Weiter'); else showScreen('sResult');
 }
 
 /* ---------------- Bildschirme ---------------- */
 function showScreen(id) { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { const id = g.dataset.go; if (id === 'sCases') openCases(); else showScreen(id); } });
 function openTitle() {
+  removeGold(); removeThief(); camOv = null; setAmbience('abend', 'klar');
   ST.mode = 'title'; ST.paused = true; $('#hud').classList.remove('on');
   const ps = Object.entries(store.profiles);
   $('#profList').innerHTML = ps.length ? '<div class="mut small">Weiterspielen als:</div><div class="prof">' + ps.map(([id, p]) => '<button data-p="' + id + '">' + esc(p.name) + ' <span class="mut">(' + esc(p.klasse) + ')</span></button>').join('') + '</div><div class="mut small">oder neu:</div>' : '';
@@ -2024,6 +2047,7 @@ $('#bLoadGo').onclick = () => {
 };
 function openCases() {
   const p = prof(); if (!p) return openTitle();
+  removeGold(); removeThief(); camOv = null; if (AMBI.tod !== 'abend' || AMBI.wet !== 'klar') setAmbience('abend', 'klar'); if (applyLook.who !== store.current) { applyLook.who = store.current; applyLook(lookOf(p)); }
   ST.mode = 'cases'; ST.paused = true; $('#hud').classList.remove('on');
   $('#cWho').textContent = 'Akte von ' + p.name; $('#cTot').textContent = total(p) + ' Punkte · ' + starsOf(p) + ' von ' + NL * 3 + ' Sternen';
   const vis = visCases();
@@ -2043,6 +2067,7 @@ function openBrief(i) {
   $('#bTitle').textContent = f.titel; $('#bStory').textContent = f.story; $('#bRule').textContent = f.regel; $('#bProbe').textContent = f.probe;
   $('#bSteps').textContent = briefSteps(f);
   $('#bGo').onclick = () => startCase(i);
+  $('#bComic').style.display = f.comic ? '' : 'none'; $('#bComic').onclick = () => { forceComic = true; startCase(i); };
   if (lessonLeft() <= 0) return timeUp();
   if (store.tts) setTimeout(() => readOut($('#sBrief .card')), 300);
   showScreen('sBrief');
@@ -2125,6 +2150,7 @@ function voxCorpus() {
   for (const t in D.wortarten) { add('Ist dieses Wort ' + art(t) + '?'); add(PROBE[t]); add(WHY[t]('x')); add('Leider nicht. «x» ist ' + art(t) + '.'); add('«x» ist ' + art(t) + '.'); add('Tippe alle ' + D.wortarten[t].mehrzahl + ' an'); }
   D0.saetze.forEach(z => add('«' + parseSent(z).map(x => x.w).join(' ') + '»'));
   for (const t in D.satz) { const S = D.satz[t]; add(S.frage); Object.values(S.kat).forEach(add); Object.values(S.why).forEach(w => { add('Richtig! ' + w); add(w); }); Object.values(S.kat).forEach(k => add('Leider nicht. Richtig ist: ' + k + '.')); S.items.forEach(i => add(i[0].replace(/[\[\]]/g, ''))); }
+  D.faelle.forEach(f => { (f.comic || []).forEach(add); if (f.ende) add(f.ende); });
   D.faelle.forEach((f, i) => { add(f.titel + '.'); add(f.story); add(f.regel); add(f.probe); add(f.zeuge + ' erzählt …'); });
   TUT.flat().forEach(pg => { add(pg[0] + '.'); add(pg[1]); });
   Object.values(RULES).forEach(r => { add(r[0] + '.'); add(r[1]); });
@@ -2289,7 +2315,7 @@ function leaveVeh(force) {
   const u = hero.userData; u.armL.rotation.z = u.armR.rotation.z = 0; u.root.rotation.x = 0; animPerson(hero, 0, 0);
   hero.position.set(ST.px, 0, ST.pz); hero.rotation.set(0, ST.heading, 0); tone(300, .1);
 }
-function toggleVeh() { if (ST.para) return; if (ST.veh) leaveVeh(); else { const v = nearVeh(); if (v) enterVeh(v); else { const t = nearTraffic(); if (t) borrowAsk(t); else { const o = nearPed(); if (o) askWay(o); } } } }
+function toggleVeh() { if (ST.para) return; if (ST.veh) leaveVeh(); else { if (nearOffice()) return openBuero('play'); const v = nearVeh(); if (v) enterVeh(v); else { const t = nearTraffic(); if (t) borrowAsk(t); else { const o = nearPed(); if (o) askWay(o); } } } }
 /* ---------------- Fahrzeug ausleihen: freundlich fragen, mit Punkten danken ---------------- */
 const BORROW = { auto: 30, motorrad: 20, velo: 10, ebike: 15, scooter: 10 };
 const taler = () => (prof() && prof().taler) || 0;
@@ -2549,12 +2575,336 @@ function drawMini() {
   clues.forEach(c => dot(c.position.x, c.position.z, '#23f0ff', 9));
   if (ST.guide) { const c = ST.guide.c, d = Math.hypot(c.position.x - px, c.position.z - pz), f = d > MR * .9 ? MR * .9 / d : 1; dot(px + (c.position.x - px) * f, pz + (c.position.z - pz) * f, '#ffc53d', 11 + Math.sin(time * 8) * 3); }
   if (npc) dot(npc.position.x, npc.position.z, '#ffc53d', 14);
+  if (Math.hypot(OFFICE.dx - px, OFFICE.dz - pz) < MR) dot(OFFICE.dx, OFFICE.dz, '#ff5fa2', 10);
+  if (thief && thief.m.visible) { const c = Math.hypot(thief.x - px, thief.z - pz), f = c > MR * .92 ? MR * .92 / c : 1; dot(px + (thief.x - px) * f, pz + (thief.z - pz) * f, time % .6 < .3 ? '#ff3355' : '#ffffff', 10); }
   POL.cars.forEach(v => { const c = Math.hypot(v.x - px, v.z - pz); if (c < MR * 1.4) { const f = c > MR ? MR / c : 1; dot(px + (v.x - px) * f, pz + (v.z - pz) * f, time % .5 < .25 ? '#ff2244' : '#3377ff', 11); } });
   vehicles.forEach(v => { if (v !== ST.veh && Math.hypot(v.x - px, v.z - pz) < MR) dot(v.x, v.z, v.type === 'auto' ? '#ff5fa2' : '#9fe3b4', v.type === 'auto' ? 8 : 6); });
   mg.restore();
   mg.save(); mg.translate(MS / 2, MS / 2); const h = ST.heading - ST.yaw; mg.rotate(-h);
   mg.fillStyle = '#fff'; mg.strokeStyle = '#1b1036'; mg.lineWidth = 4; mg.beginPath(); mg.moveTo(0, -18); mg.lineTo(12, 14); mg.lineTo(0, 7); mg.lineTo(-12, 14); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
 }
+
+/* ---------------- Tageszeit und Wetter ---------------- */
+const TOD = {
+  morgen: { top: [.30, .50, .86], mid: [.98, .70, .68], hor: [1, .86, .64], sun: [.55, .25, 1], sunC: 0xffd6a8, sunI: .82, hemi: [0xffe6dc, 0x6a5a7a, .66], fog: 0xf4c9b6, night: 0, cloud: 0x907080 },
+  tag: { top: [.18, .42, .88], mid: [.46, .70, .97], hor: [.84, .91, 1], sun: [.35, .9, .7], sunC: 0xfff1dc, sunI: .8, hemi: [0xe8f0ff, 0x7a6a5a, .6], fog: 0xbcd5ee, night: 0, cloud: 0x9a9aa8 },
+  abend: { top: [.17, .09, .38], mid: [.98, .36, .58], hor: [1, .70, .42], sun: [.12, .1, 1], sunC: 0xffc08a, sunI: 1.05, hemi: [0xffd9f2, 0x6b4a86, .78], fog: 0xff9f86, night: 0, cloud: 0x806070 },
+  nacht: { top: [.02, .03, .10], mid: [.07, .09, .24], hor: [.20, .17, .36], sun: [-.35, .55, .75], sunC: 0x9fb4ff, sunI: .42, hemi: [0x8090dd, 0x241a44, .55], fog: 0x1a1e3c, night: 1, cloud: 0x1a1830 }
+};
+const ZEITNAME = { morgen: 'Morgen', tag: 'Mittag', abend: 'Abend', nacht: 'Nacht' }, WETTERNAME = { klar: '', regen: 'Regen', nebel: 'Nebel' };
+let AMBI = { tod: 'abend', wet: 'klar' };
+const winGlow = canvasTex(256, 256, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); WINLIT.forEach(([x, y]) => { g.fillStyle = '#ffd27a'; g.fillRect(x * 64 + 14, y * 64 + 12, 36, 40); }); });
+winGlow.wrapS = winGlow.wrapT = T.RepeatWrapping;
+if (WALLM) { WALLM.emissiveMap = winGlow; WALLM.emissive = new T.Color(0); WALLM.needsUpdate = true; }
+if (SHOPM) { SHOPM.emissiveMap = SHOPM.map; SHOPM.emissive = new T.Color(0); SHOPM.needsUpdate = true; }
+// Lichtpunkte der Strassenlaternen (ein einziger Zeichenaufruf)
+const glowTex = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,240,190,1)'); r.addColorStop(.25, 'rgba(255,210,120,.65)'); r.addColorStop(1, 'rgba(255,180,80,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+const lampGlow = (() => {
+  const pos = new Float32Array(LAMPPOS.length * 3); LAMPPOS.forEach(([x, y, z], i) => pos.set([x, y, z], i * 3));
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const p = new T.Points(g, new T.PointsMaterial({ map: glowTex, size: 7, sizeAttenuation: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+  p.visible = false; p.frustumCulled = false; scene.add(p); return p;
+})();
+// Regen: Linien wandern im Shader nach unten, die CPU rechnet nichts
+const rain = (() => {
+  const N = touch || store.low ? 700 : 1500, pos = new Float32Array(N * 6), tip = new Float32Array(N * 2);
+  for (let i = 0; i < N; i++) { const x = Math.random() * 60, y = Math.random() * 30, z = Math.random() * 60; pos.set([x, y, z, x, y, z], i * 6); tip[i * 2 + 1] = 1; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('tip', new T.BufferAttribute(tip, 1));
+  const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, c: { value: new T.Vector3() }, col: { value: new T.Color(0xc8d4f0) } },
+    vertexShader: 'attribute float tip;uniform float t;uniform vec3 c;varying float a;void main(){vec3 p=position;p.x=c.x+mod(p.x-c.x,60.)-30.;p.z=c.z+mod(p.z-c.z,60.)-30.;p.y=c.y-12.+mod(p.y-t*24.,30.);p.y-=tip*1.1;p.x+=tip*.18;a=1.-tip*.8;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
+    fragmentShader: 'uniform vec3 col;varying float a;void main(){gl_FragColor=vec4(col,.7*a);}' });
+  const r = new T.LineSegments(g, m); r.frustumCulled = false; r.visible = false; r.renderOrder = 5; scene.add(r); return r;
+})();
+const _c1 = new T.Color(), _c2 = new T.Color();
+function setAmbience(tod, wet) {
+  tod = TOD[tod] ? tod : 'abend'; wet = WETTERNAME[wet] != null ? wet : 'klar'; AMBI = { tod, wet };
+  const A = TOD[tod], grey = tod === 'nacht' ? [.12, .13, .2] : [.42, .45, .55], gm = wet === 'regen' ? .65 : wet === 'nebel' ? .5 : 0;
+  const mixc = (c, k = gm) => new T.Vector3(c[0] + (grey[0] - c[0]) * k, c[1] + (grey[1] - c[1]) * k, c[2] + (grey[2] - c[2]) * k);
+  const u = sky.material.uniforms; u.top.value = mixc(A.top); u.mid.value = mixc(A.mid); u.hor.value = mixc(A.hor, wet === 'nebel' ? .75 : gm); u.night.value = A.night * (wet === 'klar' ? 1 : .15); u.sunVis.value = wet === 'klar' ? 1 : 0;
+  SUN.set(...A.sun).normalize();
+  sun.color.set(A.sunC); sun.intensity = A.sunI * (wet === 'klar' ? 1 : wet === 'regen' ? .3 : .5);
+  hemi.color.set(A.hemi[0]); hemi.groundColor.set(A.hemi[1]); hemi.intensity = A.hemi[2] * (wet === 'regen' ? .78 : wet === 'nebel' ? .9 : 1);
+  _c1.set(A.fog); _c2.setRGB(...grey); scene.fog.color.copy(_c1).lerp(_c2, wet === 'nebel' ? .45 : gm * .8);
+  const near = store.low ? 70 : 90, far = store.low ? 230 : 330;
+  if (wet === 'nebel') { scene.fog.near = 12; scene.fog.far = store.low ? 110 : 140; } else if (wet === 'regen') { scene.fog.near = near * .6; scene.fog.far = far * .7; } else { scene.fog.near = near; scene.fog.far = far; }
+  if (clouds[0]) clouds[0].material.emissive.set(A.cloud).lerp(_c2.setRGB(...grey).multiplyScalar(.5), gm);
+  const nt = A.night;
+  if (WALLM) WALLM.emissive.setRGB(nt * .95, nt * .85, nt * .6);
+  if (SHOPM) SHOPM.emissive.setRGB(nt * .55, nt * .5, nt * .45);
+  lampGlow.visible = !!nt || (wet !== 'klar' && tod !== 'tag');
+  rain.visible = wet === 'regen';
+  lamp.visible = true;
+  if (ENG && ENG.rain) ENG.rain.g.gain.setTargetAtTime(wet === 'regen' ? .07 : 0, AC.currentTime, .5);
+}
+function ambiTick(dt) {
+  if (rain.visible) { rain.material.uniforms.t.value = time; rain.material.uniforms.c.value.copy(cam.position); }
+}
+
+/* ---------------- Eigene Figur, Taler-Shop, Lackierung ---------------- */
+const LOOK0 = { skin: 0xf1c09a, hair: 0x3a2414, hs: 'short', coat: 'beige', hat: 'hut', lupe: 'gold', glasses: 1, paint: 'pink' };
+const SHOP = {
+  coat: [['beige', 'Beige', 0xc9a36b, 0], ['grau', 'Grau', 0x8a8aa0, 0], ['rot', 'Rot', 0xd8434f, 15], ['blau', 'Blau', 0x3d6fd8, 15], ['gruen', 'Grün', 0x3fae6a, 15], ['violett', 'Violett', 0x8a5ad8, 15], ['pink', 'Pink', 0xff5fa2, 20], ['nacht', 'Nachtblau', 0x2a2450, 20], ['gold', 'Gold', 0xe0b030, 40]],
+  hat: [['hut', 'Detektivhut', 0x5a3a24, 0], ['ohne', 'Ohne Hut', 0, 0], ['muetze', 'Schirmmütze', 0x23d5ff, 20], ['beret', 'Béret', 0xd8434f, 25], ['stroh', 'Strohhut', 0xe8c878, 25], ['zylinder', 'Zylinder', 0x1b1036, 40], ['krone', 'Goldene Krone', 0xffc53d, -1]],
+  lupe: [['gold', 'Gold', 0xffc53d, 0], ['silber', 'Silber', 0xd8d8e8, 10], ['rosa', 'Rosa', 0xff8fb1, 10], ['tuerkis', 'Türkis', 0x23d5ff, 10], ['mint', 'Mint', 0x5ee38a, 10]],
+  paint: [['pink', 'Pink', 0xff5fa2, 0], ['tuerkis', 'Türkis', 0x23d5ff, 25], ['gold', 'Gold', 0xffc53d, 25], ['violett', 'Violett', 0x8a5ad8, 25], ['mint', 'Mint', 0x5ee38a, 25], ['nacht', 'Nachtblau', 0x2a2450, 30]]
+};
+const HAIRSTYLES = [['short', 'Kurz'], ['long', 'Lang'], ['bun', 'Dutt'], ['pony', 'Zopf'], ['afro', 'Locken'], ['bald', 'Glatze']];
+const SECRET = 'LUPENBLICK';
+const shopItem = (k, id) => SHOP[k].find(x => x[0] === id) || SHOP[k][0];
+function lookOf(p) { return Object.assign({}, LOOK0, (p && p.look) || {}); }
+function owns(p, k, id) { const it = shopItem(k, id); if (it[3] === 0) return true; if (it[3] < 0) return goldCount(p) >= SECRET.length; return !!(p && p.owned && p.owned.includes(k + ':' + id)); }
+function heroOpts(lk) {
+  const h = shopItem('hat', lk.hat);
+  return { top: shopItem('coat', lk.coat)[2], coat: true, hero: true, hat: lk.hat === 'ohne' ? 0 : h[2], hatType: lk.hat, accent: lk.hat === 'krone' ? 0xff5fa2 : 0x23d5ff, lupe: true, lupeC: shopItem('lupe', lk.lupe)[2], glasses: !!lk.glasses,
+    hair: lk.hair, hs: lk.hs, skin: lk.skin, pants: 0x2a2450, shoes: 0x5a3220, bag: 0x7a4a2a, shadow: true };
+}
+function applyLook(lk) {
+  const n = person(heroOpts(lk || lookOf(prof())));
+  hero.remove(...hero.children); n.children.slice().forEach(c => hero.add(c)); hero.userData = n.userData;
+  paintCabrio(shopItem('paint', (lk || lookOf(prof())).paint)[2]);
+}
+const CABRIO = vehicles.find(v => v.type === 'auto' && Math.hypot(v.home[0] - 12, v.home[1] - 77.2) < 1);
+if (CABRIO) CABRIO.paint = 0xff5fa2;
+function paintCabrio(col) {
+  if (!CABRIO || CABRIO.paint === col) return;
+  const pairs = [[new T.Color(CABRIO.paint), new T.Color(col)], [new T.Color(shade(CABRIO.paint, 1.08)), new T.Color(shade(col, 1.08))], [new T.Color(shade(CABRIO.paint, .85)), new T.Color(shade(col, .85))]];
+  CABRIO.root.traverse(o => { const c = o.isMesh && o.geometry.attributes.color; if (!c) return; const a = c.array;
+    for (let i = 0; i < a.length; i += 3) for (const [f, t] of pairs) if (Math.abs(a[i] - f.r) < .01 && Math.abs(a[i + 1] - f.g) < .01 && Math.abs(a[i + 2] - f.b) < .01) { a[i] = t.r; a[i + 1] = t.g; a[i + 2] = t.b; break; }
+    c.needsUpdate = true; });
+  CABRIO.paint = col;
+}
+
+/* ---------------- Detektiv-Büro am Strand ---------------- */
+const OFFICE = (() => {
+  let best = null;
+  for (let r = 0; r < 40 && !best; r += 2) for (let a = 0; a < 16 && !best; a++) {
+    const x = -24 + Math.cos(a * .39) * r, z = 84 + Math.sin(a * .39) * r * .5; let ok = Math.abs(x - 20) > 12 && Math.hypot(x - 40, z - 88) > 12;
+    for (let dx = -5; dx <= 5 && ok; dx += 1) for (let dz = -6; dz <= 4 && ok; dz += 1) if (cellAt(x + dx, z + dz) !== 0) ok = false;
+    if (ok && !solidHit(x, z, 5.5) && !vehicles.some(v => Math.hypot(v.home[0] - x, v.home[1] - z) < 7)) best = { x, z };
+  }
+  best = best || { x: -24, z: 84 };
+  const { x, z } = best, b = B();
+  b.box(7, 3.2, 5, 0xf3e3c8, 0, 1.6, 0).box(7.6, .28, 5.6, 0x5a3a24, 0, 3.34, 0).box(7.2, .35, 5.2, 0x8a5a3a, 0, .18, 0)
+    .box(1.2, 2.2, .1, 0x7a4a2a, 0, 1.1, -2.55).sph(.06, 0xffc53d, .4, 1.1, -2.62)
+    .box(1.7, 1.1, .08, 0x9fe8ff, -2.2, 1.8, -2.55).box(1.7, 1.1, .08, 0x9fe8ff, 2.2, 1.8, -2.55).box(1.9, .12, .2, 0xffffff, -2.2, 1.2, -2.6).box(1.9, .12, .2, 0xffffff, 2.2, 1.2, -2.6)
+    .box(7.4, .12, 1.2, 0xff5fa2, 0, 2.85, -3.05, -.35, 0, 0).box(7.4, .12, .3, 0xffffff, 0, 2.7, -3.55)
+    .box(.12, 1.3, .12, 0x2a1b4a, -2.4, 4, -2.2).box(.12, 1.3, .12, 0x2a1b4a, 2.4, 4, -2.2)
+    .tor(.55, .1, 0xffc53d, 2.9, 3.9, .6, 0, 0, 0, 20).cyl(.08, .08, 1, 0x5a3a24, 3.4, 3.3, .6, 0, 0, .7, 6)
+    .box(1.6, .5, .8, 0x8a5a3a, -4.6, .25, -1).box(.3, .9, .3, 0x2a1b4a, 4.4, .45, -2.2).cyl(.35, .35, .1, 0xffc53d, 4.4, .95, -2.2, 0, 0, 0, 10);
+  const m = b.mesh(); m.position.set(x, 0, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  const sg = new T.Mesh(new T.PlaneGeometry(5.4, 1.35), new T.MeshBasicMaterial({ map: signTex('DETEKTIV-BÜRO', '#23d5ff') })); sg.position.set(x, 4.35, z - 2.3); sg.rotation.y = Math.PI; scene.add(sg);
+  const ring = new T.Mesh(ringG, new T.MeshBasicMaterial({ color: 0xff5fa2 })); ring.position.set(x, .12, z - 3.9); ring.scale.setScalar(.8); scene.add(ring);
+  solids.push({ x0: x - 3.6, x1: x + 3.6, z0: z - 2.6, z1: z + 2.6, h: 3.5 });
+  return { x, z, dx: x, dz: z - 3.9, ring };
+})();
+const nearOffice = () => !ST.veh && !ST.para && ST.mode === 'play' && Math.hypot(ST.px - OFFICE.dx, ST.pz - OFFICE.dz) < 2.4;
+
+function goldCount(p) { return p && p.gold ? p.gold.filter(Boolean).length : 0; }
+let buroFrom = null;
+function openBuero(from) {
+  const p = prof(); if (!p) return;
+  buroFrom = from || (ST.mode === 'play' ? 'play' : 'cases'); ST.paused = true; stopSpeak();
+  $('#boWho').textContent = 'Pinnwand von ' + p.name; $('#boTaler').textContent = taler() + ' Taler';
+  const vis = visCases();
+  $('#boPin').innerHTML = vis.map((i, n) => { const f = D.faelle[i], st = p.stars[i] || 0, rot = ((i * 37) % 9 - 4) * .9;
+    return '<div class="note' + (st ? ' done' : '') + '" style="--r:' + rot + 'deg"><i class="pinH"></i><span class="n">' + (f.frei ? 'ZUSATZAKTE' : 'FALL ' + (n + 1)) + '</span><b>' + esc(f.titel) + '</b><span class="st">' + (st ? '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i>' : 'offen') + '</span>' + (st ? '<span class="stamp">GELÖST</span>' : '') + (p.gold && p.gold[i] ? '<span class="gl">' + SECRET[i] + '</span>' : '') + '</div>'; }).join('') + '<svg class="thread" id="boThread"></svg>';
+  const g = goldCount(p);
+  $('#boGold').innerHTML = SECRET.split('').map((c, i) => '<span class="' + (p.gold && p.gold[i] ? 'on' : '') + '">' + (p.gold && p.gold[i] ? c : '?') + '</span>').join('');
+  $('#boGoldInfo').textContent = g >= SECRET.length ? 'Lösungswort geknackt! Die goldene Krone wartet in der Garderobe.' : 'In jedem Fall ist ein goldener Buchstabe versteckt. ' + g + ' von ' + SECRET.length + ' gefunden.';
+  $('#hud').classList.remove('on'); showScreen('sBuero'); sWin();
+  requestAnimationFrame(() => { const box = $('#boPin').getBoundingClientRect(), pts = [...document.querySelectorAll('#boPin .note.done .pinH')].map(e => { const r = e.getBoundingClientRect(); return (r.left - box.left + r.width / 2) + ',' + (r.top - box.top + r.height / 2); });
+    $('#boThread').innerHTML = pts.length > 1 ? '<polyline points="' + pts.join(' ') + '" />' : ''; });
+}
+$('#boBack').onclick = () => { if (buroFrom === 'play') { $('#hud').classList.add('on'); showScreen(null); ST.paused = false; last = performance.now(); } else openCases(); };
+$('#boLook').onclick = () => openLook();
+$('#bBuero').onclick = () => openBuero('cases');
+
+let lookTry = null, lookSave = null;
+function openLook() {
+  const p = prof(); if (!p) return;
+  if (ST.veh && ST.mode !== 'play') leaveVeh(true);
+  if (ST.veh) { toast('Steig zuerst aus.'); return; }
+  lookTry = lookOf(p); lookSave = { x: hero.position.x, z: hero.position.z, r: hero.rotation.y };
+  if (hero.parent !== scene) scene.add(hero);
+  hero.visible = true; hero.position.set(OFFICE.dx, 0, OFFICE.dz - 1.2); hero.rotation.set(0, Math.PI, 0); posePerson(hero, 'stand'); animPerson(hero, 0, 0);
+  lookCam(); lookDraw(); showScreen('sLook');
+}
+function lookCam() {
+  const port = innerWidth < innerHeight, hx = OFFICE.dx, hz = OFFICE.dz - 1.2;
+  camOv = port ? { p: [hx + 1.4, 2.1, hz - 5.6], l: [hx + .15, -.55, hz] } : { p: [hx, 1.6, hz - 4.4], l: [hx - 1.25, 1.05, hz] };
+}
+addEventListener('resize', () => { if ($('#sLook').classList.contains('on')) lookCam(); });
+function lookDraw() {
+  const p = prof(), lk = lookTry, sw = (k, id, col, on, lock, price, nm) => '<button class="sw' + (on ? ' on' : '') + (lock ? ' lock' : '') + '" data-k="' + k + '" data-v="' + id + '" title="' + esc(nm) + '" style="--c:#' + col.toString(16).padStart(6, '0') + '">' + (lock ? '<small>' + (price < 0 ? '?' : price) + '</small>' : '') + '</button>';
+  const sec = (t, html) => '<div class="lkS"><div class="mut small">' + t + '</div><div class="lkR">' + html + '</div></div>';
+  const shopRow = k => SHOP[k].map(([id, nm, col, pr]) => sw(k, id, col || 0x3a2a6e, lk[k] === id, !owns(p, k, id), pr, nm)).join('');
+  const it = (k) => { const x = shopItem(k, lk[k]); return x[1]; };
+  let buy = '';
+  for (const k of ['coat', 'hat', 'lupe', 'paint']) if (!owns(p, k, lk[k])) { const x = shopItem(k, lk[k]); buy = x[3] < 0 ? '<div class="lkBuy">Die goldene Krone gibt es nur für das Lösungswort aus den goldenen Buchstaben.</div>' : '<div class="lkBuy">' + esc(x[1]) + ' anprobiert. <button id="lkBuy" data-k="' + k + '"' + (taler() < x[3] ? ' disabled' : '') + '>Kaufen für ' + x[3] + ' Taler</button>' + (taler() < x[3] ? '<span class="small"> Du hast ' + taler() + ' Taler.</span>' : '') + '</div>'; break; }
+  $('#lkBody').innerHTML = '<div class="row" style="justify-content:space-between"><h2>Garderobe</h2><span class="talerTag">' + taler() + ' Taler</span></div>' + buy +
+    sec('HAUT', SKINS.map(c => sw('skin', c, c, lk.skin === c)).join('')) +
+    sec('HAARFARBE', HAIRS.map(c => sw('hair', c, c, lk.hair === c)).join('')) +
+    sec('FRISUR', HAIRSTYLES.map(([id, nm]) => '<button class="chip' + (lk.hs === id ? ' on' : '') + '" data-k="hs" data-v="' + id + '">' + nm + '</button>').join('')) +
+    sec('MANTEL · ' + it('coat'), shopRow('coat')) + sec('HUT · ' + it('hat'), shopRow('hat')) + sec('LUPE · ' + it('lupe'), shopRow('lupe')) +
+    sec('BRILLE', '<button class="chip' + (lk.glasses ? ' on' : '') + '" data-k="glasses" data-v="1">Mit Brille</button><button class="chip' + (!lk.glasses ? ' on' : '') + '" data-k="glasses" data-v="0">Ohne</button>') +
+    sec('CABRIO-LACK · ' + it('paint'), shopRow('paint')) +
+    '<div class="row"><button id="lkOk">Fertig</button></div>';
+}
+$('#lkBody').onclick = e => {
+  const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, p = prof();
+  if (b.id === 'lkBuy') {
+    const x = shopItem(k, lookTry[k]); if (taler() < x[3]) return;
+    addTaler(-x[3]); p.owned = p.owned || []; p.owned.push(k + ':' + x[0]); sWin(); toast(x[1] + ' gehört jetzt dir!', '', '#ffc53d');
+  } else {
+    let v = b.dataset.v; if (k === 'skin' || k === 'hair') v = +v; if (k === 'glasses') v = +v;
+    lookTry[k] = v; tone(700, .06, 'triangle');
+  }
+  const keep = {}; for (const kk of ['coat', 'hat', 'lupe', 'paint']) if (owns(p, kk, lookTry[kk])) keep[kk] = lookTry[kk];
+  p.look = Object.assign(lookOf(p), { skin: lookTry.skin, hair: lookTry.hair, hs: lookTry.hs, glasses: lookTry.glasses }, keep); save();
+  applyLook(lookTry); animPerson(hero, 0, 0); hero.visible = true; lookDraw();
+  if (k === 'paint' && CABRIO) { camOv = { p: [CABRIO.x + 4, 2.6, CABRIO.z - 5], l: [CABRIO.x, .8, CABRIO.z] }; clearTimeout(lookDraw.t); lookDraw.t = setTimeout(lookCam, 2200); }
+};
+$('#lkBody').addEventListener('click', e => { if (e.target.id === 'lkOk') closeLook(); });
+function closeLook() {
+  const p = prof(); applyLook(lookOf(p)); camOv = null;
+  if (buroFrom === 'play') { scene.add(hero); hero.position.set(ST.px, 0, ST.pz); hero.rotation.set(0, ST.heading, 0); posePerson(hero, 'stand'); animPerson(hero, 0, 0); }
+  openBuero(buroFrom);
+}
+function lookTick(dt) { if ($('#sLook').classList.contains('on')) hero.rotation.y = Math.PI + Math.sin(time * .6) * .7; }
+
+/* ---------------- Goldene Buchstaben ---------------- */
+let goldL = null;
+function goldSprite(ch) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const r = g.createRadialGradient(128, 128, 20, 128, 128, 120); r.addColorStop(0, '#fff6c0'); r.addColorStop(.55, '#ffc53d'); r.addColorStop(1, '#b07818');
+  g.fillStyle = 'rgba(255,220,120,.35)'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill();
+  g.fillStyle = r; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.fill(); g.lineWidth = 10; g.strokeStyle = '#8a5a10'; g.stroke();
+  g.font = "150px 'Lilita One', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#7a4a08'; g.fillText(ch, 131, 142); g.fillStyle = '#fffbe6'; g.fillText(ch, 128, 136);
+  const s = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true })); s.scale.set(2.2, 2.2, 1); return s;
+}
+function placeGold(i, f) {
+  removeGold(); const p = prof(); if (!p || i >= SECRET.length || (p.gold && p.gold[i])) return;
+  const reg = REGIONS[f.typ] || REGIONS.N; let spot = null;
+  for (let k = 0; k < 30 && !spot; k++) { const s = freeSpots(1, 10, 0, reg)[0]; if (s && clues.every(c => Math.hypot(c.position.x - s.x, c.position.z - s.z) > 16) && Math.hypot(s.x - ST.px, s.z - ST.pz) > 40) spot = s; }
+  if (!spot) return;
+  goldL = goldSprite(SECRET[i]); goldL.position.set(spot.x, 1.7, spot.z); goldL.userData = { i, t: 0 }; scene.add(goldL);
+}
+function removeGold() { if (goldL) { scene.remove(goldL); goldL.material.map.dispose(); goldL = null; } }
+function goldTick(dt) {
+  if (!goldL) return; const u = goldL.userData; u.t += dt; goldL.position.y = 1.7 + Math.sin(u.t * 2.2) * .25; goldL.material.rotation = Math.sin(u.t * 1.3) * .15;
+  if (ST.mode !== 'play' || ST.paused || ST.py > 3) return;
+  if (Math.hypot(goldL.position.x - ST.px, goldL.position.z - ST.pz) < (ST.veh ? 3.4 : 2.2)) {
+    const p = prof(); p.gold = p.gold || []; p.gold[u.i] = 1; save(); const ch = SECRET[u.i]; removeGold(); addTaler(15);
+    [784, 988, 1175, 1568].forEach((f, k) => tone(f, .3, 'sine', .07, k * .09));
+    const g = goldCount(p); toast('Goldener Buchstabe «' + ch + '»!', g >= SECRET.length ? 'Lösungswort geknackt: ' + SECRET + '! Im Detektiv-Büro wartet eine Krone.' : '+15 Taler. Schau im Detektiv-Büro nach dem Lösungswort (' + g + '/' + SECRET.length + ').', '#ffc53d');
+  }
+}
+
+/* ---------------- Der Wortdieb im Finale ---------------- */
+let thief = null;
+function spawnThief() {
+  removeThief();
+  const m = person({ top: 0x1b1036, stripe: 0xf6efe6, pants: 0x2a2450, skin: 0xe8b48c, hs: 'cap', capC: 0x1b1036, glasses: true, shoes: 0xff5fa2, bag: 0x8a5ad8, shadow: true });
+  const tag = cardSprite('Wortdieb', '#2a1b4a', '#ff3355'); tag.position.y = 3.3; tag.scale.set(3.8, 1.34, 1); m.add(tag);
+  scene.add(m); thief = { m, x: 0, z: 0, h: 0, bag: [], cd: 18, stuck: 0, gone: 0, tx: null, tz: null, spd: 0 };
+  thiefRespawn(60);
+}
+function removeThief() { if (thief) { scene.remove(thief.m); thief = null; } }
+function thiefRespawn(minD) {
+  const t = thief; for (let k = 0; k < 40; k++) { const s = freeSpots(1, 8, 0, ['', ST.px, ST.pz, minD + 50])[0]; if (s && Math.hypot(s.x - ST.px, s.z - ST.pz) > minD) { t.x = s.x; t.z = s.z; break; } }
+  t.m.position.set(t.x, 0, t.z); t.m.visible = true; t.gone = 0; t.stuck = 0;
+}
+function thiefSteal(c) {
+  const t = thief, d = c.userData.data; if (ST.guide && ST.guide.c === c) ST.guide = null;
+  removeClue(c); c.userData.sp.material.map.dispose(); t.bag.push(d); t.cd = 24; noiseHit(1800, .25, .1);
+  toast('Der Wortdieb hat «' + (d.word || '?') + '» geklaut!', 'Fang ihn, dann gibt er das Wort zurück. Auf der Karte ist er rot.', '#ff7a9a');
+}
+function thiefCaught() {
+  const t = thief, n = t.bag.length;
+  t.bag.forEach(d => { const s = freeSpots(1, 6, 0, ['', t.x, t.z, 16])[0] || { x: t.x + 3, z: t.z }; addClue(s.x, s.z, d, d.word); });
+  t.bag = []; L.thief = (L.thief || 0) + 1; addTaler(5); sWin();
+  toast('Wortdieb erwischt!', n ? '«Schon gut, schon gut!» Er gibt ' + (n === 1 ? 'ein Wort' : n + ' Wörter') + ' zurück. +5 Taler.' : '«Ich habe doch noch gar nichts genommen!» +5 Taler.', '#5ee38a');
+  t.m.visible = false; t.gone = 20; t.cd = 22;
+}
+function thiefTick(dt) {
+  const t = thief; if (!t) return;
+  if (!L || L.phase !== 'search') { removeThief(); return; }
+  if (ST.paused) return;
+  if (t.gone > 0) { t.gone -= dt; if (t.gone <= 0) thiefRespawn(70); return; }
+  const dp = Math.hypot(ST.px - t.x, ST.pz - t.z);
+  if (dp < (ST.veh ? 3.4 : 2) && !(ST.py > 3)) { thiefCaught(); return; }
+  t.cd -= dt; let tx = null, tz = null, sp = 0;
+  if (dp < 13) { tx = t.x + (t.x - ST.px); tz = t.z + (t.z - ST.pz); sp = 7.4; }
+  else if (t.cd <= 0 && t.bag.length < 3) {
+    let bc = null, bd = 1e9; for (const c of clues) { if (Math.hypot(c.position.x - ST.px, c.position.z - ST.pz) < 12) continue; const d = Math.hypot(c.position.x - t.x, c.position.z - t.z); if (d < bd) { bd = d; bc = c; } }
+    if (bc) { tx = bc.position.x; tz = bc.position.z; sp = 6; if (bd < 1.6) { thiefSteal(bc); return; } if (bd > 140 && t.stuck <= 0) { const s = freeSpots(1, 6, 0, ['', tx, tz, 25])[0]; if (s) { t.x = s.x; t.z = s.z; } } }
+  } else if (dp > 120) { tx = ST.px; tz = ST.pz; sp = 5; }
+  if (tx != null) {
+    const a0 = Math.atan2(tx - t.x, tz - t.z); let moved = false;
+    for (const da of [0, .6, -.6, 1.2, -1.2, 2, -2]) { const a = a0 + da, o = { x: t.x, z: t.z }; if (!moveCircle(o, Math.sin(a) * sp * dt, Math.cos(a) * sp * dt, .5, false)) { t.x = o.x; t.z = o.z; t.h = a; moved = true; break; } }
+    if (!moved) { t.stuck += dt; if (t.stuck > 2.5) { const s = freeSpots(1, 6, 0, ['', tx, tz, 20])[0]; if (s && Math.hypot(s.x - ST.px, s.z - ST.pz) > 15) { t.x = s.x; t.z = s.z; } t.stuck = 0; } } else t.stuck = Math.max(0, t.stuck - dt);
+    t.spd = moved ? sp : 0;
+  } else t.spd = 0;
+  t.m.position.set(t.x, 0, t.z); t.m.rotation.y += angDiff(t.h, t.m.rotation.y) * Math.min(1, dt * 8); animPerson(t.m, t.spd, dt);
+}
+
+/* ---------------- Comic-Zwischenszenen mit Erzählstimme ---------------- */
+function snap(p, l, w = 640, h = 420) {
+  camOv = { p, l }; placeCamera(0); ambiTick(0); R.render(scene, cam);
+  const src = R.domElement, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const sa = src.width / src.height, da = w / h; let sw = src.width, sh = src.height, sx = 0, sy = 0;
+  if (sa > da) { sw = sh * da; sx = (src.width - sw) / 2; } else { sh = sw / da; sy = (src.height - sh) / 2; }
+  c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, w, h); camOv = null;
+  try { return c.toDataURL('image/jpeg', .82); } catch (e) { return ''; }
+}
+let comicTok = 0;
+function playComic(panels, title, done, btn) {
+  const tok = ++comicTok; ST.paused = true;
+  $('#cmTitle').textContent = title;
+  $('#cmPage').className = 'page n' + panels.length;
+  $('#cmPage').innerHTML = panels.map((p, k) => '<figure class="pan" style="--r:' + [-1.2, .8, -.5][k % 3] + 'deg"><img alt="" src="' + p.img + '">' + (p.fx ? '<span class="fx">' + esc(p.fx) + '</span>' : '') + '<figcaption>' + esc(p.text) + '</figcaption></figure>').join('');
+  $('#cmGo').textContent = btn || 'Los geht\'s!'; $('#cmGo').style.visibility = 'hidden';
+  const fin = () => { if (tok !== comicTok) return; comicTok++; stopSpeak(); done(); };
+  $('#cmGo').onclick = fin; $('#cmSkip').onclick = fin;
+  showScreen('sComic');
+  const figs = [...document.querySelectorAll('#cmPage .pan')], talk = store.tts || store.snd.sfx;
+  (async () => {
+    for (let k = 0; k < figs.length; k++) {
+      if (tok !== comicTok) return; figs[k].classList.add('on'); tone(520 + k * 140, .08, 'triangle', .05);
+      if (talk) { await speak(panels[k].text); await new Promise(r => setTimeout(r, 350)); } else await new Promise(r => setTimeout(r, 900));
+    }
+    if (tok === comicTok) { $('#cmGo').style.visibility = 'visible'; $('#cmGo').focus(); }
+  })();
+  setTimeout(() => { if (tok === comicTok) $('#cmGo').style.visibility = 'visible'; }, talk ? 9000 : 2600);
+}
+function viewOf(tx, ty, tz, d, y, a0) {
+  for (const da of [0, .7, -.7, 1.4, -1.4, 2.1, -2.1, 3.14]) { const a = a0 + da, x = tx + Math.sin(a) * d, z = tz + Math.cos(a) * d; if (camOccl(tx, ty, tz, x, y, z) >= 1 && !isWater(x, z) === !isWater(tx, tz)) return [x, y, z]; }
+  return [tx + Math.sin(a0) * d, y + 4, tz + Math.cos(a0) * d];
+}
+function introComic(i, then) {
+  const f = D.faelle[i]; if (!f.comic) return then();
+  const reg = REGIONS[f.typ] || REGIONS.N, r = Math.min(reg[3], 160), po = POI[f.ort];
+  const tmpP = f.boss ? person({ coat: true, top: 0x2a1b4a, hat: 0x111111, accent: 0xb26bff, skin: 0xe8b48c, glasses: true, pants: 0x1b1036 }) : citizen({ bag: null });
+  const v2 = viewOf(po.x, 1.7, po.z, 7.5, 2.9, Math.atan2(ST.px - po.x, ST.pz - po.z));
+  tmpP.position.set(po.x, 0, po.z); tmpP.rotation.y = Math.atan2(v2[0] - po.x, v2[2] - po.z); posePerson(tmpP, 'stand'); tmpP.userData.armR.rotation.x = -2.2; scene.add(tmpP);
+  if (thief) { const ox = Math.cos(tmpP.rotation.y) * 1.8, oz = -Math.sin(tmpP.rotation.y) * 1.8; thief.m.position.set(po.x + ox, 0, po.z + oz); thief.m.rotation.y = tmpP.rotation.y; posePerson(thief.m, 'stand'); }
+  const hz = hero.position.z, hx = hero.position.x;
+  const panels = [
+    { img: snap([reg[1] + r * .55, 30 + r * .22, reg[2] + r * .95], [reg[1], 4, reg[2]]), text: f.comic[0], fx: f.typ === 'X' ? 'KRACH!' : '' },
+    { img: snap(v2, [po.x, 1.7, po.z]), text: f.comic[1], fx: thief ? 'PSST!' : '' },
+    { img: snap([hx + 1.6, 2.1, hz - 4.2], [hx, 1.8, hz]), text: f.comic[2], fx: 'LOS!' }
+  ];
+  scene.remove(tmpP); if (thief) thief.m.position.set(thief.x, 0, thief.z);
+  playComic(panels, f.titel, then);
+}
+function outroShot() {
+  const f = L.f, t = npc || hero, x = t.position.x, z = t.position.z, dx = ST.px - x, dz = ST.pz - z, dl = Math.hypot(dx, dz) || 1;
+  if (npc) { hero.position.set(x + dx / dl * 1.6, 0, z + dz / dl * 1.6); hero.rotation.y = Math.atan2(-dx, -dz); posePerson(hero, 'stand'); npc.rotation.y = Math.atan2(dx, dz); }
+  const ox = -dz / dl, oz = dx / dl, cx = x + dx / dl * .8, cz = z + dz / dl * .8;
+  return { img: snap(viewOf(cx, 1.5, cz, 5.2, 2.5, Math.atan2(ox, oz)), [cx, 1.5, cz]), text: f.ende, fx: f.boss ? 'ERWISCHT!' : 'GELÖST!' };
+}
+
+setAmbience('abend', 'klar');
 
 /* ---------------- Hauptschleife ---------------- */
 let last = performance.now(), time = 0;
@@ -2571,15 +2921,16 @@ function update(dt) {
   if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
   if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1;
   ix += joy.x; iy += joy.y; const il = Math.hypot(ix, iy); if (il > 1) { ix /= il; iy /= il; }
-  const nv = !ST.veh && !ST.para && nearVeh(), nt = !ST.veh && !nv && !ST.para && nearTraffic(), np = !ST.veh && !nv && !nt && nearPed();
+  const no = nearOffice(), nv = !no && !ST.veh && !ST.para && nearVeh(), nt = !ST.veh && !nv && !ST.para && nearTraffic(), np = !ST.veh && !nv && !nt && nearPed();
   if (np && !touch) $('#carHint').textContent = 'Passant: F drücken, um nach dem Weg zum nächsten Wort zu fragen';
   if (ST.guide) { ST.guide.t -= dt; if (ST.guide.t <= 0 || !clues.includes(ST.guide.c)) ST.guide = null; }
   const AIR = ST.veh && ST.veh.cfg.air;
   $('#bUp').style.display = touch && AIR ? 'block' : 'none';
   if (nv && !touch) $('#carHint').textContent = nv.cfg.name + ': F drücken zum ' + (nv.cfg.verb === 'einsteigen' ? 'Einsteigen' : 'Aufsteigen');
-  if (nt && !touch) $('#carHint').textContent = nt.cfg.name + ': F drücken zum Ausleihen (' + BORROW[nt.type] + ' Punkte)';
-  $('#carHint').style.display = (nv || nt || np) && !touch ? 'block' : 'none';
-  $('#bCar').style.display = touch && (nv || nt || np || ST.veh) ? 'block' : 'none'; $('#bCar').textContent = ST.veh ? (AIR && (ST.veh.y > 2.5 || roofAt(ST.veh.x, ST.veh.z) > .5) ? 'SPRINGEN' : 'RAUS') : nv ? nv.cfg.btn : nt ? 'AUSLEIHEN' : np ? 'FRAGEN' : '';
+  if (nt && !touch) $('#carHint').textContent = nt.cfg.name + ': F drücken zum Ausleihen (' + BORROW[nt.type] + ' Taler)';
+  if (no && !touch) $('#carHint').textContent = 'Detektiv-Büro: F drücken zum Eintreten';
+  $('#carHint').style.display = (no || nv || nt || np) && !touch ? 'block' : 'none';
+  $('#bCar').style.display = touch && (no || nv || nt || np || ST.veh) ? 'block' : 'none'; $('#bCar').textContent = ST.veh ? (AIR && (ST.veh.y > 2.5 || roofAt(ST.veh.x, ST.veh.z) > .5) ? 'SPRINGEN' : 'RAUS') : no ? 'BÜRO' : nv ? nv.cfg.btn : nt ? 'AUSLEIHEN' : np ? 'FRAGEN' : '';
 
   if (ST.crashT > 0) ST.crashT -= dt;
   if (ST.stun > 0) { ST.stun -= dt; ix = iy = 0; }
@@ -2707,7 +3058,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (ST.mode === 'play' && !ST.paused) { update(dt); lessonTick(dt); }
-  const life = updateLife(dt); if (ST.mode === 'play' && !ST.paused) checkRules(dt); const pol = updatePolice(dt); animateWorld(dt); animateDetails(dt); animFx(dt); placeCamera(dt);
+  const life = updateLife(dt); if (ST.mode === 'play' && !ST.paused) checkRules(dt); const pol = updatePolice(dt); animateWorld(dt); animateDetails(dt); animFx(dt); ambiTick(dt); lookTick(dt); if (ST.mode === 'play') { goldTick(dt); thiefTick(dt); } placeCamera(dt);
   soundUpdate(dt, { sea: ST.mode === 'play' ? (frameN % 20 ? lastSea : (lastSea = seaNearOf(ST.px, ST.pz))) : .5, z: ST.mode === 'play' ? ST.pz : 60, veh: ST.mode === 'play' && ST.veh ? ST.veh.type : null, speed: ST.mode === 'play' && !ST.paused && ST.veh ? ST.veh.speed : 0, traffic: life.traffic, trafSp: life.trafSp, slip: ST.mode === 'play' && !ST.paused && ST.veh ? ST.veh.slip : 0, siren: ST.mode === 'play' ? pol.siren : 1e9 });
   R.render(scene, cam);
   if (ST.mode === 'play') { drawMini(); arrowHud(); }
@@ -2719,5 +3070,5 @@ function frame(now) {
 });
 
 /* Zugriff für Tests und Trailer */
-window.PH = { voxCorpus, openSatz, jumpNext, timeUp, applyClassCode, classCode, lessonLeft, speak, vsegs, boatUpdate, boatOK, freeSpots, flyUpdate, jumpOut, roofAt, resetVeh, chute, nearPed, askWay, nearTraffic, borrowAsk, borrowDo, returnBorrowed, walkers, BORROW, scene, POL, RC, violation, updatePolice, checkRules, caught, clearPolice, NODES, EDGES, nearestRoad, lightOf, axisOf, update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
+window.PH = { setAmbience, openBuero, openLook, closeLook, introComic, playComic, spawnThief, get thief() { return thief; }, get goldL() { return goldL; }, OFFICE, applyLook, placeGold, CABRIO, get camOv() { return camOv; }, lookOf, cellAt, solidsAt, voxCorpus, openSatz, jumpNext, timeUp, applyClassCode, classCode, lessonLeft, speak, vsegs, boatUpdate, boatOK, freeSpots, flyUpdate, jumpOut, roofAt, resetVeh, chute, nearPed, askWay, nearTraffic, borrowAsk, borrowDo, returnBorrowed, walkers, BORROW, scene, POL, RC, violation, updatePolice, checkRules, caught, clearPolice, NODES, EDGES, nearestRoad, lightOf, axisOf, update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
 }
