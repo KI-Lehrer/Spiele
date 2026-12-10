@@ -1769,8 +1769,16 @@ function vsegs(text) {
   }
   return out;
 }
+const voxPack = {};
 function voxLoad(f) {
-  if (!voxBuf[f]) voxBuf[f] = fetch('stimme/' + f).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).catch(() => null);
+  if (!voxBuf[f]) {
+    const [p, n] = f.split('/');
+    if (!voxPack[p]) voxPack[p] = fetch('stimme/p' + p + '.json').then(r => r.json()).catch(() => { delete voxPack[p]; return {}; });
+    voxBuf[f] = voxPack[p].then(j => {
+      const s = atob(j[n] || ''), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+      return u.length ? new Promise((ok, no) => AC.decodeAudioData(u.buffer, ok, no)) : null;
+    }).catch(() => null);
+  }
   return voxBuf[f];
 }
 function stopSpeak() {
