@@ -14,7 +14,16 @@ let seed = 7; const srnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let 
 const KEY = 'palmhafen-akten.v1';
 let canSave = true, store = { profiles: {}, current: null, teacher: {} };
 try { const raw = localStorage.getItem(KEY); if (raw) store = Object.assign(store, JSON.parse(raw)); localStorage.setItem(KEY + '.t', '1'); } catch (e) { canSave = false; }
+// Auswahl der Lehrperson: welche Wortarten und Fälle gespielt werden (N V A P T, M = Morpheme, X = Finale)
+const WA_ALL = 'NVAPTMX';
+const cleanWA = v => [...new Set(String(v || '').toUpperCase().replace(/[^NVAPTMX]/g, ''))].join('');
+{ const m = (location.search + '&' + location.hash).match(/[?&#]wortarten=([A-Za-z,]+)/); if (m && cleanWA(m[1])) { store.wa = cleanWA(m[1]); store.waNew = 1; } }
+const waOn = t => (store.wa || WA_ALL).includes(t);
+const selTypes = () => Object.keys(D.wortarten).filter(waOn);
+const caseOn = i => { const t = D.faelle[i].typ; return waOn(t) && (t !== 'X' || selTypes().length >= 2); };
+const visCases = () => D.faelle.map((f, i) => i).filter(caseOn);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { canSave = false; } };
+if (store.waNew) { delete store.waNew; save(); }
 const NL = D.faelle.length;
 const prof = () => store.profiles[store.current];
 const total = p => p.best.reduce((a, b) => a + b, 0);
@@ -1215,11 +1224,11 @@ function startCase(i) {
     const ws = shuffle(D.morpheme).slice(0, 8); L.bossWords = ws.slice(6);
     freeSpots(6, 18).forEach((p, k) => addClue(p.x, p.z, { morph: ws[k] }, '???', 0xb26bff));
   } else if (f.typ === 'X') {
-    const types = Object.keys(D.wortarten); const spots = freeSpots(14, 12);
-    spots.forEach((p, k) => { const ty = types[k % 5]; const w = pick(D.woerter[ty]); addClue(p.x, p.z, { word: w, typ: ty }, w); });
+    const types = selTypes(); const spots = freeSpots(14, 12);
+    spots.forEach((p, k) => { const ty = types[k % types.length]; const w = pick(D.woerter[ty]); addClue(p.x, p.z, { word: w, typ: ty }, w); });
   } else {
     const good = shuffle(D.woerter[f.typ]).slice(0, 13);
-    const others = shuffle(Object.keys(D.wortarten).filter(t => t !== f.typ).flatMap(t => shuffle(D.woerter[t]).slice(0, 4).map(w => ({ w, t })))).slice(0, 12);
+    const oth = selTypes().filter(t => t !== f.typ), others = shuffle((oth.length ? oth : Object.keys(D.wortarten).filter(t => t !== f.typ)).flatMap(t => shuffle(D.woerter[t]).slice(0, 4).map(w => ({ w, t })))).slice(0, 12);
     const spots = freeSpots(25, 11);
     spots.forEach((p, k) => { const d = k < good.length ? { word: good[k], typ: f.typ } : others[k - good.length] && { word: others[k - good.length].w, typ: others[k - good.length].t }; if (d) addClue(p.x, p.z, d, d.word); });
   }
@@ -1277,7 +1286,7 @@ function afterFind() {
 /* ---------------- Dialoge ---------------- */
 function dlg(html) { ST.paused = true; $('#dlg').innerHTML = html; showScreen('sDlg'); }
 function closeDlg() { showScreen(null); ST.paused = false; last = performance.now(); }
-const typeBtns = () => Object.entries(D.wortarten).map(([k, v]) => '<button data-t="' + k + '" style="background:' + v.farbe + ';box-shadow:0 4px 0 #0005">' + v.name + '</button>').join('');
+const typeBtns = () => Object.entries(D.wortarten).filter(([k]) => waOn(k)).map(([k, v]) => '<button data-t="' + k + '" style="background:' + v.farbe + ';box-shadow:0 4px 0 #0005">' + v.name + '</button>').join('');
 
 function openClassify(word, typ, done) {
   dlg('<div class="mut">SPUR UNTERSUCHEN</div><h2>Welche Wortart ist das?</h2><div class="big">' + esc(word) + '</div><div class="types">' + typeBtns() + '</div><div class="fb" id="fb"></div><div class="row" id="nx"></div>');
@@ -1329,7 +1338,7 @@ function openWitness() {
     dlg('<div class="mut">BOSS</div><h2>Der Silbendieb ist gestellt!</h2><div class="quote">«Ha! Zwei Botschaften habe ich noch versteckt. Wenn du sie zerlegen kannst, gebe ich alle Silben zurück.»</div><div class="row"><button id="go">Los!</button></div>');
     $('#go').onclick = next; return;
   }
-  const ss = shuffle(D.saetze).filter(s => f.typ === 'X' || s.includes('/' + f.typ)).slice(0, 3);
+  const ss = shuffle(D.saetze).filter(s => f.typ === 'X' ? parseSent(s).filter(w => waOn(w.t)).length >= 3 : s.includes('/' + f.typ)).slice(0, 3);
   let k = 0;
   const next = () => {
     if (k >= ss.length) return finish();
@@ -1351,7 +1360,7 @@ function openWitness() {
   $('#go').onclick = next;
 }
 function mixSentence(words, next) {
-  const idx = shuffle(words.map((w, i) => i)).slice(0, 3).sort((a, b) => a - b); let j = 0, got = 0;
+  const idx = shuffle(words.map((w, i) => i).filter(i => waOn(words[i].t))).slice(0, 3).sort((a, b) => a - b); let j = 0, got = 0;
   const step = () => {
     if (j >= idx.length) { const pts = Math.round(got / idx.length * 100); L.score += pts; L.inter += pts; L.interMax += 100; return next(); }
     const cur = idx[j];
@@ -1380,7 +1389,7 @@ function finish() {
   $('#rStars').innerHTML = '★'.repeat(stars) + '<i>' + '★'.repeat(3 - stars) + '</i>';
   $('#rTab').innerHTML = [['Spuren richtig', L.right + ' von ' + (L.right + L.wrong)], ['Verhör', Math.round(interAcc * 100) + ' %'], ['Zeitbonus', '+' + timeBonus], ...(L.crashes ? [['Zusammenstösse', L.crashes + ' (−' + L.crashes * 20 + ')']] : []), ...(L.police ? [['Polizeikontrollen', L.police + ' (−' + L.fines + ')']] : []), ['Punkte', '<b>' + L.score + '</b>']].map(r => '<tr><td>' + r[0] + '</td><td class="r">' + r[1] + '</td></tr>').join('');
   $('#rBest').textContent = L.score > old ? 'Neuer Bestwert für diesen Fall!' : 'Dein Bestwert bleibt ' + old + ' Punkte.';
-  $('#rNext').style.display = L.i < NL - 1 ? '' : 'none';
+  $('#rNext').style.display = visCases().some(j => j > L.i) ? '' : 'none';
   showScreen('sResult');
 }
 
@@ -1402,6 +1411,8 @@ $('#bStart').onclick = () => {
 };
 $('#bLoad').onclick = () => { $('#loadFb').textContent = ''; showScreen('sLoad'); };
 $('#bLoadGo').onclick = () => {
+  const wm = $('#iCode').value.trim().match(/^WA-([A-Za-z]+)$/i);
+  if (wm && cleanWA(wm[1])) { store.wa = cleanWA(wm[1]) === WA_ALL ? '' : cleanWA(wm[1]); save(); $('#iCode').value = ''; return prof() ? openCases() : openTitle(); }
   const r = readCodes($('#iCode').value);
   if (!r.length) { $('#loadFb').textContent = 'Dieser Code ist ungültig. Bitte genau kopieren.'; return; }
   const c = r[0]; const id = newProfile(c.name, c.klasse); const p = store.profiles[id];
@@ -1411,10 +1422,11 @@ function openCases() {
   const p = prof(); if (!p) return openTitle();
   ST.mode = 'cases'; ST.paused = true; $('#hud').classList.remove('on');
   $('#cWho').textContent = 'Akte von ' + p.name; $('#cTot').textContent = total(p) + ' Punkte · ' + starsOf(p) + ' von ' + NL * 3 + ' Sternen';
-  $('#caseGrid').innerHTML = D.faelle.map((f, i) => {
-    const open = i === 0 || p.stars[i - 1] > 0, wa = D.wortarten[f.typ];
+  const vis = visCases();
+  $('#caseGrid').innerHTML = vis.map((i, n) => { const f = D.faelle[i];
+    const open = n === 0 || p.stars[vis[n - 1]] > 0, wa = D.wortarten[f.typ];
     const tag = f.typ === 'M' ? ['Morpheme', '#b26bff'] : f.typ === 'X' ? ['Alles gemischt', '#ff8a3d'] : [wa.mehrzahl, wa.farbe];
-    return '<button class="case' + (open ? '' : ' lock') + (f.boss ? ' boss' : '') + '" data-c="' + i + '"><span class="n">FALL ' + (i + 1) + (f.boss ? ' · BOSS' : '') + '</span><h3>' + esc(f.titel) + '</h3><span class="tag" style="background:' + tag[1] + '">' + tag[0] + '</span><span class="st">' + (open ? '★'.repeat(p.stars[i]) + '<i>' + '★'.repeat(3 - p.stars[i]) + '</i>' : '🔒') + '</span>' + (p.best[i] ? '<span class="n">Bestwert ' + p.best[i] + '</span>' : '') + '</button>';
+    return '<button class="case' + (open ? '' : ' lock') + (f.boss ? ' boss' : '') + '" data-c="' + i + '"><span class="n">FALL ' + (n + 1) + (f.boss ? ' · BOSS' : '') + '</span><h3>' + esc(f.titel) + '</h3><span class="tag" style="background:' + tag[1] + '">' + tag[0] + '</span><span class="st">' + (open ? '★'.repeat(p.stars[i]) + '<i>' + '★'.repeat(3 - p.stars[i]) + '</i>' : '🔒') + '</span>' + (p.best[i] ? '<span class="n">Bestwert ' + p.best[i] + '</span>' : '') + '</button>';
   }).join('');
   showScreen('sCases');
 }
@@ -1422,14 +1434,14 @@ $('#caseGrid').onclick = e => { const b = e.target.closest('[data-c]'); if (b) o
 $('#bSwitch').onclick = openTitle;
 function openBrief(i) {
   const f = D.faelle[i]; L = { i };
-  $('#bNum').textContent = 'FALL ' + (i + 1) + (f.boss ? ' · BOSSLEVEL' : '');
+  $('#bNum').textContent = 'FALL ' + (visCases().indexOf(i) + 1) + (f.boss ? ' · BOSSLEVEL' : '');
   $('#bTitle').textContent = f.titel; $('#bStory').textContent = f.story; $('#bRule').textContent = f.regel; $('#bProbe').textContent = f.probe;
   $('#bSteps').textContent = f.typ === 'M' ? 'Ablauf: Finde 6 verschlüsselte Botschaften in der Stadt und zerlege sie. Dann stellst du den Silbendieb.' : f.typ === 'X' ? 'Ablauf: Untersuche 10 Spuren und bestimme jeweils die Wortart. Danach folgt das Schlussverhör.' : 'Ablauf: Lauf oder fahr durch die Stadt und sammle 8 ' + D.wortarten[f.typ].mehrzahl + '. Falsche Wörter geben Abzug. Danach verhörst du ' + f.zeuge + '.';
   $('#bGo').onclick = () => startCase(i);
   showScreen('sBrief');
 }
 $('#rAgain').onclick = () => openBrief(L.i);
-$('#rNext').onclick = () => openBrief(L.i + 1);
+$('#rNext').onclick = () => { const j = visCases().find(j => j > L.i); if (j != null) openBrief(j); };
 $('#pause').onclick = () => { if (ST.mode === 'play') { ST.paused = true; showScreen('sPause'); } };
 $('#bResume').onclick = () => { showScreen(null); ST.paused = false; last = performance.now(); };
 $('#bAbort').onclick = () => { clearClues(); openCases(); };
@@ -1445,7 +1457,22 @@ $('#tDev').onclick = () => tab(0); $('#tCls').onclick = () => tab(1);
 async function copyText(t, fb) { try { await navigator.clipboard.writeText(t); fb.textContent = 'Kopiert!'; } catch (e) { fb.textContent = 'Bitte den Text markieren und kopieren.'; } }
 $('#bCopy').onclick = () => copyText($('#myCode').textContent, $('#copyFb'));
 // Lehrperson
-function teacherDraw() { $('#tTable').innerHTML = rankRows(Object.values(store.teacher)); }
+function teacherDraw() { $('#tTable').innerHTML = rankRows(Object.values(store.teacher)); waDraw(); }
+function waDraw() {
+  const items = Object.entries(D.wortarten).map(([k, v]) => [k, v.mehrzahl, v.farbe]).concat([['M', 'Morpheme (Boss)', '#b26bff'], ['X', 'Finale (gemischt)', '#ff8a3d']]);
+  $('#waBox').innerHTML = items.map(([k, n, c]) => '<label class="wa" style="border-color:' + c + '"><input type="checkbox" data-wa="' + k + '"' + (waOn(k) ? ' checked' : '') + '> ' + esc(n) + '</label>').join('');
+  const cur = store.wa || WA_ALL, link = location.href.split(/[?#]/)[0] + '?wortarten=' + cur;
+  const framed = window.self !== window.top; // im Artifact stimmt die eigene Adresse nicht mit dem Link überein
+  $('#waLinkRow').style.display = framed ? 'none' : ''; $('#waCopy').textContent = framed ? 'Code kopieren' : 'Link kopieren';
+  $('#waLink').textContent = link; $('#waCode').textContent = 'WA-' + cur;
+  $('#waInfo').textContent = visCases().length + ' von ' + NL + ' Fällen sind eingeschaltet.' + (waOn('X') && selTypes().length < 2 ? ' Das Finale braucht mindestens zwei Wortarten.' : '');
+}
+$('#waBox').onchange = () => {
+  let v = [...document.querySelectorAll('#waBox input:checked')].map(b => b.dataset.wa).join('');
+  if (!v.replace(/[MX]/g, '') && !v.includes('M')) { $('#waInfo').textContent = 'Bitte mindestens eine Wortart oder die Morpheme wählen.'; return waDraw(); }
+  store.wa = v === WA_ALL ? '' : v; save(); waDraw();
+};
+$('#waCopy').onclick = () => copyText(window.self !== window.top ? $('#waCode').textContent : $('#waLink').textContent, $('#waFb'));
 $('#bTeacher').onclick = () => { teacherDraw(); $('#tFb').textContent = ''; showScreen('sTeacher'); };
 $('#tAdd').onclick = () => {
   const r = readCodes($('#tCodes').value); r.forEach(c => { store.teacher[(c.name + '|' + c.klasse).toLowerCase()] = c; }); save();
