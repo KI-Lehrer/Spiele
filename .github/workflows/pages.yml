@@ -1,0 +1,41 @@
+name: Spiele auf GitHub Pages
+
+on:
+  push:
+    branches: [claude/project-thread-fnrvob]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Seite zusammenstellen
+        run: |
+          mkdir -p _site/palmhafen
+          cp -r spiele/deutsch/. _site/palmhafen/
+          rm -f _site/palmhafen/README.md
+          cat > _site/index.html <<'HTML'
+          <!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=palmhafen/"><title>Spiele</title></head><body><a href="palmhafen/">Die Palmhafen-Akten</a></body></html>
+          HTML
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
