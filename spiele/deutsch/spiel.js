@@ -614,6 +614,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (ST.mode === 'play' && !ST.paused) {
     if (e.code === 'KeyF' || e.code === 'Enter') toggleCar();
+    if (e.code === 'KeyV' || e.code === 'KeyC') toggleView();
     if (e.code === 'Escape' || e.code === 'KeyP') $('#pause').onclick();
   }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -621,7 +622,8 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 R.domElement.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') drag = { x: e.clientX }; });
-addEventListener('pointermove', e => { if (drag && e.pointerType === 'mouse') { ST.yaw -= (e.clientX - drag.x) * .006; drag.x = e.clientX; ST.camHold = 1.5; } });
+const turnBy = d => { if (!ST.inCar && ST.mode === 'play' && !ST.paused) ST.heading -= d; };
+addEventListener('pointermove', e => { if (drag && e.pointerType === 'mouse') { turnBy((e.clientX - drag.x) * .006); drag.x = e.clientX; } });
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse') drag = null; });
 // Touch
 let camTouch = null;
@@ -629,20 +631,22 @@ $('#joy').addEventListener('touchstart', e => { const t = e.changedTouches[0]; j
 addEventListener('touchmove', e => {
   for (const t of e.changedTouches) {
     if (t.identifier === joy.id) { let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy; const l = Math.hypot(dx, dy), m = 55; if (l > m) { dx *= m / l; dy *= m / l; } joy.x = dx / m; joy.y = -dy / m; $('#joyk').style.left = joy.ox + dx + 'px'; $('#joyk').style.top = joy.oy + dy + 'px'; }
-    else if (camTouch && t.identifier === camTouch.id) { ST.yaw -= (t.clientX - camTouch.x) * .008; camTouch.x = t.clientX; ST.camHold = 1.5; }
+    else if (camTouch && t.identifier === camTouch.id) { turnBy((t.clientX - camTouch.x) * .008); camTouch.x = t.clientX; }
   }
 }, { passive: true });
 R.domElement.addEventListener('touchstart', e => { const t = e.changedTouches[0]; if (t.clientX > innerWidth * .45) camTouch = { id: t.identifier, x: t.clientX }; }, { passive: true });
 addEventListener('touchend', e => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy = { x: 0, y: 0, id: null }; $('#joyb').style.display = $('#joyk').style.display = 'none'; } if (camTouch && t.identifier === camTouch.id) camTouch = null; } });
 const bRun = $('#bRun'); bRun.addEventListener('touchstart', e => { runBtn = true; e.preventDefault(); }, { passive: false }); bRun.addEventListener('touchend', () => runBtn = false);
 $('#bCar').addEventListener('click', () => toggleCar());
+function toggleView() { ST.fp = !ST.fp; $('#bView').textContent = ST.fp ? 'Verfolger-Sicht' : 'Ich-Perspektive'; $('#bView').setAttribute('aria-pressed', ST.fp); tone(520, .06); }
+$('#bView').addEventListener('click', e => { e.stopPropagation(); toggleView(); });
 function nearCar() { return Math.hypot(ST.px - ST.cx, ST.pz - ST.cz) < 4.5; }
 function toggleCar() {
   if (ST.inCar) {
     const sx = ST.cx - Math.cos(ST.carH) * 2.6, sz = ST.cz + Math.sin(ST.carH) * 2.6;
     if (blocked(sx, sz, .6)) { toast('Hier kannst du nicht aussteigen.'); return; }
-    ST.inCar = false; ST.px = sx; ST.pz = sz; ST.carSpeed = 0; hero.visible = true; tone(300, .1);
-  } else if (nearCar()) { ST.inCar = true; hero.visible = false; ST.yaw = ST.carH; tone(420, .1); tone(560, .1, 'sine', .08, .08); }
+    ST.inCar = false; ST.px = sx; ST.pz = sz; ST.carSpeed = 0; ST.heading = ST.carH; tone(300, .1);
+  } else if (nearCar()) { ST.inCar = true; ST.yaw = ST.carH; tone(420, .1); tone(560, .1, 'sine', .08, .08); }
 }
 
 /* ---------------- Minikarte ---------------- */
@@ -684,8 +688,6 @@ function update(dt) {
   if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
   if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1;
   ix += joy.x; iy += joy.y; const il = Math.hypot(ix, iy); if (il > 1) { ix /= il; iy /= il; }
-  ST.camHold = Math.max(0, (ST.camHold || 0) - dt);
-  if (keys.KeyQ) ST.yaw += dt * 2; if (keys.KeyE) ST.yaw -= dt * 2;
   const near = !ST.inCar && nearCar();
   $('#carHint').style.display = near && !touch ? 'block' : 'none';
   $('#bCar').style.display = touch && (near || ST.inCar) ? 'block' : 'none'; $('#bCar').textContent = ST.inCar ? 'RAUS' : 'AUTO';
@@ -698,21 +700,19 @@ function update(dt) {
     const o = { x: ST.cx, z: ST.cz };
     if (moveCircle(o, Math.sin(ST.carH) * ST.carSpeed * dt, Math.cos(ST.carH) * ST.carSpeed * dt, 1.9)) { if (Math.abs(ST.carSpeed) > 8) tone(120, .12, 'square', .04); ST.carSpeed *= -.25; }
     ST.cx = o.x; ST.cz = o.z; ST.px = o.x; ST.pz = o.z; ST.heading = ST.carH;
-    if (!ST.camHold) ST.yaw += angDiff(ST.carH, ST.yaw) * Math.min(1, dt * 3);
+    ST.yaw += angDiff(ST.carH, ST.yaw) * Math.min(1, dt * 10);
     ST.speed = Math.abs(ST.carSpeed);
   } else {
-    const fx = Math.sin(ST.yaw), fz = Math.cos(ST.yaw), rx = -Math.cos(ST.yaw), rz = Math.sin(ST.yaw);
-    let mx = fx * iy + rx * ix, mz = fz * iy + rz * ix; const ml = Math.hypot(mx, mz);
-    const sp = (keys.ShiftLeft || keys.ShiftRight || runBtn ? 13 : 7.5) * Math.min(1, ml);
-    if (ml > .05) {
-      mx /= ml; mz /= ml; const o = { x: ST.px, z: ST.pz }; moveCircle(o, mx * sp * dt, mz * sp * dt, .55); ST.px = o.x; ST.pz = o.z;
-      const th = Math.atan2(mx, mz); ST.heading += angDiff(th, ST.heading) * Math.min(1, dt * 12);
-      if (!ST.camHold && iy > .3 && touch) ST.yaw += angDiff(ST.heading, ST.yaw) * Math.min(1, dt * 1.2);
-    }
+    // Panzersteuerung: vor/zurück entlang der Blickrichtung, links/rechts dreht die Figur
+    ST.heading -= ix * dt * 2.8;
+    const run = keys.ShiftLeft || keys.ShiftRight || runBtn, ml = Math.abs(iy);
+    const sp = (iy < 0 ? 5 : run ? 13 : 7.5) * Math.min(1, ml);
+    if (ml > .05) { const dir = Math.sign(iy), o = { x: ST.px, z: ST.pz }; moveCircle(o, Math.sin(ST.heading) * sp * dir * dt, Math.cos(ST.heading) * sp * dir * dt, .55); ST.px = o.x; ST.pz = o.z; }
+    ST.yaw = ST.heading;
     ST.speed = ml > .05 ? sp : 0;
     animPerson(hero, ST.speed, dt);
   }
-  hero.position.set(ST.px, 0, ST.pz); hero.rotation.y = ST.heading;
+  hero.visible = !ST.inCar && !ST.fp; hero.position.set(ST.px, 0, ST.pz); hero.rotation.y = ST.heading;
   car.position.set(ST.cx, 0, ST.cz); car.rotation.y = ST.carH;
   car.userData.wheels.forEach(w => w.rotation.x += ST.carSpeed * dt / .45 * (ST.inCar ? 1 : 0));
 
@@ -736,7 +736,11 @@ function animateWorld(dt) {
 let camOv = null;
 function placeCamera(dt) {
   if (camOv) { cam.position.set(...camOv.p); cam.lookAt(...camOv.l); sky.position.copy(cam.position); sun.position.set(camOv.l[0] + SUN.x * 120, 70, camOv.l[2] + SUN.z * 120); sun.target.position.set(camOv.l[0], 0, camOv.l[2]); return; }
-  if (ST.mode === 'play' || ST.mode === 'shot') {
+  if ((ST.mode === 'play' || ST.mode === 'shot') && ST.fp) { // Ich-Perspektive
+    const h = ST.inCar ? ST.carH : ST.heading, fx = Math.sin(h), fz = Math.cos(h);
+    if (ST.inCar) cam.position.set(ST.cx - fx * .5, 2.05, ST.cz - fz * .5); else cam.position.set(ST.px + fx * .3, 2.35 + Math.abs(Math.sin(hero.userData.ph)) * .05 * Math.min(1, ST.speed / 7), ST.pz + fz * .3);
+    cam.lookAt(cam.position.x + fx * 10, cam.position.y - .7, cam.position.z + fz * 10); camPos.copy(cam.position); ST.occ = null;
+  } else if (ST.mode === 'play' || ST.mode === 'shot') {
     const d = ST.inCar ? 14 : 9.5, pitch = ST.inCar ? .36 : .42;
     camTarget.set(ST.px, ST.inCar ? 1.6 : 1.9, ST.pz);
     let x = ST.px - Math.sin(ST.yaw) * Math.cos(pitch) * d, y = camTarget.y + Math.sin(pitch) * d, z = ST.pz - Math.cos(ST.yaw) * Math.cos(pitch) * d;
