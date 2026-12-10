@@ -64,7 +64,8 @@ function audioInit() {
   const wh = osc('sine', 300), whg = AC.createGain(); whg.gain.value = 0; wh.connect(whg).connect(SFX);
   const wind = loopNoise('bandpass', 900, .6); wind.g.connect(SFX);
   const scr = loopNoise('bandpass', 2400, 4); scr.g.connect(SFX);
-  ENG = { sea, city, traf, tg, e1, e2, ef, eg, wh, whg, wind, scr };
+  const sir = osc('square', 466), sirf = AC.createBiquadFilter(), sirg = AC.createGain(); sirf.type = 'lowpass'; sirf.frequency.value = 1400; sirg.gain.value = 0; sir.connect(sirf).connect(sirg).connect(SFX);
+  ENG = { sea, city, traf, tg, e1, e2, ef, eg, wh, whg, wind, scr, sir, sirg };
   sndApply(); musicStart();
 }
 function sndApply() {
@@ -136,6 +137,7 @@ function soundUpdate(dt, d) {
   ENG.wh.frequency.setTargetAtTime(240 + sp * 38, t, k); ENG.whg.gain.setTargetAtTime(elec ? .006 + Math.min(.02, sp * .0012) : 0, t, k);
   ENG.wind.g.gain.setTargetAtTime(v ? Math.min(.07, sp * sp * .00012) : 0, t, .2);
   const sl = isFinite(d.slip) ? d.slip : 0; ENG.scr.g.gain.setTargetAtTime(v && sl > 2.5 ? Math.min(.09, (sl - 2.5) * .02) : 0, t, .05); ENG.scr.fl.frequency.setTargetAtTime(2000 + sl * 60, t, .1);
+  const sd = isFinite(d.siren) ? d.siren : 1e9; ENG.sir.frequency.setTargetAtTime(time % 1 < .5 ? 466 : 622, t, .02); ENG.sirg.gain.setTargetAtTime(sd < 200 ? .05 / (1 + sd * sd / 900) + .004 : 0, t, .1);
   if (d.z > 30) { gullT -= dt; if (gullT < 0) { gullT = 5 + Math.random() * 8; sGull(); } }
 }
 
@@ -195,25 +197,74 @@ function signTex(text, col) {
 /* ---------------- Stadt ---------------- */
 const lam = c => new T.MeshLambertMaterial({ color: c });
 const solids = []; // Kollision: {x0,x1,z0,z1,h}
-const XR = [-80, -40, 0, 40, 80], ZR = [-80, -40, 0, 40], PROM = 66, RW = 10;
-const BX = 95, BZ0 = -95, SEA = 98;
+const PROM = 66, BX = 212, BZ0 = -235, SEA = 98;
 const PIER = { x0: 16, x1: 24, z0: 90, z1: 146 };
-
-const ground = new T.Mesh(new T.PlaneGeometry(1400, 700), lam(0xf0cd96)); ground.rotation.x = -Math.PI / 2; ground.position.z = SEA + 3 - 350; ground.receiveShadow = true; scene.add(ground);
-const paveMat = lam(0xe9d6c8); paveMat.polygonOffset = true; paveMat.polygonOffsetFactor = -1; paveMat.polygonOffsetUnits = -2;
-const pave = new T.Mesh(new T.PlaneGeometry(BX * 2 + 20, PROM + 6 - BZ0 + 10), paveMat);
-pave.rotation.x = -Math.PI / 2; pave.position.set(0, .01, (BZ0 - 10 + PROM + 6) / 2); pave.receiveShadow = true; scene.add(pave);
-const rx = roadTex(true), rz = roadTex(false);
-function road(x, z, w, d, vertical) {
-  const t = (vertical ? rx : rz).clone(); t.needsUpdate = true;
-  if (vertical) t.repeat.set(1, d / 8); else t.repeat.set(w / 8, 1);
-  const rm = new T.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  const m = new T.Mesh(new T.PlaneGeometry(w, d), rm);
-  m.rotation.x = -Math.PI / 2; m.position.set(x, .06, z); m.receiveShadow = true; scene.add(m);
+// Geometrie mit Farben und Texturkoordinaten zusammenfügen (spart Zeichenaufrufe)
+const _mq = new T.Quaternion(), _me = new T.Euler(), _mv = new T.Vector3(), _ms = new T.Vector3();
+const MX = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new T.Matrix4().compose(_mv.set(x, y, z), _mq.setFromEuler(_me.set(rx, ry, rz)), _ms.set(sx, sy, sz));
+function mergeUV(list) {
+  let n = 0; const gs = list.map(([g, c, m]) => { const q = g.index ? g.toNonIndexed() : g; if (m) q.applyMatrix4(m); n += q.attributes.position.count; return [q, new T.Color(c)]; });
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3); let o = 0;
+  gs.forEach(([q, c]) => { const k = q.attributes.position.count; pos.set(q.attributes.position.array, o * 3); nor.set(q.attributes.normal.array, o * 3); if (q.attributes.uv) uv.set(q.attributes.uv.array, o * 2); for (let i = 0; i < k; i++) { col[(o + i) * 3] = c.r; col[(o + i) * 3 + 1] = c.g; col[(o + i) * 3 + 2] = c.b; } o += k; });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.computeBoundingSphere(); return g;
 }
-XR.forEach(x => road(x, (BZ0 + PROM) / 2, RW, PROM - BZ0, true));
-ZR.forEach(z => road(0, z, BX * 2, RW, false));
-road(0, PROM, BX * 2 + 10, 12, false);
+function planeUV(w, h, ru, rv) { const g = new T.PlaneGeometry(w, h); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ru, uv.getY(i) * rv); return g; }
+
+/* Strassennetz: Strassen als Linien, Kreuzungen werden berechnet */
+const STREETS = [
+  [-205, 66, 205, 66, 12],      // Promenade
+  [0, 66, 0, -225, 12],         // Hauptstrasse
+  [-165, 20, 170, 20, 10], [-200, -45, 130, -45, 10], [-120, -115, 200, -115, 10], [-200, -185, 60, -185, 10],
+  [-165, 66, -165, -185, 10], [-80, 20, -80, -225, 10], [60, 66, 60, -185, 10], [130, 20, 130, -115, 10], [200, 66, 200, -115, 10],
+  [60, 20, 130, -45, 10],       // Palmen-Allee (schräg)
+  [0, -115, -80, -185, 10],     // Hafenweg (schräg)
+  [-40, 20, -40, -12, 10], [100, -45, 100, -82, 10], [30, -185, 30, -222, 10], [165, -115, 165, -160, 10], [-120, 20, -120, 46, 8] // Sackgassen
+];
+const NODES = [], EDGES = [];
+{
+  const cuts = STREETS.map(() => [0, 1]);
+  for (let i = 0; i < STREETS.length; i++) for (let j = i + 1; j < STREETS.length; j++) {
+    const [ax, az, bx, bz] = STREETS[i], [cx, cz, dx, dz] = STREETS[j];
+    const rx = bx - ax, rz = bz - az, sx = dx - cx, sz = dz - cz, den = rx * sz - rz * sx; if (Math.abs(den) < 1e-6) continue;
+    const t = ((cx - ax) * sz - (cz - az) * sx) / den, u = ((cx - ax) * rz - (cz - az) * rx) / den, e = 1e-4;
+    if (t >= -e && t <= 1 + e && u >= -e && u <= 1 + e) { cuts[i].push(Math.min(1, Math.max(0, t))); cuts[j].push(Math.min(1, Math.max(0, u))); }
+  }
+  const nodeAt = (x, z) => { let n = NODES.find(n => Math.hypot(n.x - x, n.z - z) < 1); if (!n) { n = { x, z, nb: [], ed: [], id: NODES.length }; NODES.push(n); } return n; };
+  STREETS.forEach(([ax, az, bx, bz, w], i) => {
+    const ts = [...new Set(cuts[i].map(t => Math.round(t * 1e5) / 1e5))].sort((a, b) => a - b);
+    for (let k = 0; k < ts.length - 1; k++) {
+      const a = nodeAt(ax + (bx - ax) * ts[k], az + (bz - az) * ts[k]), b = nodeAt(ax + (bx - ax) * ts[k + 1], az + (bz - az) * ts[k + 1]); if (a === b) continue;
+      const len = Math.hypot(b.x - a.x, b.z - a.z), e = { a, b, w, len, dx: (b.x - a.x) / len, dz: (b.z - a.z) / len };
+      EDGES.push(e); a.nb.push(b); b.nb.push(a); a.ed.push(e); b.ed.push(e);
+    }
+  });
+  NODES.forEach(n => { n.deg = n.nb.length; n.w = Math.max(...n.ed.map(e => e.w)); n.R = n.deg >= 2 ? n.w / 2 * 1.42 : 8; n.light = n.deg >= 3; });
+}
+const edgeOf = (a, b) => a.ed.find(e => e.a === b || e.b === b);
+function segDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz; let t = l ? ((px - ax) * dx + (pz - az) * dz) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - ax - dx * t, pz - az - dz * t); }
+function rectRoadFree(x0, z0, x1, z1, m) {
+  for (const e of EDGES) {
+    const r = e.w / 2 + m, ax = e.a.x, az = e.a.z, bx = e.b.x, bz = e.b.z;
+    // Abstand Rechteck–Strecke über Stichproben entlang der Strecke (fein genug für unsere Masse)
+    const steps = Math.ceil(e.len / 2);
+    for (let k = 0; k <= steps; k++) { const t = k / steps, px = ax + (bx - ax) * t, pz = az + (bz - az) * t; const dx = Math.max(x0 - px, 0, px - x1), dz = Math.max(z0 - pz, 0, pz - z1); if (Math.hypot(dx, dz) < r) return false; }
+  }
+  for (const n of NODES) { const dx = Math.max(x0 - n.x, 0, n.x - x1), dz = Math.max(z0 - n.z, 0, n.z - z1); if (Math.hypot(dx, dz) < n.R + m) return false; }
+  return true;
+}
+function nearestRoad(x, z) { let best = null, bd = 1e9; for (const e of EDGES) { const d = segDist(x, z, e.a.x, e.a.z, e.b.x, e.b.z); if (d < bd) { bd = d; best = e; } } return { e: best, d: bd }; }
+
+const ground = new T.Mesh(new T.PlaneGeometry(1600, 900), lam(0xf0cd96)); ground.rotation.x = -Math.PI / 2; ground.position.z = SEA + 3 - 450; ground.receiveShadow = true; scene.add(ground);
+const paveMat = lam(0xe9d6c8); paveMat.polygonOffset = true; paveMat.polygonOffsetFactor = -1; paveMat.polygonOffsetUnits = -2;
+const pave = new T.Mesh(new T.PlaneGeometry(BX * 2 + 10, PROM + 6 - BZ0 + 10), paveMat);
+pave.rotation.x = -Math.PI / 2; pave.position.set(0, .01, (BZ0 - 10 + PROM + 6) / 2); pave.receiveShadow = true; scene.add(pave);
+{ // Strassen, Kreuzungen und Wendeplätze
+  const rt = roadTex(true), parts = [], disc = [];
+  EDGES.forEach(e => { const g = planeUV(e.w, e.len, 1, e.len / 8); parts.push([g, 0xffffff, MX((e.a.x + e.b.x) / 2, .06, (e.a.z + e.b.z) / 2, -Math.PI / 2, 0, Math.atan2(-e.dx, -e.dz))]); });
+  const rm = new T.Mesh(mergeUV(parts), new T.MeshLambertMaterial({ map: rt, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); rm.receiveShadow = true; scene.add(rm);
+  NODES.forEach(n => { if (n.deg === 2 && Math.abs(n.ed[0].dx * n.ed[1].dx + n.ed[0].dz * n.ed[1].dz) > .99) return; disc.push([new T.CircleGeometry(n.deg === 1 ? n.R : n.w / 2, 24), 0xffffff, MX(n.x, .065, n.z, -Math.PI / 2)]); });
+  const dm = new T.Mesh(mergeUV(disc), new T.MeshLambertMaterial({ color: 0x4a4262, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); dm.receiveShadow = true; scene.add(dm);
+}
 
 // Wasser
 const waterGeo = new T.PlaneGeometry(1400, 500, 70, 25); waterGeo.rotateX(-Math.PI / 2);
@@ -243,9 +294,7 @@ function park(x, z, w, d) {
 }
 function buildingDetails(cx, cz, w, d, h, col) {
   // Sockel mit Schaufenstern
-  const g = new T.BoxGeometry(w + .24, 3.4, d + .24), uv = g.attributes.uv;
-  for (let f = 0; f < 6; f++) { const sx = f < 2 ? d / 8 : f >= 4 ? w / 8 : 0; for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * sx, uv.getY(k)); } }
-  const base = new T.Mesh(g, new T.MeshLambertMaterial({ color: shade(col, .8), map: shopTex })); base.position.set(cx, 1.7, cz); base.receiveShadow = true; scene.add(base);
+  boxWalls(BLD.bases, cx, 0, cz, w + .24, 3.4, d + .24, shade(col, .8), 8, 8);
   // Markisen über den Läden
   if (drnd() < .7) { const c = pick([0xff5fa2, 0x23d5ff, 0xffc53d, 0x5ee38a, 0xff9e6d]); [1, -1].forEach(s => { for (let x = -w / 2 + 2; x <= w / 2 - 2; x += 4) DET.awn.push([cx + x, 3.6, cz + s * (d / 2 + .12), s > 0 ? 0 : Math.PI, 1, c]); }); }
   // Balkone
@@ -253,32 +302,43 @@ function buildingDetails(cx, cz, w, d, h, col) {
   // Dach: Klimageräte, Antenne, Aufbau
   const k = 1 + Math.floor(drnd() * 3); for (let i = 0; i < k; i++) DET.ac.push([cx + (drnd() - .5) * (w - 3), h, cz + (drnd() - .5) * (d - 3), drnd() * 3, 1]);
   if (drnd() < .3) DET.ant.push([cx - w / 4, h, cz + d / 4, drnd() * 6, 1]);
-  if (h > 22 && drnd() < .45) { const t = new T.Mesh(new T.BoxGeometry(w * .55, 3.5, d * .55), lam(shade(col, 1.05))); t.position.set(cx - w * .1, h + 1.75, cz + d * .1); t.castShadow = true; scene.add(t); }
+  if (h > 22 && drnd() < .45) { boxWalls(BLD.walls, cx - w * .1, h, cz + d * .1, w * .55, 3.5, d * .55, shade(col, 1.05), 9); BLD.roofs.push([new T.PlaneGeometry(w * .55, d * .55), 0xd9c6d6, MX(cx - w * .1, h + 3.5, cz + d * .1, -Math.PI / 2)]); }
 }
 
-// Gebäude
+// Gebäude: werden gesammelt und am Schluss zu wenigen grossen Meshes zusammengefügt
 const PAL = [0xff8fb1, 0x7fd8d0, 0xffd29a, 0xf6efe6, 0xb9a6ff, 0xff9e6d, 0x9fe3b4, 0xffb8d9];
-const roofMat = lam(0xd9c6d6), darkRoof = lam(0x8a7aa6);
+const BLD = { walls: [], roofs: [], rims: [], tanks: [], bases: [] };
+const signMats = {};
+function boxWalls(list, cx, y0, cz, w, h, d, col, tile, vh) {
+  // vier Wände mit Fenstertextur (tile = Kachelgrösse), Boden bei y0
+  [[0, d / 2, 0, w], [Math.PI, -d / 2, 0, w], [Math.PI / 2, 0, w / 2, d], [-Math.PI / 2, 0, -w / 2, d]].forEach(([ry, oz, ox, len]) => {
+    list.push([planeUV(len, h, len / tile, (vh || h) / tile), col, MX(cx + ox, y0 + h / 2, cz + oz, 0, ry, 0)]);
+  });
+}
 function building(cx, cz, w, d, h, col, sign) {
-  const g = new T.BoxGeometry(w, h, d); const uv = g.attributes.uv;
-  for (let f = 0; f < 6; f++) { if (f === 2 || f === 3) continue; const sx = (f < 2 ? d : w) / 9, sy = h / 9; for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * sx, uv.getY(k) * sy); } }
-  const wm = new T.MeshLambertMaterial({ color: col, map: winTex });
-  const m = new T.Mesh(g, [wm, wm, roofMat, roofMat, wm, wm]); m.position.set(cx, h / 2, cz); m.castShadow = m.receiveShadow = true; scene.add(m);
-  // Dachkante + Neon
-  const neon = srnd() < .5 ? 0xff2fa8 : 0x23f0ff;
-  const rim = new T.Mesh(new T.BoxGeometry(w + .4, .5, d + .4), new T.MeshBasicMaterial({ color: neon })); rim.position.set(cx, h + .25, cz); scene.add(rim);
-  if (srnd() < .4) { const tank = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 2.4, 10), darkRoof); tank.position.set(cx + w / 4, h + 1.6, cz - d / 4); tank.castShadow = true; scene.add(tank); }
+  boxWalls(BLD.walls, cx, 0, cz, w, h, d, col, 9);
+  BLD.roofs.push([new T.PlaneGeometry(w, d), 0xd9c6d6, MX(cx, h, cz, -Math.PI / 2)]);
+  BLD.rims.push([new T.BoxGeometry(w + .4, .5, d + .4), srnd() < .5 ? 0xff2fa8 : 0x23f0ff, MX(cx, h + .25, cz)]);
+  if (srnd() < .4) BLD.tanks.push([new T.CylinderGeometry(1.2, 1.2, 2.4, 10), 0x8a7aa6, MX(cx + w / 4, h + 1.6, cz - d / 4)]);
   if (sign) {
-    const s = new T.Mesh(new T.PlaneGeometry(Math.min(w * .8, 12), Math.min(w * .8, 12) / 4), new T.MeshBasicMaterial({ map: signTex(sign[0], sign[1]) }));
-    const side = sign[2] || 'z';
-    if (side === 'z') s.position.set(cx, Math.min(h - 3, 10), cz + d / 2 + .06);
-    else if (side === '-z') { s.position.set(cx, Math.min(h - 3, 10), cz - d / 2 - .06); s.rotation.y = Math.PI; }
-    else if (side === 'x') { s.position.set(cx + w / 2 + .06, Math.min(h - 3, 10), cz); s.rotation.y = Math.PI / 2; }
-    else { s.position.set(cx - w / 2 - .06, Math.min(h - 3, 10), cz); s.rotation.y = -Math.PI / 2; }
+    const key = sign[0]; if (!signMats[key]) signMats[key] = new T.MeshBasicMaterial({ map: signTex(sign[0], sign[1]) });
+    const sw = Math.min(w * .8, 12), s = new T.Mesh(new T.PlaneGeometry(sw, sw / 4), signMats[key]), side = sign[2] || 'z', y = Math.min(h - 3, 10);
+    if (side === 'z') s.position.set(cx, y, cz + d / 2 + .06);
+    else if (side === '-z') { s.position.set(cx, y, cz - d / 2 - .06); s.rotation.y = Math.PI; }
+    else if (side === 'x') { s.position.set(cx + w / 2 + .06, y, cz); s.rotation.y = Math.PI / 2; }
+    else { s.position.set(cx - w / 2 - .06, y, cz); s.rotation.y = -Math.PI / 2; }
     scene.add(s);
   }
   buildingDetails(cx, cz, w, d, h, col);
   solids.push({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, h });
+}
+function finishBuildings() {
+  const add = (list, mat, shadow) => { if (!list.length) return; const m = new T.Mesh(mergeUV(list), mat); m.castShadow = !!shadow; m.receiveShadow = true; scene.add(m); };
+  add(BLD.walls, new T.MeshLambertMaterial({ map: winTex, vertexColors: true }), true);
+  add(BLD.bases, new T.MeshLambertMaterial({ map: shopTex, vertexColors: true }));
+  add(BLD.roofs, new T.MeshLambertMaterial({ vertexColors: true }), true);
+  add(BLD.rims, new T.MeshBasicMaterial({ vertexColors: true }));
+  add(BLD.tanks, new T.MeshLambertMaterial({ vertexColors: true }), true);
 }
 
 // Palmen (instanziert)
@@ -286,43 +346,45 @@ const palms = [];
 function addPalm(x, z, s = 1) { palms.push({ x, z, s, tilt: rand(-.12, .12), rot: rand(0, 6.28) }); }
 
 const SIGNS = [['CAFÉ', '#ff5fa2'], ['HOTEL', '#23d5ff'], ['KIOSK', '#ffc53d'], ['LUPE', '#23d5ff'], ['GLACE', '#ff5fa2'], ['RADIO', '#5ee38a'], ['KINO', '#ffc53d'], ['PIZZA', '#ff5fa2'], ['SURF', '#23d5ff']];
-const zBlocks = [[-75, -45], [-35, -5], [5, 35], [45, 59]];
-const xBlocks = [[-75, -45], [-35, -5], [5, 35], [45, 75]];
-const PLAZA = { x: -20, z: 20 };
-xBlocks.forEach(([x0, x1], xi) => zBlocks.forEach(([z0, z1], zi) => {
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  if (xi === 1 && zi === 2) { // Platz mit Brunnen
-    const f = new T.Mesh(new T.CylinderGeometry(4, 4.4, 1, 24), lam(0xf6efe6)); f.position.set(cx, .5, cz); f.receiveShadow = true; scene.add(f);
-    const fw = new T.Mesh(new T.CylinderGeometry(3.4, 3.4, .2, 24), new T.MeshPhongMaterial({ color: 0x3fd0e0, shininess: 80 })); fw.position.set(cx, 1.02, cz); scene.add(fw);
-    const fc = new T.Mesh(new T.CylinderGeometry(.5, .7, 3, 10), lam(0xffd29a)); fc.position.set(cx, 1.5, cz); fc.castShadow = true; scene.add(fc);
-    solids.push({ x0: cx - 4.4, x1: cx + 4.4, z0: cz - 4.4, z1: cz + 4.4, h: 1 });
-    [[-11, -11], [11, -11], [-11, 11], [11, 11]].forEach(([a, b]) => addPalm(cx + a, cz + b));
-    return;
-  }
-  if (xi === 0 && zi === 0) { building(cx, cz, 26, 16, 12, 0xf6efe6, ['BAHNHOF', '#ffc53d', 'z']); return; }
-  if (zi === 3) { // Strandhotels
-    const n = 2, lw = (x1 - x0) / n;
-    for (let i = 0; i < n; i++) building(x0 + lw * i + lw / 2, cz, lw - 4, 12, 14 + srnd() * 16, PAL[Math.floor(srnd() * PAL.length)], srnd() < .8 ? [...SIGNS[Math.floor(srnd() * SIGNS.length)].slice(0, 2), 'z'] : null);
-    return;
-  }
-  const lots = [[x0, cx, z0, cz], [cx, x1, z0, cz], [x0, cx, cz, z1], [cx, x1, cz, z1]];
-  lots.forEach(([a0, a1, b0, b1], li) => {
-    const lx = (a0 + a1) / 2, lz = (b0 + b1) / 2;
-    if (srnd() < .18) { addPalm(lx + 3, lz - 3, 1.1); park(lx, lz, (a1 - a0) - 3, (b1 - b0) - 3); return; }
-    const h = 8 + srnd() * (zi < 2 ? 34 : 22);
-    const sideZ = li >= 2 ? 'z' : '-z';
-    building(lx, lz, (a1 - a0) - 3, (b1 - b0) - 3, h, PAL[Math.floor(srnd() * PAL.length)], srnd() < .35 ? [...SIGNS[Math.floor(srnd() * SIGNS.length)].slice(0, 2), sideZ] : null);
-  });
-}));
-// Skyline ausserhalb
-for (let i = 0; i < 26; i++) {
-  const side = i % 3, t = srnd() * 220 - 110, h = 20 + srnd() * 50;
-  const w = 10 + srnd() * 12;
-  const g = new T.Mesh(new T.BoxGeometry(w, h, w), lam(PAL[i % PAL.length])); const p = side === 0 ? [t, -120 - srnd() * 30] : side === 1 ? [-120 - srnd() * 20, t - 30] : [120 + srnd() * 20, t - 30];
-  g.position.set(p[0], h / 2, p[1]); scene.add(g);
+const PLAZA = { x: -40, z: 42 }, BHF = { x: -120, z: -6 };
+// Platz mit Brunnen
+{
+  const cx = PLAZA.x, cz = PLAZA.z;
+  const f = new T.Mesh(new T.CylinderGeometry(4, 4.4, 1, 24), lam(0xf6efe6)); f.position.set(cx, .5, cz); f.receiveShadow = true; scene.add(f);
+  const fw = new T.Mesh(new T.CylinderGeometry(3.4, 3.4, .2, 24), new T.MeshPhongMaterial({ color: 0x3fd0e0, shininess: 80 })); fw.position.set(cx, 1.02, cz); scene.add(fw);
+  const fc = new T.Mesh(new T.CylinderGeometry(.5, .7, 3, 10), lam(0xffd29a)); fc.position.set(cx, 1.5, cz); fc.castShadow = true; scene.add(fc);
+  solids.push({ x0: cx - 4.4, x1: cx + 4.4, z0: cz - 4.4, z1: cz + 4.4, h: 1 });
+  [[-11, -11], [11, -11], [-11, 11], [11, 11]].forEach(([a, b]) => addPalm(cx + a, cz + b));
 }
+building(BHF.x, BHF.z, 32, 16, 13, 0xf6efe6, ['BAHNHOF', '#ffc53d', 'z']);
+// Häuser auf freien Parzellen verteilen
+const RESERVED = [[PLAZA.x - 16, PLAZA.z - 16, PLAZA.x + 16, PLAZA.z + 16], [BHF.x - 18, BHF.z - 10, BHF.x + 18, BHF.z + 20], [-20, 56, 30, 62]];
+for (let gx = -204; gx < 204; gx += 16) for (let gz = -231; gz < 58; gz += 16) {
+  const cx = gx + 8 + (srnd() - .5) * 2, cz = gz + 8 + (srnd() - .5) * 2;
+  let w = 10 + srnd() * 4, d = 10 + srnd() * 4;
+  if (RESERVED.some(([a, b, c, e]) => cx > a - 8 && cx < c + 8 && cz > b - 8 && cz < e + 8)) continue;
+  let ok = rectRoadFree(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, 2.4);
+  if (!ok) { w = d = 7.5; ok = rectRoadFree(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, 2.4); }
+  if (!ok) continue;
+  const r = srnd();
+  if (r < .1) { addPalm(cx + 3, cz - 3, 1.1); park(cx, cz, 13, 13); continue; }
+  if (r < .13) { addPalm(cx, cz, 1.1); continue; }
+  const coast = cz > 30, down = Math.hypot(cx, cz + 60) < 90;
+  const h = coast ? 14 + srnd() * 16 : 8 + srnd() * (down ? 40 : 22);
+  // Schild auf der Seite, die zur nächsten Strasse zeigt
+  let side = null;
+  if (srnd() < .16) { const c = [['z', cx, cz + d / 2 + 4], ['-z', cx, cz - d / 2 - 4], ['x', cx + w / 2 + 4, cz], ['-x', cx - w / 2 - 4, cz]]; side = c.map(([s, x, z]) => [s, nearestRoad(x, z).d]).sort((a, b) => a[1] - b[1])[0][0]; }
+  building(cx, cz, w, d, h, PAL[Math.floor(srnd() * PAL.length)], side ? [...SIGNS[Math.floor(srnd() * SIGNS.length)].slice(0, 2), side] : null);
+}
+// Skyline ausserhalb
+for (let i = 0; i < 40; i++) {
+  const side = i % 3, t = srnd() * 480 - 240, h = 20 + srnd() * 55, w = 12 + srnd() * 14;
+  const p = side === 0 ? [t, -262 - srnd() * 40] : side === 1 ? [-245 - srnd() * 30, t * .6 - 90] : [245 + srnd() * 30, t * .6 - 90];
+  boxWalls(BLD.walls, p[0], 0, p[1], w, h, w, PAL[i % PAL.length], 9); BLD.roofs.push([new T.PlaneGeometry(w, w), 0xd9c6d6, MX(p[0], h, p[1], -Math.PI / 2)]);
+}
+finishBuildings();
 // Promenade-Palmen
-for (let x = -90; x <= 90; x += 12) { addPalm(x, PROM + 8.5, 1.15); if (Math.abs(x) > 6) addPalm(x + 4, 59.3, .9); }
+for (let x = -198; x <= 198; x += 12) { addPalm(x, PROM + 8.5, 1.15); if (Math.abs(x) > 6 && !blocked(x + 4, 59.3, 1.5)) addPalm(x + 4, 59.3, .9); }
 // Pier
 const deck = new T.Mesh(new T.BoxGeometry(PIER.x1 - PIER.x0, .5, PIER.z1 - PIER.z0), lam(0xb07a52)); deck.position.set(20, -.15, (PIER.z0 + PIER.z1) / 2); deck.receiveShadow = true; scene.add(deck);
 for (let z = PIER.z0 + 6; z < PIER.z1; z += 8) [PIER.x0 + .3, PIER.x1 - .3].forEach(x => { const p = new T.Mesh(new T.CylinderGeometry(.25, .25, 2.2, 6), lam(0x7a5236)); p.position.set(x, .3, z); scene.add(p); });
@@ -330,7 +392,7 @@ const cafe = new T.Mesh(new T.BoxGeometry(7, 4, 6), lam(0xff8fb1)); cafe.positio
 const awn = new T.Mesh(new T.BoxGeometry(7.6, .3, 2.5), lam(0x23d5ff)); awn.position.set(20, 3.4, 135.5); awn.rotation.x = .25; scene.add(awn);
 solids.push({ x0: 16.5, x1: 23.5, z0: 136, z1: 142, h: 4 });
 // Leuchtturm
-const LH = { x: 86, z: 88 };
+const LH = { x: 190, z: 88 };
 for (let i = 0; i < 6; i++) { const r = new T.Mesh(new T.CylinderGeometry(2.6 - i * .2, 2.8 - i * .2, 3.5, 16), lam(i % 2 ? 0xffffff : 0xff4f7b)); r.position.set(LH.x, 1.75 + i * 3.5, LH.z); r.castShadow = true; scene.add(r); }
 const lamp = new T.Mesh(new T.CylinderGeometry(1.6, 1.6, 2.4, 12), new T.MeshBasicMaterial({ color: 0xfff2a8 })); lamp.position.set(LH.x, 22.4, LH.z); scene.add(lamp);
 const lroof = new T.Mesh(new T.ConeGeometry(2.2, 2.4, 12), lam(0x2a1b4a)); lroof.position.set(LH.x, 24.8, LH.z); scene.add(lroof);
@@ -340,17 +402,12 @@ const kio = new T.Mesh(new T.BoxGeometry(5, 3.4, 4), lam(0xffd29a)); kio.positio
 const kr = new T.Mesh(new T.BoxGeometry(6, .4, 5), lam(0x23d5ff)); kr.position.set(-60, 3.6, 82); scene.add(kr);
 solids.push({ x0: -62.5, x1: -57.5, z0: 80, z1: 84, h: 3.4 });
 const TOWELS = [];
-for (let i = 0; i < 14; i++) {
-  const x = -85 + i * 13 + srnd() * 4, z = 82 + srnd() * 9; if (Math.abs(x - 20) < 7 || Math.abs(x + 60) < 6 || Math.abs(x - LH.x) < 6 || Math.abs(x + 30) < 5 || Math.abs(x - 52) < 7) continue;
+for (let i = 0; i < 30; i++) {
+  const x = -190 + i * 13 + srnd() * 4, z = 82 + srnd() * 9; if (Math.abs(x - 20) < 7 || Math.abs(x + 60) < 6 || Math.abs(x - LH.x) < 6 || Math.abs(x + 30) < 5 || Math.abs(x - 52) < 7) continue;
   TOWELS.push([x + 1.6, z + .5]);
   const st = new T.Mesh(new T.CylinderGeometry(.08, .08, 3, 5), lam(0xffffff)); st.position.set(x, 1.5, z); scene.add(st);
   const sc = new T.Mesh(new T.ConeGeometry(2, .8, 8), lam([0xff5fa2, 0x23d5ff, 0xffc53d][i % 3])); sc.position.set(x, 3, z); sc.castShadow = true; scene.add(sc);
   const tw = new T.Mesh(new T.PlaneGeometry(1.4, 2.6), lam([0xffffff, 0xff9e6d, 0x9fe3b4][i % 3])); tw.rotation.x = -Math.PI / 2; tw.position.set(x + 1.6, .03, z + .5); scene.add(tw);
-}
-// Strassenlaternen
-for (let i = 0; i < XR.length; i++) for (let j = 0; j < ZR.length; j++) {
-  const x = XR[i] + 6.5, z = ZR[j] + 6.5; const p = new T.Mesh(new T.CylinderGeometry(.12, .15, 6, 6), lam(0x2a1b4a)); p.position.set(x, 3, z); scene.add(p);
-  const b = new T.Mesh(new T.SphereGeometry(.45, 8, 6), new T.MeshBasicMaterial({ color: 0xffe9b0 })); b.position.set(x, 6.1, z); scene.add(b);
 }
 // Palmen bauen
 {
@@ -537,6 +594,7 @@ function makeCarMesh(style, col) {
       b.box(W - .2, .7, cl, glass, 0, 1.43, cz).box(W - .14, .1, cl - .3, col, 0, 1.83, cz - .05).box(.12, .72, .12, col, W / 2 - .14, 1.43, cz + cl / 2 - .1).box(.12, .72, .12, col, -W / 2 + .14, 1.43, cz + cl / 2 - .1)
         .box(.12, .72, .12, col, W / 2 - .14, 1.43, cz).box(.12, .72, .12, col, -W / 2 + .14, 1.43, cz);
       if (style === 'taxi') b.box(.8, .25, .35, 0xffffff, 0, 2.0, cz).box(.82, .08, .37, 0x1b1036, 0, 1.92, cz);
+      if (style === 'polizei') b.box(W + .04, .2, L - .5, 0x2f5fd8, 0, .86, 0).box(W + .04, .08, L - .5, 0xffc53d, 0, .99, 0).box(1.5, .1, .5, 0x1b1036, 0, 1.9, cz);
     }
   }
   // Lichter, Stossstangen, Nummernschilder, Spiegel
@@ -616,11 +674,11 @@ function inst(geo, mat, list, shadow) {
 // Promenade mit Plattenweg, Bänken und Abfalleimern
 {
   const tiles = canvasTex(64, 64, g => { g.fillStyle = '#f7e6d0'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#f1dcc3'; g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32); g.strokeStyle = '#ead3b8'; g.lineWidth = 1; g.strokeRect(.5, .5, 63, 63); });
-  tiles.wrapS = tiles.wrapT = T.RepeatWrapping; tiles.repeat.set(200 / 2.4, 8.5 / 2.4);
-  const w = new T.Mesh(new T.PlaneGeometry(200, 8.5), new T.MeshLambertMaterial({ map: tiles, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  tiles.wrapS = tiles.wrapT = T.RepeatWrapping; tiles.repeat.set(410 / 2.4, 8.5 / 2.4);
+  const w = new T.Mesh(new T.PlaneGeometry(410, 8.5), new T.MeshLambertMaterial({ map: tiles, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   w.rotation.x = -Math.PI / 2; w.position.set(0, .02, 76.25); w.receiveShadow = true; scene.add(w);
-  const curb = new T.Mesh(new T.BoxGeometry(200, .25, .3), lam(0xe9d6c8)); curb.position.set(0, .12, 80.6); scene.add(curb);
-  for (let x = -84; x <= 84; x += 12) { if (Math.abs(x - 20) < 6 || Math.abs(x + 60) < 5) continue; DET.benches.push([x, 0, 79.4, 0, 1]); if ((x / 12 | 0) % 2) DET.bins.push([x + 2.2, 0, 79.6, 0, 1]); }
+  const curb = new T.Mesh(new T.BoxGeometry(410, .25, .3), lam(0xe9d6c8)); curb.position.set(0, .12, 80.6); scene.add(curb);
+  for (let x = -192; x <= 180; x += 12) { if (Math.abs(x - 20) < 6 || Math.abs(x + 60) < 5) continue; DET.benches.push([x, 0, 79.4, 0, 1]); if ((x / 12 | 0) % 2) DET.bins.push([x + 2.2, 0, 79.6, 0, 1]); }
   // Platz: Bänke und Blumen rund um den Brunnen
   [[0, 8], [0, -8], [8, 0], [-8, 0]].forEach(([a, b]) => DET.benches.push([PLAZA.x + a, 0, PLAZA.z + b, Math.atan2(-a, -b), 1]));
   [[6, 6], [-6, 6], [6, -6], [-6, -6]].forEach(([a, b]) => DET.planters.push([PLAZA.x + a, 0, PLAZA.z + b, 0, 1.3]));
@@ -640,50 +698,66 @@ inst(B().box(1.9, .12, .9, 0xe9d6c8, 0, 0, .45).box(1.2, .22, .22, 0xb07a52, 0, 
 }
 inst(B().box(1.4, .9, 1.0, 0xcfcfe0, 0, .45, 0).cyl(.3, .3, .05, 0x5a5a70, 0, .92, 0, 0, 0, 0, 10).build(), VC, DET.ac);
 inst(B().cyl(.05, .07, 5, 0x5a5a70, 0, 2.5, 0, 0, 0, 0, 6).cyl(.6, .1, .3, 0xf6efe6, .3, 3.8, 0, 0, 0, 1.2, 10).box(1.4, .05, .05, 0x5a5a70, 0, 4.6, 0).build(), VC, DET.ant);
-// Zebrastreifen
-{
-  const zl = [];
-  const nodesZ = [...ZR, PROM];
-  XR.forEach(x => nodesZ.forEach(z => {
-    const half = z === PROM ? 7.5 : 7, roadW = z === PROM ? 12 : 10;
-    // über die senkrechte Strasse (nördlich/südlich der Kreuzung)
-    [-1, 1].forEach(s => { if (z === PROM && s > 0) return; for (let k = -4; k <= 4; k += 1.15) zl.push([x + k, .075, z + s * (z === PROM ? 8.5 : 7), 0, 1]); });
-    // über die waagrechte Strasse (westlich/östlich)
-    [-1, 1].forEach(s => { for (let k = -(roadW / 2 - 1); k <= roadW / 2 - 1; k += 1.15) zl.push([x + s * half, .075, z + k, Math.PI / 2, 1]); });
-  }));
-  const zg = new T.PlaneGeometry(.55, 2.2); zg.rotateX(-Math.PI / 2);
-  inst(zg, new T.MeshLambertMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), zl);
-}
-// Randsteine, Hydranten, Strassenschilder, Poller
+// Zebrastreifen, Randsteine, Laternen, Hydranten, Strassenschilder, Poller
 function instM(geo, mat, mats, shadow) { const m = new T.InstancedMesh(geo, mat, mats.length); mats.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = !!shadow; m.receiveShadow = true; scene.add(m); return m; }
+const SIDEWALKS = [];
 {
-  const cm = [], hy = [], sg = [], bo = [];
-  xBlocks.forEach(([x0, x1], xi) => zBlocks.forEach(([z0, z1], zi) => {
-    const ze = zi === 3 ? 59.9 : z1;
-    cm.push(M4((x0 + x1) / 2, .09, z0, 0, 0, 0, x1 - x0, 1, 1), M4((x0 + x1) / 2, .09, ze, 0, 0, 0, x1 - x0, 1, 1), M4(x0, .09, (z0 + ze) / 2, 0, Math.PI / 2, 0, ze - z0, 1, 1), M4(x1, .09, (z0 + ze) / 2, 0, Math.PI / 2, 0, ze - z0, 1, 1));
-    if ((xi + zi) % 2 === 0) hy.push([x0 + 1.2, 0, z0 + 3, 0, 1]); else hy.push([x1 - 1.2, 0, ze - 3, 0, 1]);
-    sg.push([x0 + .6, 0, z0 + .6, Math.PI / 4, 1]);
-  }));
-  for (let x = -94; x <= 94; x += 4) if (Math.abs(x - 20) > 5 && Math.abs(x) > 3) bo.push([x, 0, 72.4, 0, 1]);
+  const zl = [], cm = [], lampL = [], hy = [], sg = [], bo = [], dead = [];
+  EDGES.forEach(e => {
+    const rx = -e.dz, rz = e.dx, ry = Math.atan2(e.dx, e.dz);
+    const Ra = e.a.deg >= 2 ? e.a.R : 8, Rb = e.b.deg >= 2 ? e.b.R : 8;
+    // Zebrastreifen vor grösseren Kreuzungen
+    [[e.a, 1], [e.b, -1]].forEach(([n, s]) => {
+      if (n.deg < 3) return; const d0 = n.R + 1.4, px = n.x + e.dx * s * d0, pz = n.z + e.dz * s * d0;
+      for (let k = -(e.w / 2 - 1); k <= e.w / 2 - 1; k += 1.15) zl.push([px + rx * k, .075, pz + rz * k, ry, 1]);
+    });
+    // Randsteine beidseits
+    const L0 = Ra, L1 = e.len - Rb, len = L1 - L0;
+    if (len > 1) [-1, 1].forEach(s => {
+      const o = e.w / 2 + .15, mx = e.a.x + e.dx * (L0 + len / 2) + rx * o * s, mz = e.a.z + e.dz * (L0 + len / 2) + rz * o * s;
+      cm.push(MX(mx, .09, mz, 0, Math.atan2(-e.dz, e.dx), 0, len, 1, 1));
+      SIDEWALKS.push({ e, s, x0: e.a.x + e.dx * (L0 + 1) + rx * (e.w / 2 + 1.3) * s, z0: e.a.z + e.dz * (L0 + 1) + rz * (e.w / 2 + 1.3) * s, x1: e.a.x + e.dx * (L1 - 1) + rx * (e.w / 2 + 1.3) * s, z1: e.a.z + e.dz * (L1 - 1) + rz * (e.w / 2 + 1.3) * s, len: len - 2 });
+    });
+    // Laternen abwechselnd links und rechts
+    if (e.w < 12) for (let t = L0 + 8, k = 0; t < L1 - 4; t += 26, k++) { const s = k % 2 ? 1 : -1, o = e.w / 2 + .9; lampL.push([e.a.x + e.dx * t + rx * o * s, 0, e.a.z + e.dz * t + rz * o * s, ry + (s > 0 ? Math.PI / 2 : -Math.PI / 2), 1]); }
+    if (e.len > 30 && srnd() < .5) { const t = L0 + 4, o = e.w / 2 + 1; hy.push([e.a.x + e.dx * t - rx * o, 0, e.a.z + e.dz * t - rz * o, 0, 1]); }
+  });
+  NODES.forEach(n => {
+    if (n.deg >= 3) { const e = n.ed[0], rx = -e.dz, rz = e.dx; sg.push([n.x + (e.dx + rx) * (n.R + 1.5) * .72, 0, n.z + (e.dz + rz) * (n.R + 1.5) * .72, Math.atan2(e.dx, e.dz) + Math.PI / 4, 1]); }
+    if (n.deg === 1) { // Sackgasse: Schild am Anfang und Poller am Wendeplatz
+      const e = n.ed[0], o = e.a === n ? e.b : e.a, dx = (n.x - o.x) / e.len, dz = (n.z - o.z) / e.len, rx = -dz, rz = dx, t = Math.min(e.len - 12, o.R + 5);
+      dead.push([o.x + dx * t + rx * (e.w / 2 + 1), 0, o.z + dz * t + rz * (e.w / 2 + 1), Math.atan2(-dx, -dz), 1]);
+      for (let a = -1.2; a <= 1.2; a += .6) bo.push([n.x + (dx * Math.cos(a) - rx * Math.sin(a)) * 8.6, 0, n.z + (dz * Math.cos(a) - rz * Math.sin(a)) * 8.6, 0, 1]);
+    }
+  });
+  for (let x = -200; x <= 200; x += 4) if (Math.abs(x - 20) > 5 && Math.abs(x) > 3) bo.push([x, 0, 72.4, 0, 1]);
+  const zg = new T.PlaneGeometry(.55, 2.2); zg.rotateX(-Math.PI / 2);
+  inst(zg, new T.MeshLambertMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), zl);
   instM(new T.BoxGeometry(1, .18, .32), lam(0xf3ece6), cm);
+  inst(B().cyl(.1, .14, 6.2, 0x2a1b4a, 0, 3.1, 0, 0, 0, 0, 6).box(.08, .08, 1.4, 0x2a1b4a, 0, 6.1, .65).sph(.36, 0xfff0c0, 0, 5.9, 1.3, 1.2, .6, 1.2).build(), VC, lampL);
   inst(B().cyl(.2, .24, .7, 0xff4f7b, 0, .35, 0, 0, 0, 0, 8).sph(.2, 0xff4f7b, 0, .72, 0).cyl(.08, .08, .5, 0xd9d9e6, 0, .45, 0, 0, 0, Math.PI / 2, 6).build(), VC, hy);
   inst(B().cyl(.05, .05, 3.4, 0x5a5a70, 0, 1.7, 0, 0, 0, 0, 6).box(1.3, .3, .04, 0x2f7ad8, .6, 3.2, 0).box(.04, .3, 1.3, 0x2f7ad8, 0, 2.85, .6).build(), VC, sg);
   inst(B().cyl(.13, .15, .9, 0x2a2450, 0, .45, 0, 0, 0, 0, 8).cyl(.14, .14, .1, 0xffffff, 0, .75, 0, 0, 0, 0, 8).build(), VC, bo);
+  // Sackgassen-Schild (blau mit weissem T und rotem Balken)
+  const ds = canvasTex(64, 64, g => { g.fillStyle = '#2f7ad8'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.fillRect(26, 18, 12, 40); g.fillStyle = '#ff3355'; g.fillRect(14, 8, 36, 10); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 60); });
+  inst(B().cyl(.05, .05, 2.6, 0x5a5a70, 0, 1.3, 0, 0, 0, 0, 6).build(), VC, dead);
+  const pg = new T.PlaneGeometry(.9, .9); pg.translate(0, 2.7, .06); inst(pg, new T.MeshLambertMaterial({ map: ds, side: T.DoubleSide }), dead);
 }
 // Ampeln: Autos halten bei Rot
 const LIGHT_T = 22;
 function lightOf(axis) { const t = time % LIGHT_T; if (axis === 'v') return t < 8 ? 'g' : t < 10 ? 'y' : 'r'; return t >= 11 && t < 19 ? 'g' : t >= 19 && t < 21 ? 'y' : 'r'; }
+const axisOf = (dx, dz) => Math.abs(dx) > Math.abs(dz) ? 'h' : 'v';
 const lampMats = {};
 {
   const poles = [], lamps = { v: [], h: [] };
-  XR.forEach((x, i) => [...ZR, PROM].forEach((z, j) => {
-    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => {
-      const nx = i + dx, nj = j + dz; if (nx < 0 || nx >= XR.length || nj < 0 || nj > ZR.length) return; // Nachbar vorhanden?
-      const d1x = -dx, d1z = -dz, r1x = -d1z, r1z = d1x, back = z === PROM && d1x ? 9.4 : 8.9, side = z === PROM && d1x ? 6.4 : 5.6;
-      const px = x - d1x * back + r1x * side, pz = z - d1z * back + r1z * side, ry = Math.atan2(-d1x, -d1z);
-      poles.push([px, 0, pz, ry, 1]); lamps[d1x ? 'h' : 'v'].push([px, 0, pz, ry, 1]);
+  NODES.forEach(n => {
+    if (!n.light) return;
+    n.ed.forEach(e => {
+      const o = e.a === n ? e.b : e.a, d1x = (n.x - o.x) / e.len, d1z = (n.z - o.z) / e.len, r1x = -d1z, r1z = d1x;
+      const px = n.x - d1x * (n.R + 3.4) + r1x * (e.w / 2 + .9), pz = n.z - d1z * (n.R + 3.4) + r1z * (e.w / 2 + .9), ry = Math.atan2(-d1x, -d1z);
+      poles.push([px, 0, pz, ry, 1]); lamps[axisOf(d1x, d1z)].push([px, 0, pz, ry, 1]);
     });
-  }));
+  });
   inst(B().cyl(.08, .1, 4.2, 0x2a2450, 0, 2.1, 0, 0, 0, 0, 8).box(.5, 1.45, .36, 0x1b1036, 0, 4.4, 0).box(.62, 1.6, .04, 0xffc53d, 0, 4.4, -.2).build(), VC, poles, true);
   [['r', 4.85, 0xff3355], ['y', 4.4, 0xffc53d], ['g', 3.95, 0x3dff7a]].forEach(([k, y, c]) => {
     const g = new T.SphereGeometry(.15, 10, 8); g.translate(0, y, .2);
@@ -775,8 +849,8 @@ const POI = [
   { x: 20, z: 131, name: 'Café am Pier' },
   { x: 8, z: 84, name: 'Strand beim Pier' },
   { x: -60, z: 88, name: 'Strandkiosk' },
-  { x: -60, z: -34, name: 'Bahnhof' },
-  { x: 82, z: 80, name: 'Leuchtturm' }
+  { x: -120, z: 9, name: 'Bahnhof' },
+  { x: 184, z: 80, name: 'Leuchtturm' }
 ];
 
 function blocked(x, z, r) {
@@ -808,10 +882,10 @@ parkVeh('ebike', 0x5ee38a, -7.2, 77.5, Math.PI); parkVeh('ebike', 0xff8fb1, -8.6
 parkVeh('scooter', 0xb26bff, -11.2, 77.6, Math.PI); parkVeh('scooter', 0x23d5ff, -12.4, 77.6, Math.PI);
 parkVeh('motorrad', 0xff4f7b, 4.6, 77.4, Math.PI);
 // weitere Fahrzeuge in der Stadt
-parkVeh('auto', 0x23d5ff, -52, -48, Math.PI / 2, 'limo');
-parkVeh('velo', 0xff5fa2, -66, -49.5, Math.PI); parkVeh('ebike', 0xffc53d, -68, -49.5, Math.PI);
+parkVeh('auto', 0x23d5ff, -103, 10.5, Math.PI / 2, 'limo');
+parkVeh('velo', 0xff5fa2, -128, 10.5, Math.PI); parkVeh('ebike', 0xffc53d, -130, 10.5, Math.PI);
 parkVeh('scooter', 0x5ee38a, PLAZA.x - 3, PLAZA.z + 12.5, 0);
-parkVeh('motorrad', 0x2a2450, 78, 76.5, -Math.PI / 2);
+parkVeh('motorrad', 0x2a2450, 180, 77, -Math.PI / 2);
 parkVeh('velo', 0x7fd8d0, 22.5, 92, Math.PI);
 // Ständer der Station
 {
@@ -821,55 +895,56 @@ parkVeh('velo', 0x7fd8d0, 22.5, 92, Math.PI);
 const vehLabel = v => v.cfg.name;
 
 /* ---------------- Verkehr ---------------- */
-const NZ = [...ZR, PROM], NODES = [];
-XR.forEach((x, i) => NZ.forEach((z, j) => NODES.push({ x, z, i, j })));
-const nodeAt = (i, j) => NODES.find(n => n.i === i && n.j === j);
-NODES.forEach(n => { n.nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => nodeAt(n.i + a, n.j + b)).filter(Boolean); });
 const traffic = [];
 const CARCOL = [0xff5fa2, 0x23d5ff, 0xffc53d, 0xf6efe6, 0xb9a6ff, 0x5ee38a, 0xff9e6d, 0x3d5a80, 0xffffff, 0x2a2450, 0xff4f7b];
-function plan(v) {
-  const a = v.a, b = v.b, opts = b.nb.filter(n => n !== a), n = opts.length ? pick(opts) : a;
-  const d1x = Math.sign(b.x - a.x), d1z = Math.sign(b.z - a.z), d2x = Math.sign(n.x - b.x), d2z = Math.sign(n.z - b.z);
-  const L = v.lane, K = v.lane > 3 ? 7.5 : 6.5, r1x = -d1z, r1z = d1x, r2x = -d2z, r2z = d2x;
-  const p0 = [b.x - d1x * K + r1x * L, b.z - d1z * K + r1z * L], p2 = [b.x + d2x * K + r2x * L, b.z + d2z * K + r2z * L];
-  const straight = d1x === d2x && d1z === d2z, c = straight ? [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2] : [b.x + (r1x + r2x) * L, b.z + (r1z + r2z) * L];
-  v.q.push({ x: p0[0], z: p0[1], stop: d1x ? 'h' : 'v' });
-  for (let k = 1; k <= 5; k++) { const t = k / 5, u = 1 - t; v.q.push({ x: u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0], z: u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1], turn: !straight }); }
+const laneOf = (v, e) => v.bike ? e.w / 2 - 1.1 : e.w * .22;
+function lineX(px, pz, dx, dz, qx, qz, ex, ez) { const den = dx * ez - dz * ex; if (Math.abs(den) < .15) return null; const t = ((qx - px) * ez - (qz - pz) * ex) / den; return [px + dx * t, pz + dz * t]; }
+function plan(v, pickNext) {
+  const a = v.a, b = v.b, opts = b.nb.filter(n => n !== a);
+  const n = pickNext ? pickNext(b, a) : opts.length ? pick(opts) : a;
+  const e1 = edgeOf(a, b), e2 = edgeOf(b, n), L1 = laneOf(v, e1), L2 = laneOf(v, e2);
+  const d1x = (b.x - a.x) / e1.len, d1z = (b.z - a.z) / e1.len, d2x = (n.x - b.x) / e2.len, d2z = (n.z - b.z) / e2.len;
+  const r1x = -d1z, r1z = d1x, r2x = -d2z, r2z = d2x, K = b.deg >= 2 ? b.R + 1 : 3;
+  const p0 = [b.x - d1x * K + r1x * L1, b.z - d1z * K + r1z * L1];
+  v.q.push({ x: p0[0], z: p0[1], stop: b.light ? axisOf(d1x, d1z) : null });
+  if (n === a) { // Wendeplatz in der Sackgasse
+    const R = 5.2; for (let k = 0; k <= 8; k++) { const ph = k / 8 * Math.PI; v.q.push({ x: b.x + (r1x * Math.cos(ph) + d1x * Math.sin(ph) * .9) * R, z: b.z + (r1z * Math.cos(ph) + d1z * Math.sin(ph) * .9) * R, turn: true }); }
+  } else {
+    const p2 = [b.x + d2x * K + r2x * L2, b.z + d2z * K + r2z * L2], straight = d1x * d2x + d1z * d2z > .97;
+    const c = (!straight && lineX(p0[0], p0[1], d1x, d1z, p2[0], p2[1], d2x, d2z)) || [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2];
+    for (let k = 1; k <= 5; k++) { const t = k / 5, u = 1 - t; v.q.push({ x: u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0], z: u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1], turn: !straight }); }
+  }
   v.a = b; v.b = n;
 }
 function spawnTraffic(type, col, style, cruise) {
   const v = makeVehicle(type, col, style);
+  v.bike = type === 'velo' || type === 'ebike' || type === 'scooter';
   if (type !== 'auto') { v.rider = citizen({ hs: pick(['short', 'cap', 'long', 'pony']) }); v.rider.position.set(...v.cfg.seat); v.lean.add(v.rider); posePerson(v.rider, v.cfg.pose); }
-  v.lane = type === 'auto' || type === 'motorrad' ? 2.2 : 3.9; v.cruise = cruise; v.q = []; v.stuck = 0; v.ghost = 0;
-  for (let tries = 0; tries < 50; tries++) {
-    const a = pick(NODES), b = pick(a.nb), t = .25 + Math.random() * .5, dx = Math.sign(b.x - a.x), dz = Math.sign(b.z - a.z);
-    const x = a.x + (b.x - a.x) * t - dz * v.lane, z = a.z + (b.z - a.z) * t + dx * v.lane;
-    if (traffic.some(o => Math.hypot(o.x - x, o.z - z) < 12) || Math.hypot(x - 4, z - 70) < 15) continue;
+  v.cruise = cruise; v.q = []; v.stuck = 0; v.ghost = 0;
+  for (let tries = 0; tries < 80; tries++) {
+    const e = pick(EDGES), fw = Math.random() < .5, a = fw ? e.a : e.b, b = fw ? e.b : e.a, t = .3 + Math.random() * .4, dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len, L = laneOf(v, e);
+    const x = a.x + (b.x - a.x) * t - dz * L, z = a.z + (b.z - a.z) * t + dx * L;
+    if (e.len < 25 || traffic.some(o => Math.hypot(o.x - x, o.z - z) < 14) || Math.hypot(x, z - 70) < 18) continue;
     v.a = a; v.b = b; v.x = x; v.z = z; v.h = Math.atan2(dx, dz); break;
   }
-  if (!v.a) { v.a = NODES[0]; v.b = v.a.nb[0]; v.x = v.a.x; v.z = v.a.z; }
+  if (!v.a) { const e = EDGES[0]; v.a = e.a; v.b = e.b; v.x = e.a.x; v.z = e.a.z; }
   plan(v); v.speed = cruise * .6; traffic.push(v); placeVeh(v); return v;
 }
 const isPhone = touch && Math.min(screen.width, screen.height) < 600;
-for (let i = 0; i < (isPhone ? 9 : 12); i++) spawnTraffic('auto', pick(CARCOL), pick(['limo', 'limo', 'kombi', 'mini', 'van', 'taxi']), 10 + Math.random() * 3);
-spawnTraffic('motorrad', 0x3d5a80, null, 12); spawnTraffic('velo', 0xff5fa2, null, 5.5); spawnTraffic('ebike', 0x23d5ff, null, 7.5); spawnTraffic('scooter', 0xffc53d, null, 6);
+for (let i = 0; i < (isPhone ? 14 : 24); i++) spawnTraffic('auto', pick(CARCOL), pick(['limo', 'limo', 'kombi', 'mini', 'van', 'taxi']), 10 + Math.random() * 3.5);
+spawnTraffic('motorrad', 0x3d5a80, null, 13); spawnTraffic('motorrad', 0xffc53d, null, 12); spawnTraffic('velo', 0xff5fa2, null, 5.5); spawnTraffic('ebike', 0x23d5ff, null, 7.5); spawnTraffic('scooter', 0xffc53d, null, 6); spawnTraffic('velo', 0x5ee38a, null, 5);
 
 /* ---------------- Fussgänger ---------------- */
 const peds = [];
 function addPed(path, loop, extra) {
   const p = citizen(extra); scene.add(p);
   const k = Math.floor(Math.random() * path.length), o = { m: p, path, loop, i: (k + 1) % path.length, dir: 1, x: path[k][0], z: path[k][1], h: 0, sp: 1.7 + Math.random() * .8, wait: 0 };
-  if (!loop && o.i === 0) o.i = 1;
   peds.push(o); return o;
 }
-xBlocks.forEach(([x0, x1], xi) => zBlocks.forEach(([z0, z1], zi) => {
-  const e = .8, ring = [[x0 - e, z0 - e], [x1 + e, z0 - e], [x1 + e, z1 + e], [x0 - e, z1 + e]].map(([x, z]) => [x + (x < (x0 + x1) / 2 ? 1.5 : -1.5), z + (z < (z0 + z1) / 2 ? 1.5 : -1.5)]);
-  const n = isPhone ? 1 : (xi + zi) % 2 ? 2 : 1;
-  for (let i = 0; i < n; i++) { const o = addPed(Math.random() < .5 ? ring : ring.slice().reverse(), true); o.x += (Math.random() - .5) * 2; }
-}));
-for (let i = 0; i < (isPhone ? 4 : 7); i++) addPed([[-92, 75.6 + (i % 2) * 1.4], [92, 75.6 + (i % 2) * 1.4]], false);
+shuffle(SIDEWALKS.filter(s => s.len > 20)).slice(0, isPhone ? 20 : 34).forEach(s => { const o = addPed([[s.x0, s.z0], [s.x1, s.z1]], false); const t = Math.random(); o.x = s.x0 + (s.x1 - s.x0) * t; o.z = s.z0 + (s.z1 - s.z0) * t; });
+for (let i = 0; i < (isPhone ? 5 : 10); i++) addPed([[-195 + i * 20, 75.6 + (i % 2) * 1.4], [-95 + i * 20, 75.6 + (i % 2) * 1.4]], false);
 addPed([[18.6, 93], [18.6, 133]], false); addPed([[21.4, 93], [21.4, 133]], false);
-{ const ring = []; for (let k = 0; k < 12; k++) ring.push([PLAZA.x + Math.cos(k / 12 * 6.283) * 6, PLAZA.z + Math.sin(k / 12 * 6.283) * 6]); addPed(ring, true); }
+{ const ring = []; for (let k = 0; k < 12; k++) ring.push([PLAZA.x + Math.cos(k / 12 * 6.283) * 6.5, PLAZA.z + Math.sin(k / 12 * 6.283) * 6.5]); addPed(ring, true); addPed(ring.slice().reverse(), true); }
 
 let lastHit = null;
 function dynBlocked(x, z, r, ox, oz) {
@@ -953,6 +1028,7 @@ function accident(v) {
   else { const o = { x: ST.px, z: ST.pz }; moveCircle(o, dx / dl * 1.6, dz / dl * 1.6, .55); ST.px = o.x; ST.pz = o.z; }
   if (L.phase === 'search' || L.phase === 'witness') { L.score = Math.max(0, L.score - 20); L.crashes = (L.crashes || 0) + 1; L.streak = 0; updHud(); }
   toast('Zusammenstoss! −20', 'Zum Glück ist niemand verletzt. Schau im Verkehr links und rechts!', '#ff7a7a');
+  if (ST.veh) setTimeout(() => violation('unfall'), 1600);
   bumsSp.visible = true; bumsSp.userData.t = 0; bumsSp.position.set(ST.px, 3.2, ST.pz);
   const g = $('#game'); g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake');
 }
@@ -1001,7 +1077,7 @@ function clearClues() { clues.splice(0).forEach(c => { scene.remove(c); c.userDa
 function freeSpots(n, minD = 13) {
   const out = []; let tries = 0;
   while (out.length < n && tries++ < 5000) {
-    const x = rand(-BX + 3, BX - 3), z = rand(BZ0 + 3, 94);
+    const x = rand(-140, 140), z = rand(-150, 94);
     if (blocked(x, z, 2.2)) continue;
     if (Math.hypot(x - ST.px, z - ST.pz) < 14) continue;
     if (out.some(p => Math.hypot(p.x - x, p.z - z) < minD)) continue;
@@ -1010,11 +1086,126 @@ function freeSpots(n, minD = 13) {
   return out;
 }
 
+/* ---------------- Verkehrsregeln und Polizei ---------------- */
+const RULES = {
+  rot: ['Bei Rot über die Ampel gefahren', 'Bei Rot hältst du immer an, auch wenn gerade niemand kommt.'],
+  tempo: ['Zu schnell gefahren', 'In der Stadt gilt Tempo 50. Wer zu schnell fährt, kann nicht rechtzeitig bremsen.'],
+  seite: ['Auf der falschen Strassenseite gefahren', 'In der Schweiz fährt man immer rechts.'],
+  promenade: ['Mit dem Motorfahrzeug auf der Promenade oder am Strand', 'Promenade und Strand gehören den Fussgängerinnen und Fussgängern.'],
+  unfall: ['Zusammenstoss verursacht', 'Halte Abstand und schau gut, bevor du losfährst oder über die Strasse gehst.'],
+  flucht: ['Vor der Polizei geflüchtet', 'Wenn die Polizei mit Blaulicht kommt, hältst du sofort am Strassenrand an.']
+};
+const POL = { stars: 0, cars: [], lostT: 0, viol: [], cool: {}, fleeT: 0, catchT: 0, dist: null, pnode: null, distT: 0 };
+const RC = { tempoT: 0, wrongT: 0, promT: 0, node: null };
+const polMatR = new T.MeshBasicMaterial({ color: 0xff2244 }), polMatB = new T.MeshBasicMaterial({ color: 0x2266ff });
+const officer = person({ top: 0x2f4a8a, pants: 0x1b2a50, hs: 'cap', capC: 0x1b2a50, accent: 0xffc53d, skin: pick(SKINS), hair: 0x3a2414, shadow: true }); officer.visible = false; scene.add(officer);
+function violation(kind) {
+  if (ST.mode !== 'play' || !L || !L.f || ST.paused) return;
+  if (POL.cool[kind] > time) return; POL.cool[kind] = time + 10;
+  POL.viol.push(kind); POL.stars = Math.min(3, POL.stars + 1); POL.lostT = 0;
+  tone(622, .18, 'square', .04); tone(466, .18, 'square', .04, .2);
+  toast('🚨 ' + RULES[kind][0] + '!', 'Die Polizei sucht dich: Fahndungsstufe ' + '★'.repeat(POL.stars), '#7fb2ff');
+  updWanted();
+}
+function updWanted() {
+  const w = $('#wanted'); w.style.display = POL.stars ? 'block' : 'none';
+  w.innerHTML = '<small>FAHNDUNG</small>' + '★'.repeat(POL.stars) + '<i>' + '★'.repeat(3 - POL.stars) + '</i>';
+}
+function nearestNode(x, z) { let b = NODES[0], bd = 1e9; for (const n of NODES) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; b = n; } } return b; }
+function routeTo(n0) { // Dijkstra: Distanz jeder Kreuzung zum Ziel
+  const dist = new Map(NODES.map(n => [n, 1e9])), todo = new Set(NODES); dist.set(n0, 0);
+  while (todo.size) { let u = null; for (const n of todo) if (!u || dist.get(n) < dist.get(u)) u = n; todo.delete(u); u.ed.forEach(e => { const o = e.a === u ? e.b : e.a, d = dist.get(u) + e.len; if (d < dist.get(o)) dist.set(o, d); }); }
+  return dist;
+}
+function lineFree(ax, az, bx, bz) { const d = Math.hypot(bx - ax, bz - az), k = Math.ceil(d / 3); for (let i = 1; i < k; i++) { const t = i / k, x = ax + (bx - ax) * t, z = az + (bz - az) * t; for (const s of solids) if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && s.h > 2) return false; } return true; }
+function spawnPolice() {
+  const P = ST.veh || { x: ST.px, z: ST.pz };
+  const cand = NODES.filter(n => { const d = Math.hypot(n.x - P.x, n.z - P.z); return d > 75 && d < 170; });
+  const n = cand.length ? pick(cand) : pick(NODES);
+  const v = makeVehicle('auto', 0xffffff, 'polizei');
+  const bar = new T.Group(); const r = new T.Mesh(new T.BoxGeometry(.7, .25, .4), polMatR), b = new T.Mesh(new T.BoxGeometry(.7, .25, .4), polMatB); r.position.x = .4; b.position.x = -.4; bar.add(r, b); bar.position.set(0, 2.0, -.25); v.mesh.add(bar);
+  v.x = n.x; v.z = n.z; v.h = Math.atan2(P.x - n.x, P.z - n.z); v.speed = 0; v.mode = 'chase'; v.tgt = n; v.last = n; v.stuckT = 0;
+  POL.cars.push(v); placeVeh(v); return v;
+}
+function clearPolice() { POL.cars.forEach(v => scene.remove(v.root)); POL.cars = []; POL.stars = 0; POL.viol = []; POL.lostT = 0; POL.fleeT = 0; POL.catchT = 0; officer.visible = false; updWanted(); }
+function caught(v) {
+  if (ST.paused || ST.mode !== 'play') return;
+  const fine = 25 * Math.max(1, POL.stars), list = [...new Set(POL.viol)];
+  if (ST.veh) { ST.veh.vx = ST.veh.vz = ST.veh.speed = 0; }
+  L.score = Math.max(0, L.score - fine); L.police = (L.police || 0) + 1; L.fines = (L.fines || 0) + fine; L.streak = 0; updHud();
+  officer.position.set(v.x - Math.cos(v.h) * 2, 0, v.z + Math.sin(v.h) * 2); officer.rotation.y = Math.atan2(ST.px - officer.position.x, ST.pz - officer.position.z); officer.visible = true; animPerson(officer, 0, 0);
+  tone(466, .3, 'square', .04); tone(622, .3, 'square', .04, .32);
+  dlg('<div class="mut">POLIZEIKONTROLLE</div><h2>Halt, Polizei!</h2><div class="quote">«Detektiv, auch für dich gelten die Verkehrsregeln! Das haben wir beobachtet:»</div><ul class="rules">' +
+    list.map(k => '<li><b>' + esc(RULES[k][0]) + '.</b><br>' + esc(RULES[k][1]) + '</li>').join('') + '</ul><p>Busse: <b>−' + fine + ' Punkte</b>. Gute Weiterfahrt und viel Erfolg beim Fall!</p><div class="row"><button id="go">Verstanden</button></div>');
+  $('#go').onclick = () => { closeDlg(); POL.cars.forEach(c => { c.mode = 'leave'; }); POL.stars = 0; POL.viol = []; POL.lostT = 0; POL.fleeT = 0; POL.catchT = 0; officer.visible = false; updWanted(); };
+  $('#go').focus();
+}
+let polFlash = 0;
+function updatePolice(dt) {
+  if (!POL.cars.length && !POL.stars) return { siren: 1e9 };
+  polFlash += dt; const f = polFlash % .5 < .25; polMatR.color.setHex(f ? 0xff2244 : 0x3a0810); polMatB.color.setHex(f ? 0x10183a : 0x3377ff);
+  const P = ST.veh ? { x: ST.veh.x, z: ST.veh.z, s: Math.abs(ST.veh.speed), vx: ST.veh.vx || 0, vz: ST.veh.vz || 0 } : { x: ST.px, z: ST.pz, s: ST.speed, vx: Math.sin(ST.heading) * ST.speed, vz: Math.cos(ST.heading) * ST.speed };
+  let near = 1e9;
+  if (!ST.paused && ST.mode === 'play') {
+    POL.distT -= dt; const pn = nearestNode(P.x, P.z); if (pn !== POL.pnode || POL.distT < 0) { POL.pnode = pn; POL.dist = routeTo(pn); POL.distT = 2; }
+    while (POL.stars && POL.cars.filter(c => c.mode === 'chase').length < POL.stars) spawnPolice();
+    let seen = false;
+    for (const v of POL.cars.slice()) {
+      const dp = Math.hypot(P.x - v.x, P.z - v.z), los = dp < 75 && lineFree(v.x, v.z, P.x, P.z);
+      let tx, tz, maxS = 23 + POL.stars * 3;
+      if (v.mode === 'leave') {
+        if (Math.abs(v.x - v.tgt.x) + Math.abs(v.z - v.tgt.z) < 6) { v.last = v.tgt; v.tgt = v.tgt.nb.slice().sort((a, b) => Math.hypot(b.x - P.x, b.z - P.z) - Math.hypot(a.x - P.x, a.z - P.z))[0]; }
+        tx = v.tgt.x; tz = v.tgt.z; maxS = 16;
+        if (dp > 130) { scene.remove(v.root); POL.cars.splice(POL.cars.indexOf(v), 1); continue; }
+      } else {
+        if (los && dp < 55) seen = true;
+        if (los && dp < 60) { tx = P.x + P.vx * .4; tz = P.z + P.vz * .4; if (dp < 14) maxS = Math.min(maxS, P.s + dp * 1.2); }
+        else {
+          if (Math.hypot(v.x - v.tgt.x, v.z - v.tgt.z) < 6) { v.last = v.tgt; v.tgt = v.tgt.nb.slice().sort((a, b) => (POL.dist.get(a) + edgeOf(v.tgt, a).len) - (POL.dist.get(b) + edgeOf(v.tgt, b).len))[0] || v.tgt; }
+          tx = v.tgt.x; tz = v.tgt.z;
+        }
+        near = Math.min(near, dp);
+        if (dp < 4.6) { caught(v); return { siren: dp }; }
+        if (dp < 10 && P.s < 2.5) { POL.catchT += dt; if (POL.catchT > .8) { caught(v); return { siren: dp }; } } else POL.catchT = Math.max(0, POL.catchT - dt);
+      }
+      const dh = angDiff(Math.atan2(tx - v.x, tz - v.z), v.h); v.h += Math.max(-2.6 * dt, Math.min(2.6 * dt, dh));
+      if (Math.abs(dh) > .6) maxS = Math.min(maxS, 11);
+      v.speed += Math.max(-26 * dt, Math.min(14 * dt, maxS - v.speed));
+      const o = { x: v.x, z: v.z };
+      if (moveCircle(o, Math.sin(v.h) * v.speed * dt, Math.cos(v.h) * v.speed * dt, 1.5)) { v.speed *= .4; v.stuckT += dt; if (v.stuckT > 1.5) { o.x = v.last.x; o.z = v.last.z; v.tgt = v.last; v.stuckT = 0; } } else v.stuckT = 0;
+      v.x = o.x; v.z = o.z; placeVeh(v); v.wheels.forEach(w => w.rotation.x += v.speed * dt / w.userData.r);
+    }
+    if (POL.stars) {
+      // Flucht erhöht die Fahndungsstufe, ausser Sicht wird sie kleiner
+      if (seen && P.s > 9) { POL.fleeT += dt; if (POL.fleeT > 9) { POL.fleeT = 0; POL.cool.flucht = 0; violation('flucht'); } } else POL.fleeT = Math.max(0, POL.fleeT - dt * .5);
+      if (seen) POL.lostT = 0; else { POL.lostT += dt; if (POL.lostT > 7 + POL.stars * 3) { POL.lostT = 0; POL.stars--; updWanted();
+        if (!POL.stars) { POL.viol = []; POL.cars.forEach(c => c.mode = 'leave'); toast('Abgehängt!', 'Die Polizei hat die Suche aufgegeben. Fahr ab jetzt nach den Regeln!', '#5ee38a'); }
+        else { toast('Die Polizei verliert deine Spur …', 'Fahndungsstufe ' + '★'.repeat(POL.stars)); const ch = POL.cars.filter(c => c.mode === 'chase'); if (ch.length > POL.stars) ch[ch.length - 1].mode = 'leave'; } } }
+    }
+  } else POL.cars.forEach(v => { near = Math.min(near, Math.hypot(P.x - v.x, P.z - v.z)); });
+  return { siren: POL.cars.some(c => c.mode === 'chase') ? near : 1e9 };
+}
+function checkRules(dt) {
+  const v = ST.veh; if (!v) { RC.tempoT = RC.wrongT = RC.promT = 0; return; }
+  const sp = Math.abs(v.speed), motor = v.type === 'auto' || v.type === 'motorrad';
+  // Rotlicht: beim Einfahren in eine Kreuzung
+  let inN = null; for (const n of NODES) if (n.light && Math.hypot(v.x - n.x, v.z - n.z) < n.R * .75) { inN = n; break; }
+  if (inN && inN !== RC.node && sp > 3 && lightOf(axisOf(v.vx, v.vz)) === 'r') violation('rot');
+  RC.node = inN;
+  if (motor && sp > 24 && v.z < 62) { RC.tempoT += dt; if (RC.tempoT > 2) { RC.tempoT = 0; violation('tempo'); } } else RC.tempoT = 0;
+  const nr = nearestRoad(v.x, v.z), e = nr.e;
+  if (!inN && nr.d < e.w / 2 && Math.hypot(v.x - e.a.x, v.z - e.a.z) > e.a.R + 2 && Math.hypot(v.x - e.b.x, v.z - e.b.z) > e.b.R + 2) {
+    const lat = (v.x - e.a.x) * -e.dz + (v.z - e.a.z) * e.dx, along = v.vx * e.dx + v.vz * e.dz;
+    if ((along > 3 && lat < -.8) || (along < -3 && lat > .8)) { RC.wrongT += dt; if (RC.wrongT > 2.5) { RC.wrongT = 0; violation('seite'); } } else RC.wrongT = Math.max(0, RC.wrongT - dt);
+  } else RC.wrongT = Math.max(0, RC.wrongT - dt);
+  if (motor && v.z > 72.8 && sp > 2) { RC.promT += dt; if (RC.promT > 3) { RC.promT = 0; violation('promenade'); } } else RC.promT = 0;
+}
+
 /* ---------------- Fälle ---------------- */
 function startCase(i) {
   const f = D.faelle[i];
-  ST.crashT = 0; ST.stun = 0;
-  L = { crashes: 0, i, f, found: 0, need: f.typ === 'M' ? 6 : f.typ === 'X' ? 10 : 8, right: 0, wrong: 0, score: 0, streak: 0, t0: performance.now(), phase: 'search', inter: 0, interMax: 0 };
+  ST.crashT = 0; ST.stun = 0; clearPolice();
+  L = { crashes: 0, police: 0, fines: 0, i, f, found: 0, need: f.typ === 'M' ? 6 : f.typ === 'X' ? 10 : 8, right: 0, wrong: 0, score: 0, streak: 0, t0: performance.now(), phase: 'search', inter: 0, interMax: 0 };
   clearClues();
   if (ST.veh) leaveVeh(true);
   ST.px = 0; ST.pz = 73.5; ST.heading = Math.PI; ST.yaw = Math.PI; ST.occ = null;
@@ -1187,7 +1378,7 @@ function finish() {
   ST.paused = true; ST.mode = 'result'; $('#hud').classList.remove('on'); clearClues(); sWin();
   $('#rTitle').textContent = L.i === NL - 1 ? 'Die grosse Akte ist geschlossen!' : f.boss ? 'Silbendieb überführt!' : 'Fall gelöst!';
   $('#rStars').innerHTML = '★'.repeat(stars) + '<i>' + '★'.repeat(3 - stars) + '</i>';
-  $('#rTab').innerHTML = [['Spuren richtig', L.right + ' von ' + (L.right + L.wrong)], ['Verhör', Math.round(interAcc * 100) + ' %'], ['Zeitbonus', '+' + timeBonus], ...(L.crashes ? [['Zusammenstösse', L.crashes + ' (−' + L.crashes * 20 + ')']] : []), ['Punkte', '<b>' + L.score + '</b>']].map(r => '<tr><td>' + r[0] + '</td><td class="r">' + r[1] + '</td></tr>').join('');
+  $('#rTab').innerHTML = [['Spuren richtig', L.right + ' von ' + (L.right + L.wrong)], ['Verhör', Math.round(interAcc * 100) + ' %'], ['Zeitbonus', '+' + timeBonus], ...(L.crashes ? [['Zusammenstösse', L.crashes + ' (−' + L.crashes * 20 + ')']] : []), ...(L.police ? [['Polizeikontrollen', L.police + ' (−' + L.fines + ')']] : []), ['Punkte', '<b>' + L.score + '</b>']].map(r => '<tr><td>' + r[0] + '</td><td class="r">' + r[1] + '</td></tr>').join('');
   $('#rBest').textContent = L.score > old ? 'Neuer Bestwert für diesen Fall!' : 'Dein Bestwert bleibt ' + old + ' Punkte.';
   $('#rNext').style.display = L.i < NL - 1 ? '' : 'none';
   showScreen('sResult');
@@ -1333,23 +1524,27 @@ $('#bSound').addEventListener('click', e => { e.stopPropagation(); toggleSound()
 sndUI();
 
 /* ---------------- Minikarte ---------------- */
-const mini = $('#mini'), mg = mini.getContext('2d'), MS = 312, MR = 70; // Radius in Welt-Einheiten
-const mapC = document.createElement('canvas'); mapC.width = mapC.height = 600; {
-  const g = mapC.getContext('2d'), k = 600 / 400, W = (x) => (x + 200) * k;
-  g.fillStyle = '#f0cd96'; g.fillRect(0, 0, 600, 600); g.fillStyle = '#19b3b8'; g.fillRect(0, W(SEA), 600, 600);
-  g.fillStyle = '#e9d6c8'; g.fillRect(W(-BX - 10), W(BZ0 - 10), (BX * 2 + 20) * k, (PROM + 16 - BZ0) * k);
-  g.fillStyle = '#4a4262'; XR.forEach(x => g.fillRect(W(x - 5), W(BZ0), 10 * k, (PROM - BZ0) * k)); ZR.forEach(z => g.fillRect(W(-BX), W(z - 5), BX * 2 * k, 10 * k)); g.fillRect(W(-BX - 5), W(PROM - 6), (BX * 2 + 10) * k, 12 * k);
+const mini = $('#mini'), mg = mini.getContext('2d'), MS = 312, MR = 80; // Radius in Welt-Einheiten
+const MO = 260, MK = 2, MW = MO * 2 * MK; // Karte: Welt -260..260
+const mapC = document.createElement('canvas'); mapC.width = mapC.height = MW; {
+  const g = mapC.getContext('2d'), k = MK, W = (x) => (x + MO) * k;
+  g.fillStyle = '#f0cd96'; g.fillRect(0, 0, MW, MW); g.fillStyle = '#19b3b8'; g.fillRect(0, W(SEA), MW, MW);
+  g.fillStyle = '#e9d6c8'; g.fillRect(W(-BX - 5), W(BZ0 - 5), (BX * 2 + 10) * k, (PROM + 11 - BZ0) * k);
+  g.strokeStyle = g.fillStyle = '#4a4262'; g.lineCap = 'butt';
+  EDGES.forEach(e => { g.lineWidth = e.w * k; g.beginPath(); g.moveTo(W(e.a.x), W(e.a.z)); g.lineTo(W(e.b.x), W(e.b.z)); g.stroke(); });
+  NODES.forEach(n => { g.beginPath(); g.arc(W(n.x), W(n.z), n.R * k, 0, 7); g.fill(); });
   g.fillStyle = '#b07a52'; g.fillRect(W(PIER.x0), W(PIER.z0), 8 * k, (PIER.z1 - PIER.z0) * k);
   g.fillStyle = '#b9a6ff'; solids.forEach(s => g.fillRect(W(s.x0), W(s.z0), (s.x1 - s.x0) * k, (s.z1 - s.z0) * k));
 }
 function drawMini() {
-  const px = ST.px, pz = ST.pz, s = MS / (MR * 2), k = 600 / 400;
+  const px = ST.px, pz = ST.pz, s = MS / (MR * 2), k = MK;
   mg.save(); mg.clearRect(0, 0, MS, MS); mg.beginPath(); mg.arc(MS / 2, MS / 2, MS / 2, 0, 7); mg.clip();
   mg.translate(MS / 2, MS / 2); mg.rotate(ST.yaw + Math.PI); mg.scale(-1, 1);
-  mg.drawImage(mapC, (px + 200) * k - MR * k, (pz + 200) * k - MR * k, MR * 2 * k, MR * 2 * k, -MS / 2, -MS / 2, MS, MS);
+  mg.drawImage(mapC, (px + MO) * k - MR * k, (pz + MO) * k - MR * k, MR * 2 * k, MR * 2 * k, -MS / 2, -MS / 2, MS, MS);
   const dot = (x, z, c, r) => { mg.fillStyle = c; mg.beginPath(); mg.arc((x - px) * s, (z - pz) * s, r, 0, 7); mg.fill(); mg.strokeStyle = '#1b1036'; mg.lineWidth = 3; mg.stroke(); };
   clues.forEach(c => dot(c.position.x, c.position.z, '#23f0ff', 9));
   if (npc) dot(npc.position.x, npc.position.z, '#ffc53d', 14);
+  POL.cars.forEach(v => { const c = Math.hypot(v.x - px, v.z - pz); if (c < MR * 1.4) { const f = c > MR ? MR / c : 1; dot(px + (v.x - px) * f, pz + (v.z - pz) * f, time % .5 < .25 ? '#ff2244' : '#3377ff', 11); } });
   vehicles.forEach(v => { if (v !== ST.veh && Math.hypot(v.x - px, v.z - pz) < MR) dot(v.x, v.z, v.type === 'auto' ? '#ff5fa2' : '#9fe3b4', v.type === 'auto' ? 8 : 6); });
   mg.restore();
   mg.save(); mg.translate(MS / 2, MS / 2); const h = ST.heading - ST.yaw; mg.rotate(-h);
@@ -1486,8 +1681,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (ST.mode === 'play' && !ST.paused) update(dt);
-  const life = updateLife(dt); animateWorld(dt); animateDetails(dt); animFx(dt); placeCamera(dt);
-  soundUpdate(dt, { z: ST.mode === 'play' ? ST.pz : 60, veh: ST.mode === 'play' && ST.veh ? ST.veh.type : null, speed: ST.mode === 'play' && !ST.paused && ST.veh ? ST.veh.speed : 0, traffic: life.traffic, trafSp: life.trafSp, slip: ST.mode === 'play' && !ST.paused && ST.veh ? ST.veh.slip : 0 });
+  const life = updateLife(dt); if (ST.mode === 'play' && !ST.paused) checkRules(dt); const pol = updatePolice(dt); animateWorld(dt); animateDetails(dt); animFx(dt); placeCamera(dt);
+  soundUpdate(dt, { z: ST.mode === 'play' ? ST.pz : 60, veh: ST.mode === 'play' && ST.veh ? ST.veh.type : null, speed: ST.mode === 'play' && !ST.paused && ST.veh ? ST.veh.speed : 0, traffic: life.traffic, trafSp: life.trafSp, slip: ST.mode === 'play' && !ST.paused && ST.veh ? ST.veh.slip : 0, siren: ST.mode === 'play' ? pol.siren : 1e9 });
   R.render(scene, cam);
   if (ST.mode === 'play') { drawMini(); arrowHud(); }
 }
@@ -1498,5 +1693,5 @@ function frame(now) {
 });
 
 /* Zugriff für Tests und Trailer */
-window.PH = { update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
+window.PH = { scene, POL, RC, violation, updatePolice, checkRules, caught, clearPolice, NODES, EDGES, nearestRoad, lightOf, axisOf, update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
 }

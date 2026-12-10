@@ -59,6 +59,8 @@ input,textarea{font:700 16px Nunito,sans-serif;color:#fff;background:#120a28;bor
 @keyframes shake{0%,100%{transform:none}20%{transform:translate(-9px,4px)}40%{transform:translate(8px,-5px)}60%{transform:translate(-6px,3px)}80%{transform:translate(4px,-2px)}}#game.shake{animation:shake .45s}
 #help{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:var(--panel);border-radius:12px;padding:8px 14px;font-size:14px;width:max-content;max-width:94vw;text-align:center;transition:opacity 1s}
 #bView{pointer-events:auto;position:absolute;left:max(12px,env(safe-area-inset-left));top:118px;min-height:40px;padding:6px 14px;font-size:14px;background:#11a9cf;box-shadow:0 4px 0 #0a6d86}
+#wanted{display:none;position:absolute;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));background:#1b1036e6;border:3px solid #3377ff;border-radius:16px;padding:4px 16px 6px;color:#ffc53d;font-size:30px;letter-spacing:4px;text-align:center;animation:blau .5s steps(1) infinite;z-index:5}#wanted small{display:block;font-size:12px;letter-spacing:3px;color:#fff}#wanted i{font-style:normal;color:#ffffff33}@keyframes blau{50%{border-color:#ff2244}}
+ul.rules{text-align:left;line-height:1.5;padding-left:22px}ul.rules li{margin:8px 0}
 #bSound{pointer-events:auto;position:absolute;left:max(12px,env(safe-area-inset-left));top:168px;width:44px;height:44px;padding:0;border-radius:50%;font-size:20px;background:#3a2a6e;box-shadow:0 4px 0 #24184a}
 .sndrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}.sndrow button{font-size:14px;padding:8px 14px}.sndrow button.off{opacity:.55}
 #pause{pointer-events:auto;position:absolute;right:max(12px,env(safe-area-inset-right));top:240px;width:46px;height:46px;padding:0;border-radius:50%;background:#3a2a6e;box-shadow:0 4px 0 #24184a;font-size:18px}
@@ -95,7 +97,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:8px 6px;
 .typechips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.typechips span{font:900 13px Nunito;border-radius:8px;padding:3px 9px;color:#1b1036}
 claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nunito,sans-serif}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:50;background:var(--bg);font-family:'Lilita One';font-size:28px}
-@media(max-width:600px){#bView{top:104px}#bSound{top:150px}#mini{width:112px;height:112px}.score{top:132px;font-size:24px}#pause{top:186px}.obj{max-width:52vw;padding:8px 10px 10px}}
+@media(max-width:600px){#wanted{top:auto;bottom:190px;font-size:22px;padding:2px 12px 4px}#bView{top:104px}#bSound{top:150px}#mini{width:112px;height:112px}.score{top:132px;font-size:24px}#pause{top:186px}.obj{max-width:52vw;padding:8px 10px 10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -113,6 +115,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <button id="bSound" class="snd" aria-label="Ton an oder aus">🔊</button>
   <svg id="arrow" viewBox="0 0 46 46"><path d="M23 3 L41 39 L23 30 L5 39 Z" fill="#ffc53d" stroke="#1b1036" stroke-width="3"/></svg>
   <div id="toast"></div>
+  <div id="wanted"></div>
   <div id="help">W/S: vor und zurück · A/D oder Maus ziehen: drehen · Shift: rennen · F: Fahrzeug · V: Ich-Perspektive · M: Ton · Esc: Pause<br>Im Fahrzeug: Maus halten = Gas, ziehen = lenken, rechte Maustaste oder S = Bremse, Leertaste = Handbremse zum Driften, H = Hupe</div>
   <div id="carHint">Fahrzeug in der Nähe: F drücken</div>
   <div class="touch"><div id="joy"></div><div id="joyb"></div><div id="joyk"></div>
@@ -163,7 +166,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
 <!-- Pause -->
 <section class="scr" id="sPause"><div class="card">
   <h2>Pause</h2>
-  <p class="mut">Laptop: W/S oder Pfeil hoch/runter laufen, A/D oder Pfeil links/rechts drehen, Maus ziehen dreht ebenfalls, Shift rennen, F steigt auf ein Fahrzeug (Auto, Töff, Velo, E-Bike, E-Scooter) oder wieder ab, im Fahrzeug lenkst du auch mit der Maus (linke Taste halten = Gas, ziehen = lenken, rechte Taste = Bremse), die Leertaste ist die Handbremse zum Driften, H hupt oder klingelt, V wechselt in die Ich-Perspektive, M schaltet den Ton aus.<br>Tablet und Handy: links ziehen zum Laufen und Drehen, rechts wischen zum Drehen. Der Knopf oben links wechselt die Perspektive. Steht ein Fahrzeug in der Nähe, erscheint unten rechts ein Knopf zum Aufsteigen. Im Fahrzeug wird RENNEN zur BREMSE: in der Kurve gedrückt halten zum Driften. Achtung im Verkehr: Ein Zusammenstoss kostet 20 Punkte.</p>
+  <p class="mut">Laptop: W/S oder Pfeil hoch/runter laufen, A/D oder Pfeil links/rechts drehen, Maus ziehen dreht ebenfalls, Shift rennen, F steigt auf ein Fahrzeug (Auto, Töff, Velo, E-Bike, E-Scooter) oder wieder ab, im Fahrzeug lenkst du auch mit der Maus (linke Taste halten = Gas, ziehen = lenken, rechte Taste = Bremse), die Leertaste ist die Handbremse zum Driften, H hupt oder klingelt, V wechselt in die Ich-Perspektive, M schaltet den Ton aus.<br>Tablet und Handy: links ziehen zum Laufen und Drehen, rechts wischen zum Drehen. Der Knopf oben links wechselt die Perspektive. Steht ein Fahrzeug in der Nähe, erscheint unten rechts ein Knopf zum Aufsteigen. Im Fahrzeug wird RENNEN zur BREMSE: in der Kurve gedrückt halten zum Driften. Achtung im Verkehr: Ein Zusammenstoss kostet 20 Punkte. Wer bei Rot fährt, zu schnell ist, links fährt oder mit dem Auto auf die Promenade fährt, wird von der Polizei gesucht (Fahndungsstufe mit Sternen). Häng sie ab, indem du ausser Sichtweite bleibst, oder halte an und lass dich kontrollieren.</p>
   <div class="sndrow"><button class="sec" id="tMus">Musik: an</button><button class="sec" id="tSfx">Geräusche: an</button></div>
   <div class="row"><button id="bResume">Weiterspielen</button><button class="sec" id="bAbort">Fall abbrechen</button></div>
 </div></section>

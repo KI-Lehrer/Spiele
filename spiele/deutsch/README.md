@@ -23,7 +23,11 @@ Ein Fall wird freigeschaltet, sobald der vorherige gelöst ist. Punkte: richtige
 
 Im Fahrzeug geht es auch mit der Maus: linke Taste halten = Gas, ziehen = lenken, rechte Taste = Bremse. Die Leertaste (auf dem Handy der Knopf «Bremse») ist die Handbremse, damit driftest du um die Kurven.
 
-In der Stadt fahren Autos, Töffs und Velos herum und halten an Ampeln. Wer einem Auto in die Quere kommt, verursacht einen harmlosen Zusammenstoss (niemand wird verletzt) und verliert 20 Punkte. Fussgängerinnen und Fussgänger bleiben stehen, wenn du ihnen im Weg stehst. Es gibt keine Gewalt. Musik und Geräusche lassen sich im Startbildschirm und im Pausenmenü getrennt ein- und ausschalten.
+In der Stadt fahren Autos, Töffs und Velos herum und halten an Ampeln. Wer einem Auto in die Quere kommt, verursacht einen harmlosen Zusammenstoss (niemand wird verletzt) und verliert 20 Punkte. Fussgängerinnen und Fussgänger bleiben stehen, wenn du ihnen im Weg stehst. Es gibt keine Gewalt.
+
+Die Stadt ist gross und nicht schachbrettartig: Es gibt schräge Strassen, Kreuzungen mit drei oder vier Armen und Sackgassen mit Wendeplatz (blaues Sackgassen-Schild). Wer mit einem Fahrzeug die Verkehrsregeln bricht, wird von der Polizei gesucht: bei Rot über die Ampel, zu schnell (Auto und Töff), auf der linken Strassenseite, mit dem Motorfahrzeug auf der Promenade oder bei einem Zusammenstoss. Jeder Verstoss gibt einen Stern Fahndungsstufe (höchstens drei). Pro Stern fährt ein Polizeiauto mit Blaulicht und Sirene los. Wer ausser Sichtweite bleibt, hängt die Polizei Stern um Stern ab. Wer anhält oder eingeholt wird, kommt in eine Polizeikontrolle: Die Polizistin erklärt die gebrochenen Regeln, die Busse kostet 25 Punkte pro Stern. Wer lange flüchtet, bekommt einen weiteren Stern. Niemand wird verletzt, es gibt keine Waffen.
+
+Musik und Geräusche lassen sich im Startbildschirm und im Pausenmenü getrennt ein- und ausschalten.
 
 ## Speichern und Rangliste
 
