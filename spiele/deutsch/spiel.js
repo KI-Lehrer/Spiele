@@ -775,5 +775,5 @@ function frame(now) {
 });
 
 /* Zugriff für Tests und Trailer */
-window.PH = { cam: v => camOv = v, hero, car, animPerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
+window.PH = { blocked, cam: v => camOv = v, hero, car, animPerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
 }
