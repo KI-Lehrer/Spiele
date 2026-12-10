@@ -74,7 +74,7 @@ ul.rules{text-align:left;line-height:1.5;padding-left:22px}ul.rules li{margin:8p
 #joyb{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid #fff8;background:#fff2;display:none;margin:-60px}
 #joyk{position:absolute;width:52px;height:52px;border-radius:50%;background:#fffd;margin:-26px;display:none}
 .tbtn{position:absolute;pointer-events:auto;width:74px;height:74px;border-radius:50%;padding:0;font:900 14px Nunito}
-#bRun{right:22px;bottom:30px}#bCar{right:108px;bottom:22px;background:#11a9cf;box-shadow:0 4px 0 #0a6d86;display:none}
+#bRun{right:22px;bottom:30px}#bUp{right:22px;bottom:122px;background:#5ee38a;box-shadow:0 4px 0 #2e9a58;display:none}#bCar{right:108px;bottom:22px;background:#11a9cf;box-shadow:0 4px 0 #0a6d86;display:none}
 #carHint{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:#11a9cf;border-radius:12px;padding:8px 14px;font-weight:900;display:none}
 /* Dialoge */
 .quote{background:#f6ecd8;color:#2a1b4a;border-radius:16px;padding:16px;margin:14px 0;font-size:clamp(18px,2.8vw,24px);line-height:1.9}
@@ -126,7 +126,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <div id="help">W/S: vor und zurück · A/D oder Maus ziehen: drehen · Shift: rennen · F: Fahrzeug · V: Ich-Perspektive · K: Karte · M: Ton · Esc: Pause<br>Im Fahrzeug: Maus halten = Gas, ziehen = lenken, rechte Maustaste oder S = Bremse, Leertaste = Handbremse zum Driften, H = Hupe</div>
   <div id="carHint">Fahrzeug in der Nähe: F drücken</div>
   <div class="touch"><div id="joy"></div><div id="joyb"></div><div id="joyk"></div>
-    <button class="tbtn" id="bRun">RENNEN</button><button class="tbtn" id="bCar">AUTO</button></div>
+    <button class="tbtn" id="bUp">HOCH</button><button class="tbtn" id="bRun">RENNEN</button><button class="tbtn" id="bCar">AUTO</button></div>
 </div>
 
 <!-- Start -->
@@ -173,7 +173,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
 <!-- Pause -->
 <section class="scr" id="sPause"><div class="card">
   <h2>Pause</h2>
-  <p class="mut">Laptop: W/S oder Pfeil hoch/runter laufen, A/D oder Pfeil links/rechts drehen, Maus ziehen dreht ebenfalls, Shift rennen, F steigt auf ein Fahrzeug (Auto, Töff, Velo, E-Bike, E-Scooter) oder wieder ab, im Fahrzeug lenkst du auch mit der Maus (linke Taste halten = Gas, ziehen = lenken, rechte Taste = Bremse), die Leertaste ist die Handbremse zum Driften, H hupt oder klingelt, V wechselt in die Ich-Perspektive, K öffnet die Inselkarte, M schaltet den Ton aus.<br>Tablet und Handy: links ziehen zum Laufen und Drehen, rechts wischen zum Drehen. Der Knopf oben links wechselt die Perspektive. Steht ein Fahrzeug in der Nähe, erscheint unten rechts ein Knopf zum Aufsteigen. Im Fahrzeug wird RENNEN zur BREMSE: in der Kurve gedrückt halten zum Driften. Fahrzeug ausleihen: Stell dich vor ein Auto oder neben einen Töff oder ein Velo, das anhält, und drücke F (oder AUSLEIHEN). Fragst du freundlich und hast genug Punkte, steigt die Person aus und leiht es dir als Dank für Punkte (Auto 40, Töff 30, Velo und Scooter 15, E-Bike 20). Ohne Gewalt, kein Diebstahl. Achtung im Verkehr: Ein Zusammenstoss kostet 20 Punkte. Wer bei Rot fährt, zu schnell ist, links fährt oder mit dem Auto auf die Promenade fährt, wird von der Polizei gesucht (Fahndungsstufe mit Sternen). Häng sie ab, indem du ausser Sichtweite bleibst, oder halte an und lass dich kontrollieren.</p>
+  <p class="mut">Laptop: W/S oder Pfeil hoch/runter laufen, A/D oder Pfeil links/rechts drehen, Maus ziehen dreht ebenfalls, Shift rennen, F steigt auf ein Fahrzeug (Auto, Töff, Velo, E-Bike, E-Scooter) oder wieder ab, im Fahrzeug lenkst du auch mit der Maus (linke Taste halten = Gas, ziehen = lenken, rechte Taste = Bremse), die Leertaste ist die Handbremse zum Driften, H hupt oder klingelt, V wechselt in die Ich-Perspektive, K öffnet die Inselkarte. Am Flugplatz und am Strand stehen Flugzeug und Helikopter: Leertaste steigt, Shift sinkt, W gibt Gas (das Flugzeug hebt ab Tempo 20 ab). Drückst du in der Luft F, springst du mit dem Fallschirm ab. Neben Passanten fragst du mit F nach dem Weg zum nächsten Wort. M schaltet den Ton aus.<br>Tablet und Handy: links ziehen zum Laufen und Drehen, rechts wischen zum Drehen. Der Knopf oben links wechselt die Perspektive. Steht ein Fahrzeug in der Nähe, erscheint unten rechts ein Knopf zum Aufsteigen. Im Fahrzeug wird RENNEN zur BREMSE: in der Kurve gedrückt halten zum Driften. Fahrzeug ausleihen: Stell dich vor ein Auto oder neben einen Töff oder ein Velo, das anhält, und drücke F (oder AUSLEIHEN). Fragst du freundlich und hast genug Punkte, steigt die Person aus und leiht es dir als Dank für Punkte (Auto 40, Töff 30, Velo und Scooter 15, E-Bike 20). Ohne Gewalt, kein Diebstahl. Achtung im Verkehr: Ein Zusammenstoss kostet 20 Punkte. Wer bei Rot fährt, zu schnell ist, links fährt oder mit dem Auto auf die Promenade fährt, wird von der Polizei gesucht (Fahndungsstufe mit Sternen). Häng sie ab, indem du ausser Sichtweite bleibst, oder halte an und lass dich kontrollieren.</p>
   <div class="sndrow"><button class="sec" id="tMus">Musik: an</button><button class="sec" id="tSfx">Geräusche: an</button></div>
   <div class="row"><button id="bResume">Weiterspielen</button><button class="sec" id="bAbort">Fall abbrechen</button></div>
 </div></section>
