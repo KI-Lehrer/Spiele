@@ -80,6 +80,7 @@ ul.rules{text-align:left;line-height:1.5;padding-left:22px}ul.rules li{margin:8p
 .sndrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}.sndrow button{font-size:14px;padding:8px 14px}.sndrow button.off{opacity:.55}
 #pause{pointer-events:auto;position:absolute;right:max(12px,env(safe-area-inset-right));top:240px;width:46px;height:46px;padding:0;border-radius:50%;background:#3a2a6e;box-shadow:0 4px 0 #24184a;font-size:18px}
 .touch{display:none}.is-touch .touch{display:block}.is-touch #help{display:none}
+#joyRest{position:absolute;left:max(26px,env(safe-area-inset-left));bottom:max(70px,calc(env(safe-area-inset-bottom) + 56px));width:112px;height:112px;border-radius:50%;border:3px dashed rgba(255,255,255,.55);background:rgba(255,255,255,.12);pointer-events:none;display:none}#joyRest i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:#fffd;opacity:.75}#joyRest b{position:absolute;top:100%;left:-20px;right:-20px;margin-top:4px;text-align:center;font:800 13px Nunito,sans-serif;color:#fff;text-shadow:0 1px 3px #000}.is-touch #joyRest{display:block}.is-touch.joyOn #joyRest{display:none}
 #joy{position:absolute;left:0;bottom:0;width:50%;height:60%;pointer-events:auto}
 #joyb{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid #fff8;background:#fff2;display:none;margin:-60px}
 #joyk{position:absolute;width:52px;height:52px;border-radius:50%;background:#fffd;margin:-26px;display:none}
@@ -151,10 +152,19 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
 .pan:after{content:'';position:absolute;inset:6px 6px auto 6px;aspect-ratio:64/42;background:radial-gradient(rgba(18,10,40,.22) 1px,transparent 1.6px) 0 0/5px 5px;mix-blend-mode:multiply;pointer-events:none}
 .pan figcaption{background:#ffe680;color:#1b1036;font:800 15px/1.35 Nunito;padding:8px 10px;border:3px solid #120a28;margin-top:-26px;position:relative;z-index:2;width:94%;box-shadow:3px 3px 0 #120a28}
 @media (orientation:portrait){.pan figcaption{font-size:13px;margin-top:-16px;padding:6px 8px}.pan img{aspect-ratio:16/8;max-height:19vh}.pan:after{aspect-ratio:16/8;max-height:19vh}.page{gap:8px}#sComic h2{font-size:22px}}
+.pan .art{position:absolute;left:-14px;bottom:30px;height:118%;width:auto;aspect-ratio:auto;max-height:none;border:0;filter:drop-shadow(4px 4px 0 #120a28);z-index:2;pointer-events:none;object-fit:contain}
+.pan .art~figcaption{padding-left:26%}
+@media (orientation:portrait){.pan .art{height:112%;left:-4px;bottom:14px}.pan .art~figcaption{padding-left:22%}}
+#figArt{position:fixed;bottom:0;left:max(0px,calc(50% - 790px));height:min(84dvh,700px);z-index:19;pointer-events:none;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45));opacity:0;transform:translateX(-40px);transition:opacity .4s,transform .5s cubic-bezier(.3,1.4,.5,1)}
+body.artOn #figArt{opacity:1;transform:none}
+@media (max-width:900px){#figArt{height:min(42dvh,320px);left:auto;right:0;opacity:0}body.artOn #figArt{opacity:.95}}
+@media (max-width:900px) and (orientation:portrait){#figArt{height:22dvh}}
+@media (max-width:900px) and (orientation:landscape){body.artOn #figArt{opacity:0}}
 .pan .fx{position:absolute;top:10px;right:12px;z-index:3;font:400 clamp(22px,3vw,34px) 'Lilita One';color:#ffc53d;-webkit-text-stroke:2px #120a28;transform:rotate(8deg);text-shadow:3px 3px 0 #ff5fa2}
 </style>
 </head>
 <body>
+<img id="figArt" alt="" src="figur.webp">
 <div id="loading">Palmhafen wird gebaut …</div>
 <div id="game"></div>
 
@@ -176,7 +186,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
   <div id="bigmap"><canvas id="bmC"></canvas></div>
   <div id="help">W/S laufen · A/D drehen · Shift rennen · F einsteigen, ausleihen oder fragen · K Karte · Esc Pause mit allen Tasten</div>
   <div id="carHint">Fahrzeug in der Nähe: F drücken</div>
-  <div class="touch"><div id="joy"></div><div id="joyb"></div><div id="joyk"></div>
+  <div class="touch"><div id="joyRest" aria-hidden="true"><i></i><b>Gehen</b></div><div id="joy"></div><div id="joyb"></div><div id="joyk"></div>
     <button class="tbtn" id="bUp">HOCH</button><button class="tbtn" id="bRun">RENNEN</button><button class="tbtn" id="bCar">AUTO</button></div>
 </div>
 
@@ -332,6 +342,7 @@ claude-share{--claude-radius:14px;--claude-height:46px;--claude-font-family:Nuni
 <script src="three.min.js"></script>
 <script src="qr.js"></script>
 <script src="daten.js?v=3"></script>
-<script src="spiel.js?v=3"></script>
+<script src="lehrer-code.js?v=1"></script>
+<script src="spiel.js?v=6"></script>
 </body>
 </html>

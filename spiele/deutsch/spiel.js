@@ -2,8 +2,16 @@
 {
 const D = window.PH_DATEN, T = THREE;
 const $ = s => document.querySelector(s);
-const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-if (touch) document.body.classList.add('is-touch');
+/* Touch-Erkennung: Safari auf dem iPad meldet sich als Mac und mit Tastatur/Trackpad nicht als «coarse».
+   Darum mehrere Merkmale prüfen und zusätzlich bei der ersten Berührung umschalten (Laptop mit Touchscreen). */
+const mq = q => { try { return matchMedia(q).matches; } catch (e) { return false; } };
+const IPAD = navigator.maxTouchPoints > 0 && /Macintosh/.test(navigator.userAgent);
+let touch = IPAD || mq('(pointer:coarse)') || mq('(hover:none) and (any-pointer:coarse)') || ((navigator.maxTouchPoints > 0 || 'ontouchstart' in window) && !mq('(pointer:fine)'));
+const setTouch = on => { touch = !!on; document.body.classList.toggle('is-touch', touch); };
+setTouch(touch);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { if (!touch) setTouch(true); } else if (e.pointerType === 'mouse' && touch && !IPAD && !mq('(any-pointer:coarse)') && !mq('(pointer:coarse)')) setTouch(false); }, { capture: true, passive: true });
+addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
+{ const jb = document.getElementById('joyb'); if (jb) new MutationObserver(() => document.body.classList.toggle('joyOn', jb.style.display === 'block')).observe(jb, { attributes: true, attributeFilter: ['style'] }); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -764,8 +772,98 @@ function B() {
 
 
 /* ---------------- Figuren ---------------- */
+/* ---------------- Detektiv-Figur (nach Saschas Zeichnung) ---------------- */
+function heroFig(o) {
+  const g = new T.Group(), root = new T.Group(); g.add(root);
+  const sk = o.skin || 0xe8b48c, coat = o.top || 0xd39a2e, cd = shade(coat, .78), cl = shade(coat, 1.1), pants = o.pants || 0x2f4a4c, shoes = o.shoes || 0x7a4a26, hair = o.hair || 0x8f8a86;
+  const vest = o.vest || 0x2c4a3e, tie = 0xa8362e, shirt = 0xf1e6cf, brass = 0xc9a04a, btn = 0x3a2418;
+  const seg = (b, parent, x, y, z, mat) => { const piv = new T.Group(); piv.position.set(x, y, z); const m = b.mesh(mat); m.castShadow = true; piv.add(m); parent.add(piv); return piv; };
+  // Beine: schlank, lang, Schuhe mit Schnuersenkeln
+  const th = [], kn = [];
+  [-1, 1].forEach(s => {
+    const t = seg(B().cyl(.12, .1, .54, pants, 0, -.27, 0).sph(.12, pants, 0, 0, 0), root, s * .13, HIP, 0);
+    const k = seg(B().cyl(.1, .085, .42, pants, 0, -.21, 0).sph(.095, pants, 0, 0, 0).cyl(.095, .1, .07, shade(pants, .85), 0, -.38, .01)
+      .box(.17, .11, .34, shoes, 0, -.45, .07).sph(.095, shoes, 0, -.45, .22, 1, .6, 1.1).box(.18, .03, .38, 0x3a2414, 0, -.505, .08)
+      .box(.12, .015, .1, shade(shoes, 1.3), 0, -.39, .14).box(.09, .012, .012, 0xe8d8b0, 0, -.382, .12).box(.09, .012, .012, 0xe8d8b0, 0, -.382, .16), t, 0, -.52, 0);
+    th.push(t); kn.push(k);
+  });
+  // Rumpf: Hemd, Weste mit Knoepfen, rote Krawatte
+  const tb = B();
+  tb.box(.4, .22, .24, pants, 0, HIP + .05, 0).box(.42, .05, .26, 0x3a2414, 0, HIP + .17, 0).box(.06, .05, .02, brass, 0, HIP + .17, .135)
+    .cyl(.2, .2, .62, vest, 0, HIP + .5, 0, 0, 0, 0, 12, 1.05, .72)
+    .box(.16, .3, .03, shirt, 0, HIP + .74, .14, -.08).box(.11, .07, .03, shirt, -.06, HIP + .86, .135, 0, 0, .5).box(.11, .07, .03, shirt, .06, HIP + .86, .135, 0, 0, -.5)
+    .box(.06, .055, .03, shade(tie, .8), 0, HIP + .83, .158).cyl(.035, .06, .34, tie, 0, HIP + .63, .152, -.07, 0, .06, 4).cyl(.06, 0, .06, tie, .01, HIP + .43, .14, 0, 0, 0, 4)
+    .box(.09, .36, .025, vest, -.07, HIP + .5, .146, -.05, 0, -.12).box(.09, .36, .025, vest, .07, HIP + .5, .146, -.05, 0, .12);
+  [0, 1, 2, 3].forEach(i => tb.sph(.016, 0x8a5a30, .055, HIP + .62 - i * .085, .162));
+  tb.cyl(.075, .085, .16, sk, 0, HIP + .93, 0).sph(.13, coat, -.29, HIP + .8, 0, 1, .9, 1).sph(.13, coat, .29, HIP + .8, 0, 1, .9, 1);
+  const body = tb.mesh(); body.castShadow = true; root.add(body);
+  // Offener Trenchcoat (doppelseitig), Revers, Kragen, Schulterklappen, Guertel, Knoepfe
+  const cb = B(), gap = .5, cH = 1.62, cY = HIP + .12;
+  const cg = new T.CylinderGeometry(.29, .43, cH, 18, 1, true, gap, Math.PI * 2 - gap * 2);
+  cb.geo(cg, coat, M4(0, cY, 0, 0, 0, 0, 1.08, 1, .78));
+  cb.geo(new T.CylinderGeometry(.29, .43, cH, 18, 1, true, gap, Math.PI * 2 - gap * 2), cd, M4(0, cY, -.004, 0, 0, 0, -1.04, 1, .75));
+  [-1, 1].forEach(s => {
+    cb.box(.17, .5, .025, cl, s * .15, HIP + .66, .2, -.12, s * -.45, s * .32).box(.1, .3, .025, cd, s * .19, HIP + .5, .225, -.05, s * -.5, s * .12)
+      .box(.13, .03, .2, cd, s * .27, HIP + .87, .02, 0, 0, s * -.15).sph(.02, btn, s * .3, HIP + .88, .1)
+      .sph(.03, btn, s * .23, HIP + .3, .3).sph(.03, btn, s * .25, HIP + .0, .29)
+      .box(.13, .02, .03, cd, s * .3, HIP - .08, .25, 0, s * -.7, 0)
+      .box(.05, .05, .2, coat, s * .4, HIP + .2, -.05, 0, 0, 0).box(.04, .04, .02, brass, s * .42, HIP + .2, .05);
+  });
+  cb.box(.5, .12, .08, cl, 0, HIP + .93, -.17, .35).box(.42, .05, .04, cd, 0, HIP + .2, -.31, .1).box(.14, .07, .03, cd, 0, HIP + .2, -.335, .1);
+  const coatM = cb.mesh(VC2); coatM.castShadow = true; root.add(coatM);
+  // Arme: Mantelaermel mit Schnallenriemen; rechts Lupe, links rotes Buch
+  const ar = [], el = [];
+  [-1, 1].forEach(s => {
+    const a = seg(B().cyl(.1, .09, .44, coat, 0, -.22, 0).sph(.1, coat, 0, 0, 0).box(.03, .3, .02, cd, 0, -.2, .095), root, s * .33, HIP + .8, 0);
+    const fb = B().cyl(.09, .1, .38, coat, 0, -.19, 0).sph(.09, coat, 0, 0, 0).cyl(.105, .105, .06, cd, 0, -.31, 0).box(.045, .05, .025, brass, s * .05, -.31, .1)
+      .cyl(.06, .06, .04, shirt, 0, -.38, 0).sph(.075, sk, 0, -.45, .02, .9, 1.15, .8).box(.03, .1, .05, sk, s * -.06, -.44, .05);
+    if (o.lupe && s > 0) fb.tor(.13, .022, o.lupeC || brass, 0, -.66, .05, 0, 0, 0).cyl(.12, .12, .01, 0xcfeaf5, 0, -.66, .05, Math.PI / 2, 0, 0, 16)
+      .cyl(.028, .032, .17, 0x5a2a18, 0, -.47, .05, 0, 0, 0, 6).sph(.03, brass, 0, -.54, .05);
+    if (o.book && s < 0) fb.box(.06, .3, .22, o.book, .07, -.42, .1).box(.065, .28, .2, 0xf1e6cf, .072, -.42, .095).box(.062, .3, .02, shade(o.book, .7), .07, -.42, -.01);
+    const e = seg(fb, a, 0, -.44, 0); e.rotation.x = -.25; ar.push(a); el.push(e);
+  });
+  // Kopf: laengliches Gesicht, markante Nase, buschige Brauen, Laecheln, graue wellige Haare, Fedora
+  const hb = B(), hy = .3;
+  hb.sph(.2, sk, 0, hy, .01, 1, 1.28, 1.05, 16, 12).sph(.12, sk, 0, hy - .17, .06, 1.05, .8, 1).sph(.045, sk, -.2, hy + .01, -.01, .5, 1, .8).sph(.045, sk, .2, hy + .01, -.01, .5, 1, .8);
+  [-1, 1].forEach(s => {
+    hb.sph(.04, 0xffffff, s * .075, hy + .05, .185, 1, .8, .5).sph(.022, 0x2a1810, s * .07, hy + .05, .205).sph(.008, 0xffffff, s * .064, hy + .06, .222)
+      .box(.1, .032, .035, shade(hair, .55), s * .08, hy + .12, .195, 0, 0, s * -.22).box(.07, .012, .02, shade(sk, .8), s * .075, hy + .025, .2, 0, 0, s * .1);
+  });
+  hb.cyl(.012, .05, .16, sk, 0, hy - .01, .25, -1.25, 0, 0, 6).sph(.04, shade(sk, .97), 0, hy - .065, .265, 1, .8, 1).sph(.018, shade(sk, .75), -.03, hy - .075, .25).sph(.018, shade(sk, .75), .03, hy - .075, .25)
+    .box(.05, .016, .02, 0x8a3a30, -.045, hy - .155, .2, 0, .3, -.25).box(.05, .016, .02, 0x8a3a30, .045, hy - .155, .2, 0, -.3, .25).box(.04, .016, .02, 0x8a3a30, 0, hy - .165, .208)
+    .box(.016, .06, .02, shade(sk, .82), -.1, hy - .12, .17, 0, 0, .3).box(.016, .06, .02, shade(sk, .82), .1, hy - .12, .17, 0, 0, -.3);
+  const hs = o.hs || 'short';
+  if (hs !== 'bald') {
+    hb.cap(.215, 1.15, hair, 0, hy + .05, -.02, -.25, 1.02, 1.1, 1.08);
+    [[-1, .0, -.03], [1, .0, -.03], [-1, -.08, -.08], [1, -.08, -.08]].forEach(([x, y, z]) => hb.sph(.06, hair, x * .19, hy + y + .05, z, .7, 1, 1.1).sph(.035, shade(hair, 1.15), x * .215, hy + y + .09, z + .03)); hb.sph(.17, hair, 0, hy - .02, -.07, 1.15, 1, 1);
+    if (hs === 'long') hb.box(.4, .42, .14, hair, 0, hy - .12, -.16).cap(.2, 1.4, hair, 0, hy - .1, -.11, Math.PI, 1, .9, .7);
+    if (hs === 'bun') hb.sph(.11, hair, 0, hy + .2, -.2);
+    if (hs === 'pony') hb.sph(.08, hair, 0, hy + .12, -.24).cyl(.06, .035, .34, hair, 0, hy - .06, -.3, .35, 0, 0, 6);
+    if (hs === 'afro') hb.sph(.28, hair, 0, hy + .08, -.08, 1, .95, .9, 12, 8);
+  }
+  if (o.glasses) { [-1, 1].forEach(s => hb.tor(.055, .011, 0x2a1b10, s * .075, hy + .05, .215, 0, 0, 0, 14)); hb.box(.05, .01, .01, 0x2a1b10, 0, hy + .055, .22); }
+  const ht = o.hatType || 'hut', hc = o.hat, hY = hy + .2;
+  if (hc && ht === 'hut') {
+    const fed = B();
+    fed.cyl(.42, .42, .025, hc, 0, 0, 0, 0, 0, 0, 22, 1, .95).tor(.405, .03, shade(hc, 1.1), 0, .025, 0, Math.PI / 2, 0, 0, 24)
+      .cyl(.17, .235, .24, hc, 0, .13, -.01, 0, 0, 0, 16, 1.05, .9).sph(.17, hc, 0, .24, -.01, 1.05, .35, .9, 14, 6).cyl(.24, .24, .07, o.band || 0xb8452e, 0, .05, -.01, 0, 0, 0, 16, 1, .9)
+      .box(.05, .03, .26, shade(hc, .7), 0, .29, -.01)
+      .box(.08, .06, .02, shade(o.band || 0xb8452e, .8), .2, .05, .12, 0, -.9, 0);
+    const fm = fed.mesh(); fm.position.set(0, hY + .07, -.01); fm.rotation.set(.12, 0, -.08); fm.castShadow = true;
+    var fedM = fm;
+  }
+  if (hc && ht === 'muetze') hb.cap(.24, 1.2, hc, 0, hy + .06, -.015, -.12, 1.04, 1.08, 1.06).box(.28, .03, .2, shade(hc, .8), 0, hy + .15, .23, -.1, 0, 0).sph(.03, 0xffffff, 0, hy + .3, 0);
+  if (hc && ht === 'beret') hb.sph(.27, hc, .04, hy + .25, -.02, 1.05, .38, 1.05, 14, 8).sph(.03, shade(hc, .7), .04, hy + .35, -.02);
+  if (hc && ht === 'stroh') hb.cyl(.5, .5, .03, hc, 0, hy + .24, 0, 0, 0, 0, 20).cyl(.21, .24, .24, hc, 0, hy + .36, 0, 0, 0, 0, 16).cyl(.245, .245, .07, 0xff5fa2, 0, hy + .29, 0, 0, 0, 0, 16);
+  if (hc && ht === 'zylinder') hb.cyl(.38, .38, .04, hc, 0, hy + .24, 0, 0, 0, 0, 20).cyl(.2, .2, .55, hc, 0, hy + .52, 0, 0, 0, 0, 16).cyl(.205, .205, .08, 0xff5fa2, 0, hy + .3, 0, 0, 0, 0, 16);
+  if (hc && ht === 'krone') { hb.cyl(.23, .23, .14, hc, 0, hy + .3, 0, 0, 0, 0, 16); for (let k = 0; k < 6; k++) { const a = k * 1.047; hb.cyl(0, .05, .16, hc, Math.sin(a) * .2, hy + .45, Math.cos(a) * .2, 0, 0, 0, 4).sph(.03, [0xff5fa2, 0x23d5ff, 0x5ee38a][k % 3], Math.sin(a) * .23, hy + .31, Math.cos(a) * .23); } }
+  const head = seg(hb, root, 0, HIP + .98, 0); if (fedM) head.add(fedM);
+  g.userData = { legL: th[0], legR: th[1], kneeL: kn[0], kneeR: kn[1], armL: ar[0], armR: ar[1], elbL: el[0], elbR: el[1], root, head, ph: 0, step: 0, isHero: true };
+  return g;
+}
 const HIP = 1.0;
 function person(o = {}) {
+  if (o.hero) return heroFig(o);
   const g = new T.Group(), root = new T.Group(); g.add(root);
   const sk = o.skin || 0xf1c09a, top = o.top || 0x7fd8d0, pants = o.pants || 0x2a2450, shoes = o.shoes || 0x1b1036, hair = o.hair || 0x3a2414;
   const seg = (b, parent, x, y, z, shadow) => { const piv = new T.Group(); piv.position.set(x, y, z); const m = b.mesh(); m.castShadow = !!shadow; piv.add(m); parent.add(piv); return piv; };
@@ -862,6 +960,7 @@ function animPerson(p, speed, dt) {
   u.kneeL.rotation.x = Math.max(0, -c) * a * 1.5; u.kneeR.rotation.x = Math.max(0, c) * a * 1.5;
   u.elbL.rotation.x = u.elbR.rotation.x = -.2 - a * .5; u.armL.rotation.z = u.armR.rotation.z = 0;
   u.root.position.y = a ? Math.abs(c) * .05 * a : Math.sin(u.ph * .7) * .006; u.root.rotation.x = a * .12;
+  if (u.isHero) { u.armL.rotation.x *= .35; u.armL.rotation.x -= .1; u.elbL.rotation.x = -1.3; if (a < .08) { u.armR.rotation.x = -1.25; u.armR.rotation.z = .2; u.elbR.rotation.x = -1.05; } }
 }
 function posePerson(p, kind, ph = 0) {
   const u = p.userData; u.root.position.y = 0; u.root.rotation.x = kind === 'moto' ? .3 : kind === 'pedal' ? .25 : .05;
@@ -872,6 +971,7 @@ function posePerson(p, kind, ph = 0) {
   if (kind === 'stand') { tl = -.08; tr = .12; kl = .12; kr = .06; ar = -.95; ea = -.55; }
   u.legL.rotation.x = tl; u.legR.rotation.x = tr; u.kneeL.rotation.x = kl; u.kneeR.rotation.x = kr;
   u.armL.rotation.x = u.armR.rotation.x = ar; u.elbL.rotation.x = u.elbR.rotation.x = ea; u.armL.rotation.z = -.12; u.armR.rotation.z = .12;
+  if (u.isHero && kind === 'stand') { u.armL.rotation.x = -.15; u.elbL.rotation.x = -1.3; u.armR.rotation.x = -1.25; u.armR.rotation.z = .2; u.elbR.rotation.x = -1.05; }
 }
 const SKINS = [0xf1c09a, 0xe8b48c, 0xc68a5e, 0x8d5a3a, 0x6b4128, 0xf6d3b3];
 const HAIRS = [0x8f8a86, 0x1b1036, 0x3a2414, 0x6b4226, 0xd9a441, 0xb5533c, 0xdedede, 0x2a1b10];
@@ -2011,7 +2111,7 @@ function finish() {
 }
 
 /* ---------------- Bildschirme ---------------- */
-function showScreen(id) { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); }
+function showScreen(id) { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); document.body.classList.toggle('artOn', ['sTitle', 'sCases', 'sBuero', 'sResult', 'sLoad', 'sRank'].includes(id)); }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { const id = g.dataset.go; if (id === 'sCases') openCases(); else showScreen(id); } });
 function openTitle() {
   removeGold(); removeThief(); camOv = null; setAmbience('abend', 'klar');
@@ -2135,7 +2235,7 @@ $('#eigSave').onclick = () => {
 $('#eigClear').onclick = () => { store.eigen = null; save(); applyEigen(); eigenDraw(); waDraw(); };
 $('#lvBox').onclick = e => { const b = e.target.closest('[data-lv]'); if (!b) return; store.lvl = +b.dataset.lv; save(); waDraw(); };
 $('#waCopy').onclick = () => copyText(window.self !== window.top ? $('#waCode').textContent : $('#waLink').textContent, $('#waFb'));
-$('#bTeacher').onclick = () => { teacherDraw(); eigenDraw(); $('#tFb').textContent = ''; showScreen('sTeacher'); };
+$('#bTeacher').onclick = () => LehrerCode.pruefen(() => { teacherDraw(); eigenDraw(); $('#tFb').textContent = ''; showScreen('sTeacher'); });
 $('#tAdd').onclick = () => {
   const r = readCodes($('#tCodes').value); r.forEach(c => { store.teacher[(c.name + '|' + c.klasse).toLowerCase()] = c; }); save();
   $('#tFb').textContent = r.length ? r.length + ' Codes eingelesen.' : 'Keine gültigen Codes gefunden.'; $('#tCodes').value = ''; teacherDraw();
@@ -2646,7 +2746,7 @@ function ambiTick(dt) {
 const LOOK0 = { skin: 0xe8b48c, hair: 0x8f8a86, hs: 'short', coat: 'senf', hat: 'hut', lupe: 'gold', glasses: 0, paint: 'pink' };
 const SHOP = {
   coat: [['senf', 'Senfgelb', 0xd39a2e, 0], ['beige', 'Beige', 0xc9a36b, 0], ['grau', 'Grau', 0x8a8aa0, 0], ['rot', 'Rot', 0xd8434f, 15], ['blau', 'Blau', 0x3d6fd8, 15], ['gruen', 'Grün', 0x3fae6a, 15], ['violett', 'Violett', 0x8a5ad8, 15], ['pink', 'Pink', 0xff5fa2, 20], ['nacht', 'Nachtblau', 0x2a2450, 20], ['gold', 'Gold', 0xe0b030, 40]],
-  hat: [['hut', 'Detektivhut', 0x2f6f7c, 0], ['ohne', 'Ohne Hut', 0, 0], ['muetze', 'Schirmmütze', 0x23d5ff, 20], ['beret', 'Béret', 0xd8434f, 25], ['stroh', 'Strohhut', 0xe8c878, 25], ['zylinder', 'Zylinder', 0x1b1036, 40], ['krone', 'Goldene Krone', 0xffc53d, -1]],
+  hat: [['hut', 'Detektivhut', 0x3f8796, 0], ['ohne', 'Ohne Hut', 0, 0], ['muetze', 'Schirmmütze', 0x23d5ff, 20], ['beret', 'Béret', 0xd8434f, 25], ['stroh', 'Strohhut', 0xe8c878, 25], ['zylinder', 'Zylinder', 0x1b1036, 40], ['krone', 'Goldene Krone', 0xffc53d, -1]],
   lupe: [['gold', 'Gold', 0xffc53d, 0], ['silber', 'Silber', 0xd8d8e8, 10], ['rosa', 'Rosa', 0xff8fb1, 10], ['tuerkis', 'Türkis', 0x23d5ff, 10], ['mint', 'Mint', 0x5ee38a, 10]],
   paint: [['pink', 'Pink', 0xff5fa2, 0], ['tuerkis', 'Türkis', 0x23d5ff, 25], ['gold', 'Gold', 0xffc53d, 25], ['violett', 'Violett', 0x8a5ad8, 25], ['mint', 'Mint', 0x5ee38a, 25], ['nacht', 'Nachtblau', 0x2a2450, 30]]
 };
@@ -2867,7 +2967,7 @@ function playComic(panels, title, done, btn) {
   const tok = ++comicTok; ST.paused = true;
   $('#cmTitle').textContent = title;
   $('#cmPage').className = 'page n' + panels.length;
-  $('#cmPage').innerHTML = panels.map((p, k) => '<figure class="pan" style="--r:' + [-1.2, .8, -.5][k % 3] + 'deg"><img alt="" src="' + p.img + '">' + (p.fx ? '<span class="fx">' + esc(p.fx) + '</span>' : '') + '<figcaption>' + esc(p.text) + '</figcaption></figure>').join('');
+  $('#cmPage').innerHTML = panels.map((p, k) => '<figure class="pan" style="--r:' + [-1.2, .8, -.5][k % 3] + 'deg"><img alt="" src="' + p.img + '">' + (p.art ? '<img class="art" alt="" src="figur.webp">' : '') + (p.fx ? '<span class="fx">' + esc(p.fx) + '</span>' : '') + '<figcaption>' + esc(p.text) + '</figcaption></figure>').join('');
   $('#cmGo').textContent = btn || 'Los geht\'s!'; $('#cmGo').style.visibility = 'hidden';
   const fin = () => { if (tok !== comicTok) return; comicTok++; stopSpeak(); done(); };
   $('#cmGo').onclick = fin; $('#cmSkip').onclick = fin;
@@ -2897,16 +2997,16 @@ function introComic(i, then) {
   const panels = [
     { img: snap([reg[1] + r * .55, 30 + r * .22, reg[2] + r * .95], [reg[1], 4, reg[2]]), text: f.comic[0], fx: f.typ === 'X' ? 'KRACH!' : '' },
     { img: snap(v2, [po.x, 1.7, po.z]), text: f.comic[1], fx: thief ? 'PSST!' : '' },
-    { img: snap([hx + 1.6, 2.1, hz - 4.2], [hx, 1.8, hz]), text: f.comic[2], fx: 'LOS!' }
+    { img: (hero.visible = false, snap([hx - Math.sin(ST.heading) * 3, 3.2, hz - Math.cos(ST.heading) * 3], [hx + Math.sin(ST.heading) * 20, 2, hz + Math.cos(ST.heading) * 20])), text: f.comic[2], fx: 'LOS!', art: true }
   ];
-  scene.remove(tmpP); if (thief) thief.m.position.set(thief.x, 0, thief.z);
+  hero.visible = true; scene.remove(tmpP); if (thief) thief.m.position.set(thief.x, 0, thief.z);
   playComic(panels, f.titel, then);
 }
 function outroShot() {
   const f = L.f, t = npc || hero, x = t.position.x, z = t.position.z, dx = ST.px - x, dz = ST.pz - z, dl = Math.hypot(dx, dz) || 1;
   if (npc) { hero.position.set(x + dx / dl * 1.6, 0, z + dz / dl * 1.6); hero.rotation.y = Math.atan2(-dx, -dz); posePerson(hero, 'stand'); npc.rotation.y = Math.atan2(dx, dz); }
   const ox = -dz / dl, oz = dx / dl, cx = x + dx / dl * .8, cz = z + dz / dl * .8;
-  return { img: snap(viewOf(cx, 1.5, cz, 5.2, 2.5, Math.atan2(ox, oz)), [cx, 1.5, cz]), text: f.ende, fx: f.boss ? 'ERWISCHT!' : 'GELÖST!' };
+  return { img: snap(viewOf(cx, 1.5, cz, 5.2, 2.5, Math.atan2(ox, oz)), [cx, 1.5, cz]), text: f.ende, fx: f.boss ? 'ERWISCHT!' : 'GELÖST!', art: true };
 }
 
 setAmbience('abend', 'klar');

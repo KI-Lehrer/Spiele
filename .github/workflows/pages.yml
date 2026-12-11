@@ -22,17 +22,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - name: Seite zusammenstellen
-        run: |
-          mkdir -p _site/palmhafen _site/zahlental
-          cp -r spiele/deutsch/. _site/palmhafen/
-          rm -f _site/palmhafen/README.md
-          cp -r spiele/mathe/zahlental/. _site/zahlental/
-          rm -f _site/zahlental/README.md
-          cat > _site/index.html <<'HTML'
-          <!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spiele</title><style>body{font:18px system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px}a{display:block;padding:14px 18px;margin:10px 0;border-radius:14px;background:#16281f;color:#f2b632;text-decoration:none;font-weight:700}</style></head><body><h1>Spiele</h1><a href="palmhafen/">Die Palmhafen-Akten (Deutsch)</a><a href="zahlental/">Die Chroniken von Zahlental (Mathe)</a></body></html>
-          HTML
-          touch _site/.nojekyll
+        run: node .github/baue-seite.mjs _site
       - uses: actions/configure-pages@v5
         with:
           enablement: true
