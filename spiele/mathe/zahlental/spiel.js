@@ -408,31 +408,37 @@ let boss = null;
 /* =================== Eingabe & Kamera =================== */
 const keys = {}; let joy = { x: 0, y: 0, id: null }, camDrag = null;
 let yaw = 0, pitch = .42, camDist = 10.5;
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return; keys[e.code] = true; if ((e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') && UI === null) { e.preventDefault(); doAct(); } });
+const ZMIN = 5, ZMAX = 45, pitchMax = () => 1.0 + .35 * clamp((camDist - 14) / 20, 0, 1);
+let pinch = null; const camTouches = new Map();
+function zoomBy(f) { camDist = clamp(camDist * f, ZMIN, ZMAX); pitch = clamp(pitch, .18, pitchMax()); }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return; keys[e.code] = true; if (UI === null && (e.key === '+' || e.code === 'NumpadAdd' || e.code === 'PageUp')) zoomBy(1 / 1.15); if (UI === null && (e.key === '-' || e.code === 'NumpadSubtract' || e.code === 'PageDown')) zoomBy(1.15); if ((e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') && UI === null) { e.preventDefault(); doAct(); } });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function bindPointer() {
   const cv = W.ren.domElement;
   cv.addEventListener('mousedown', e => { camDrag = { x: e.clientX, y: e.clientY }; });
-  addEventListener('mousemove', e => { if (!camDrag) return; yaw -= (e.clientX - camDrag.x) * .006; pitch = clamp(pitch + (e.clientY - camDrag.y) * .004, .18, 1.0); camDrag = { x: e.clientX, y: e.clientY }; });
+  addEventListener('mousemove', e => { if (!camDrag) return; yaw -= (e.clientX - camDrag.x) * .006; pitch = clamp(pitch + (e.clientY - camDrag.y) * .004, .18, pitchMax()); camDrag = { x: e.clientX, y: e.clientY }; });
   addEventListener('mouseup', () => { camDrag = null; });
-  cv.addEventListener('wheel', e => { camDist = clamp(camDist + e.deltaY * .01, 6, 18); }, { passive: true });
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(clamp(e.deltaY, -120, 120) * .0016)); }, { passive: false });
   cv.addEventListener('touchstart', e => {
     for (const t of e.changedTouches) {
       if (t.clientX < innerWidth * .5 && joy.id === null) { joy = { x: 0, y: 0, id: t.identifier, ox: t.clientX, oy: t.clientY }; for (const id of ['#joyb', '#joyk']) { const k = $(id); k.style.display = 'block'; k.style.left = t.clientX + 'px'; k.style.top = t.clientY + 'px'; } }
-      else if (!camDrag) camDrag = { id: t.identifier, x: t.clientX, y: t.clientY };
+      else { camTouches.set(t.identifier, { x: t.clientX, y: t.clientY }); if (!camDrag) camDrag = { id: t.identifier, x: t.clientX, y: t.clientY }; }
     }
+    if (camTouches.size >= 2) { const [a, b] = [...camTouches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: camDist }; camDrag = null; }
     e.preventDefault();
   }, { passive: false });
   cv.addEventListener('touchmove', e => {
     for (const t of e.changedTouches) {
       if (t.identifier === joy.id) { let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy; const l = Math.hypot(dx, dy), m = 50; if (l > m) { dx *= m / l; dy *= m / l; } joy.x = dx / m; joy.y = -dy / m; $('#joyk').style.left = joy.ox + dx + 'px'; $('#joyk').style.top = joy.oy + dy + 'px'; }
-      else if (camDrag && t.identifier === camDrag.id) { yaw -= (t.clientX - camDrag.x) * .008; pitch = clamp(pitch + (t.clientY - camDrag.y) * .005, .18, 1.0); camDrag.x = t.clientX; camDrag.y = t.clientY; }
+      else if (camTouches.has(t.identifier)) { camTouches.set(t.identifier, { x: t.clientX, y: t.clientY }); if (!pinch && camDrag && t.identifier === camDrag.id) { yaw -= (t.clientX - camDrag.x) * .008; pitch = clamp(pitch + (t.clientY - camDrag.y) * .005, .18, pitchMax()); camDrag.x = t.clientX; camDrag.y = t.clientY; } }
     }
+    if (pinch && camTouches.size >= 2) { const [a, b] = [...camTouches.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d > 10) { camDist = clamp(pinch.z * pinch.d / d, ZMIN, ZMAX); pitch = clamp(pitch, .18, pitchMax()); } }
     e.preventDefault();
   }, { passive: false });
-  const end = e => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy = { x: 0, y: 0, id: null }; $('#joyb').style.display = $('#joyk').style.display = 'none'; } if (camDrag && t.identifier === camDrag.id) camDrag = null; } };
+  const end = e => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy = { x: 0, y: 0, id: null }; $('#joyb').style.display = $('#joyk').style.display = 'none'; } if (camDrag && t.identifier === camDrag.id) camDrag = null; camTouches.delete(t.identifier); } if (camTouches.size < 2) pinch = null; };
   cv.addEventListener('touchend', end); cv.addEventListener('touchcancel', end);
+  $('#zIn').onclick = () => zoomBy(1 / 1.3); $('#zOut').onclick = () => zoomBy(1.3);
   addEventListener('resize', () => { W.cam.aspect = innerWidth / innerHeight; W.cam.updateProjectionMatrix(); W.ren.setSize(innerWidth, innerHeight); });
 }
 function blocked(x, z) {
@@ -843,7 +849,7 @@ function loop() {
     // Kamera
     let cd = camDist;
     for (let k = 2; k <= 10; k++) { const f = k / 10, qx = P.x + Math.sin(yaw) * Math.cos(pitch) * camDist * f, qz = P.z + Math.cos(yaw) * Math.cos(pitch) * camDist * f, qy = P.y + 1.6 + Math.sin(pitch) * camDist * f;
-      if (colliders.some(c => c.r > 2 && qy < H(c.x, c.z) + 9 && Math.hypot(c.x - qx, c.z - qz) < c.r + .6)) { cd = Math.max(3, camDist * (f - .1)); break; } }
+      if (colliders.some(c => c.r > 2 && qy < H(c.x, c.z) + 9 && camDist * f < 22 && Math.hypot(c.x - qx, c.z - qz) < c.r + .6)) { cd = Math.max(3, camDist * (f - .1)); break; } }
     const want = new THREE.Vector3(P.x + Math.sin(yaw) * Math.cos(pitch) * cd, P.y + 1.6 + Math.sin(pitch) * cd, P.z + Math.cos(yaw) * Math.cos(pitch) * cd);
     const gy = H(want.x, want.z) + 1.2; if (want.y < gy) want.y = gy;
     camPos.lerp(want, Math.min(1, dt * 6)); camLook.lerp(new THREE.Vector3(P.x, P.y + 1.8, P.z), Math.min(1, dt * 10));
@@ -891,5 +897,5 @@ camPos.set(0, 18, 35);
 if (store.boss) W.mill.spin.userData.fast = true;
 loop();
 // Für Tests
-window.__zt = { store, S, record, pickSkills, startDuel, P, NPC, get D() { return D; }, makeUnl, readUnl, makePoints, readPoints, talk, updateQuest, applyUnl, wisps, openBook, openTeacher, startLernweg };
+window.__zt = { store, S, record, pickSkills, startDuel, P, NPC, get D() { return D; }, get camDist() { return camDist; }, makeUnl, readUnl, makePoints, readPoints, talk, updateQuest, applyUnl, wisps, openBook, openTeacher, startLernweg };
 })();
