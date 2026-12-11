@@ -557,12 +557,13 @@ function intro() {
 function talkMira() {
   const n = nextReihe(), tot = totalStars();
   const tip = n ? `Als Nächstes würde ich die <b>${n}er-Brücke</b> bauen. Der Ring dort leuchtet.` : 'Du hast alle Brücken gebaut! Besuche die Tiere für ihre Sterne oder probiere den Blitz-Turm.';
-  say('Mira Möwe', '🐦', `${tip}<br><br>Du hast schon <b>${tot} ⭐</b>. ${tot < 3 ? 'Mit 3 Sternen gibt es neue Kleider im Menü.' : ''}`, [['Danke!'], ['Wie geht das Spiel?', helpGame, 'sec']]);
+  say('Mira Möwe', '🐦', `${tip}<br><br>Du hast schon <b>${tot} ⭐</b>. ${tot < 3 ? 'Mit 3 Sternen gibt es neue Kleider im Menü.' : ''}`, [['Danke!'], ['🎯 Gemischt üben', openMix, 'sec'], ['Wie geht das Spiel?', helpGame, 'sec']]);
 }
 function helpGame() {
   chain('Mira Möwe', '🐦', [
     '<b>Brücke bauen:</b> Stell dich in den leuchtenden Ring. Jede richtige Rechnung legt ein Brett. Falsch ist nicht schlimm: Ich zeige dir dann einen Trick.',
     '<b>Auf der Insel:</b> Das Tier hat zwei Sterne für dich. Beim <b>Reihen-Lauf</b> sammelst du die Zahlen der Reihe der Reihe nach. Bei der <b>Meister-Probe</b> rechnest du 10 Aufgaben ohne Hilfe.',
+    '<b>Gemischt üben:</b> Tippe oben auf 🎯. Dort kreuzt du mehrere Reihen an und übst sie durcheinander.',
     '<b>Die Tafel</b> zeigt, welche Rechnungen du schon sicher kannst: grün ist sicher, gelb wird besser, rot üben wir noch.'
   ]);
 }
@@ -593,9 +594,10 @@ function trick(n) {
 let SES = null;
 function startBau(n) { if (!store.seenBig && n > 10) { store.seenBig = true; save(); say(GUARD[n].n, ICON[GUARD[n].t], `Jetzt kommt das <b>grosse Einmaleins</b>! Keine Angst: ${n} ist 10 + ${n - 10}. Du rechnest zuerst mal 10 und dann mal ${n - 10}.`, [['Los!', () => startSession(n, 'bau')]]); return; } startSession(n, 'bau'); }
 function startSession(n, mode) {
-  SES = { n, mode, idx: 0, ok: 0, done: 0, total: mode === 'bau' ? PLANKS : mode === 'blitz' ? 999 : 10, res: [], retry: [], last: [], t0: 0, wrong: 0, helped: false };
+  SES = { n, mode, per: {}, lastN: 0, idx: 0, ok: 0, done: 0, total: mode === 'bau' ? PLANKS : mode === 'blitz' ? 999 : 10, res: [], retry: [], last: [], t0: 0, wrong: 0, helped: false };
   if (mode === 'bau') SES.idx = store.br[n] || 0;
   if (mode === 'blitz') { SES.end = performance.now() + 60000; SES.pool = blitzPool(); }
+  if (mode === 'mix') { SES.pool = MIXPOOL.slice(); SES.total = MIXN; }
   UI = 'task'; showScr('task', true); buildPad(); nextTask();
 }
 function blitzPool() { const a = []; for (let n = 1; n <= 20; n++) if (active(n) && open(n)) a.push(n); if (!a.length) for (let n = 1; n <= 20; n++) if (active(n)) a.push(n); return a.length ? a : [2, 5, 10]; }
@@ -605,6 +607,7 @@ function blitzIntro() {
 }
 function headText() {
   const S = SES; if (S.mode === 'blitz') return `⚡ Blitz-Runde · ${S.ok} richtig`;
+  if (S.mode === 'mix') return `🎯 Gemischt üben · ${S.pool.join(', ')}`;
   const G = GUARD[S.n];
   return { bau: `🪵 ${S.n}er-Brücke`, meister: `⭐ Meister-Probe ${S.n}er`, ueben: `🎯 ${S.n}er üben` }[S.mode] + ` · ${ICON[G.t]}`;
 }
@@ -617,13 +620,19 @@ function nextTask() {
   const S = SES; S.helped = false; S.wrong = 0; S.input = ''; S.locked = false;
   let n = S.n, k;
   if (S.mode === 'blitz') { n = pick(S.pool); k = pickK(n, S.last); }
+  else if (S.mode === 'mix') {
+    const due = S.retry.findIndex(r => r.due <= S.done);
+    if (due >= 0) { n = S.retry[due].n; k = S.retry[due].k; S.retry.splice(due, 1); }
+    else { n = pickN(S.pool, S.lastN); k = pickK(n, []); }
+    S.lastN = n;
+  }
   else {
     const due = S.retry.findIndex(r => r.due <= S.done);
     if (due >= 0 && S.mode !== 'meister') { k = S.retry[due].k; S.retry.splice(due, 1); }
     else if (S.mode === 'meister') { if (!S.ks) S.ks = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); k = S.ks[S.done % 10]; }
     else k = pickK(n, S.last);
   }
-  S.last = [k].concat(S.last).slice(0, 3);
+  if (S.mode !== 'mix') S.last = [k].concat(S.last).slice(0, 3);
   S.t = makeTask(n, k, pickType(S.mode === 'bau' && (store.br[n] || 0) < 3 ? false : undefined));
   S.t0 = performance.now();
   $('#tHead').textContent = headText(); drawPlanks(); $('#tFb').textContent = ''; $('#tFb').className = 'fb'; $('#tHelp').innerHTML = ''; $('#tBtns').innerHTML = '';
@@ -677,7 +686,8 @@ function submit(timeout) {
   if (ok) {
     if (!S.helped && S.wrong === 0) record(t.n, t.k, true, dt, false);
     sOk(); renderQ('ok'); fb(true, S.helped ? 'Richtig! Diese Rechnung kommt gleich nochmals.' : S.wrong ? 'Jetzt stimmt es!' : praise());
-    if (S.wrong || S.helped) S.retry.push({ k: t.k, due: S.done + 3 });
+    if (S.wrong || S.helped) S.retry.push({ n: t.n, k: t.k, due: S.done + 3 });
+    if (S.mode === 'mix') { const r = S.per[t.n] || (S.per[t.n] = [0, 0]); r[1]++; if (!S.wrong && !S.helped) r[0]++; }
     S.res[S.done] = !S.wrong; S.done++; S.locked = true;
     if (S.mode === 'bau') { S.idx++; store.br[S.n] = S.idx; save(); sPlank(); updBridge(S.n, true); hud(); }
     else { S.idx = S.done; }
@@ -708,6 +718,12 @@ function endSession() {
     else say(G.n, face, `Du hast <b>${S.ok} von 10</b> richtig. Für den Stern brauchst du 9. Übe noch ein bisschen, dann klappt es bestimmt!`, [['Üben', () => startSession(S.n, 'ueben')], ['Nochmals probieren', () => startSession(S.n, 'meister'), 'sec'], ['Später', null, 'sec']]);
     return;
   }
+  if (S.mode === 'mix') {
+    const first = S.res.filter(x => x).length, rows = Object.keys(S.per).map(Number).sort((a, b) => a - b).map(n => `<li>${n}er-Reihe: ${S.per[n][0]} von ${S.per[n][1]} gleich richtig</li>`).join('');
+    if (first === S.total) { sWin(); confetti(); }
+    say('Mira Möwe', '🐦', `${first === S.total ? 'Perfekt! ' : 'Gut geübt! '}<b>${first} von ${S.total}</b> hast du gleich beim ersten Mal richtig gemacht.<ul style="margin:6px 0 0 18px;padding:0">${rows}</ul>`, [['Nochmals', () => startMixAgain()], ['Andere Reihen', openMix, 'sec'], ['Fertig', null, 'sec']]);
+    return;
+  }
   if (S.mode === 'ueben') { const G = GUARD[S.n]; say(G.n, ICON[G.t], `Gut geübt! ${S.res.filter(x => x).length} von ${S.total} hast du gleich beim ersten Mal richtig gemacht.`, [['Danke!'], ['Meister-Probe', () => startSession(S.n, 'meister'), 'sec']]); return; }
   if (S.mode === 'blitz') {
     const rec = S.ok > (store.rec || 0); if (rec) { store.rec = S.ok; save(); drawBoard(); sWin(); confetti(); }
@@ -723,6 +739,40 @@ function tickTask() {
   const S = SES; if (!S) return; const now = performance.now(), bar = $('#tTimer i');
   if (S.mode === 'blitz') { const left = Math.max(0, S.end - now); bar.style.width = (left / 600) + '%'; if (left <= 0 && !S.locked) { S.locked = true; endSession(); } }
   else if (S.deadline) { const tot = S.n > 10 ? 20000 : 10000, left = Math.max(0, S.deadline - now); bar.style.width = (left / tot * 100) + '%'; if (left <= 0 && !S.locked) submit(true); }
+}
+
+
+/* =================== Gemischt üben (mehrere Reihen) =================== */
+let MIXPOOL = [], MIXN = 10;
+function startMixAgain() { if (store.mix) { MIXPOOL = store.mix.r.filter(n => active(n)); MIXN = store.mix.c; } if (!MIXPOOL.length) return openMix(); startSession(0, 'mix'); }
+function pickN(pool, lastN) {
+  let tot = 0; const ws = pool.map(n => { let w = 1 + (9 - level(n)) / 3; if (n === lastN && pool.length > 1) w *= .3; tot += w; return w; });
+  let r = Math.random() * tot; for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) return pool[i]; } return pool[pool.length - 1];
+}
+function openMix() {
+  sClick(); const act = []; for (let n = 1; n <= 20; n++) if (active(n)) act.push(n);
+  const sel = new Set((store.mix && store.mix.r ? store.mix.r : act.filter(n => built(n))).filter(n => active(n)));
+  const cnt = store.mix && store.mix.c || 10;
+  const chk = n => `<label class="chk"><input type="checkbox" data-m="${n}" ${sel.has(n) ? 'checked' : ''}>${ICON[GUARD[n].t]} ${n}er</label>`;
+  const small = act.filter(n => n <= 10), big = act.filter(n => n > 10);
+  let h = `<button class="sec x">✕</button><h2>🎯 Gemischt üben</h2><p class="mut sm">Kreuze die Reihen an, die du zusammen üben willst. Die Rechnungen kommen gemischt. Wenn du Mühe hast, hilft dir das Punktfeld.</p>
+  <div class="row" style="margin:6px 0"><button class="sec" data-q="all">Alle</button>${small.length && big.length ? '<button class="sec" data-q="small">Kleines 1×1</button><button class="sec" data-q="big">Grosses 1×1</button>' : ''}<button class="sec" data-q="weak">Meine wackligen</button><button class="sec" data-q="none">Keine</button></div>`;
+  if (small.length) h += `<div class="unitH">Kleines Einmaleins</div><div class="chks">${small.map(chk).join('')}</div>`;
+  if (big.length) h += `<div class="unitH">Grosses Einmaleins</div><div class="chks">${big.map(chk).join('')}</div>`;
+  h += `<div class="unitH">Wie viele Rechnungen?</div><div class="row">${[10, 20, 30].map(c => `<button class="${c === cnt ? 'co' : 'sec'}" data-c="${c}">${c}</button>`).join('')}</div>
+  <div class="row" style="margin-top:14px"><button id="mixGo" style="flex:1">Los geht's!</button></div><div class="fb bad" id="mixFb"></div>`;
+  panel(h);
+  let c = cnt; const boxes = () => [...$('#pCard').querySelectorAll('[data-m]')];
+  $('#pCard').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { sClick(); c = +b.dataset.c; $('#pCard').querySelectorAll('[data-c]').forEach(x => x.className = +x.dataset.c === c ? 'co' : 'sec'); });
+  $('#pCard').querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+    sClick(); const q = b.dataset.q; const weak = q === 'weak' ? act.slice().sort((a, b2) => level(a) - level(b2)).slice(0, 3) : [];
+    boxes().forEach(x => { const n = +x.dataset.m; x.checked = q === 'all' || (q === 'small' && n <= 10) || (q === 'big' && n > 10) || weak.includes(n); });
+  });
+  $('#mixGo').onclick = () => {
+    const r = boxes().filter(x => x.checked).map(x => +x.dataset.m);
+    if (!r.length) { $('#mixFb').textContent = 'Kreuze mindestens eine Reihe an.'; return; }
+    store.mix = { r, c }; save(); MIXPOOL = r; MIXN = c; showScr('panel', false); UI = null; startSession(0, 'mix');
+  };
 }
 
 /* =================== Reihen-Lauf =================== */
@@ -987,6 +1037,7 @@ $('#tName').addEventListener('keydown', e => { if (e.key === 'Enter') startGame(
 $('#bTeach').onclick = () => LehrerCode.pruefen(() => openTeacher('set'));
 $('#bCode').onclick = () => { showScr('title', false); openMenu('klasse'); };
 $('#bMap').onclick = () => { if (!UI) openMap(); };
+$('#bMix').onclick = () => { if (!UI) openMix(); };
 $('#bTafel').onclick = () => { if (!UI) openTafel(); };
 $('#bMenu').onclick = () => { if (!UI) openMenu(); };
 $('#panel').addEventListener('click', e => { if (e.target.id === 'panel') { stopScan(); closePanel(); } });
