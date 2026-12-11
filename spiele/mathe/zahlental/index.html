@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Die Chroniken von Zahlental</title>
+<meta name="claude:search" content="Ein 3D-Mathe-Rollenspiel im Browser für die 6. Klasse. Man wandert mit einer Figur durch ein Bergtal, löst Rechnungen mit Dezimalzahlen, um verwirrte Nebelwesen zu befreien, hilft Dorfbewohnern und besteht am Schluss eine Meisterprüfung. Mit Lernhilfen Schritt für Schritt, Logbuch, Freischalt-Codes und Klassenübersicht für die Lehrperson.">
+<meta name="description" content="Ein 3D-Mathe-Rollenspiel für die 6. Klasse. Die Lehrperson schaltet die Kapitel des Lehrmittels frei, das Spiel passt sich jedem Kind an.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warmes Bergabenteuer, ermutigend, nie bedrohlich
+   IDEA: ein altes Uhrmacher-Logbuch aus einem Alpental
+   COLOUR and TYPE: Tannengrün, Messing, Kupfer, Pergament; Fredoka + Nunito */
+:root{--bg:#16281f;--panel:rgba(20,38,29,.94);--line:#3e6a52;--ink:#fff8e8;--gold:#f2b632;--copper:#d9783b;--mut:#bcd3c3;--ok:#6ee08f;--bad:#ff7a6b;--paper:#fff6e0;--paperInk:#3a2a18}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:600 16px/1.45 Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#game{position:fixed;inset:0}#game canvas{display:block;width:100%;height:100%}
+h1,h2,h3,.fr{font-family:Fredoka,Nunito,sans-serif;font-weight:700;margin:0;line-height:1.1}
+button{font:800 16px Nunito,sans-serif;color:#2a1a05;background:var(--gold);border:0;border-radius:14px;min-height:46px;padding:10px 18px;cursor:pointer;box-shadow:0 4px 0 #a8741a;transition:transform .08s}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #a8741a}
+button.sec{background:#2f5442;color:var(--ink);box-shadow:0 4px 0 #1b3328}
+button.cu{background:var(--copper);color:#fff;box-shadow:0 4px 0 #94471b}
+button:disabled{opacity:.45;pointer-events:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,textarea,select{font:700 16px Nunito,sans-serif;color:var(--ink);background:#0e1c15;border:2px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;user-select:text;-webkit-user-select:text}
+.scr{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 14px 14px;z-index:20;overflow:auto}
+.scr.on{display:flex}
+.scr.dim{background:rgba(8,18,12,.55)}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:22px;padding:clamp(16px,3vw,28px);width:min(640px,100%);box-shadow:0 20px 60px rgba(0,0,0,.45);max-height:calc(100dvh - 28px);overflow:auto}
+.card.wide{width:min(980px,100%)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.col{display:flex;flex-direction:column;gap:10px}
+.mut{color:var(--mut)}.sm{font-size:14px}
+.gap{height:12px}
+#title{background:radial-gradient(ellipse at 50% 30%,rgba(255,220,150,.25),rgba(10,25,18,.75))}
+#title .card{text-align:center;width:min(560px,100%)}
+#title h1{font-size:clamp(34px,7vw,54px);color:var(--gold);text-shadow:0 3px 0 #6b4a0c}
+#title .sub{font-size:18px;color:var(--mut);margin:6px 0 18px}
+#title .col button{width:100%}
+.gear{display:inline-block;width:1em;height:1em;vertical-align:-.12em}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
+#hud.on{display:block}
+#hudL{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:8px 12px;min-width:180px}
+#hudL .nm{font:700 17px Fredoka,sans-serif}
+#xpbar{height:8px;background:#0e1c15;border-radius:6px;overflow:hidden;margin-top:4px}#xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--copper));width:0}
+#hudR{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;pointer-events:auto}
+#hudR .pill{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:7px 11px;font:700 17px Fredoka,sans-serif;display:flex;gap:6px;align-items:center}
+#hudR button{min-height:44px;padding:8px 13px}
+#quest{position:absolute;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));background:var(--panel);border:2px solid var(--gold);border-radius:16px;padding:7px 14px;max-width:min(520px,52vw);text-align:center;font-size:15px}
+#quest b{color:var(--gold)}#quest .q2{color:var(--mut);font-size:13px;margin-top:2px}
+#arrow{display:block;margin:2px auto 0;width:26px;height:26px;transition:transform .15s}
+#act{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));pointer-events:auto;display:none;font-size:18px;min-height:64px;padding:12px 22px;border-radius:20px}
+#act.on{display:block}
+#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:var(--paper);color:var(--paperInk);border-radius:16px;padding:10px 18px;font:700 19px Fredoka,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35);opacity:0;transition:opacity .3s;max-width:86vw;text-align:center}
+#toast.on{opacity:1}
+#joyb,#joyk{position:fixed;border-radius:50%;pointer-events:none;display:none;z-index:6}
+#joyb{width:110px;height:110px;margin:-55px 0 0 -55px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35)}
+#joyk{width:50px;height:50px;margin:-25px 0 0 -25px;background:rgba(242,182,50,.8)}
+#zoom{position:absolute;right:max(14px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;pointer-events:auto}#zoom button{width:48px;height:48px;padding:0;border-radius:50%;font:700 26px Fredoka,sans-serif;line-height:1}
+#help{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:13px;color:#fff;background:rgba(0,0,0,.35);padding:5px 12px;border-radius:10px;white-space:nowrap}
+/* Dialog */
+#dlg{align-items:flex-end}
+#dlg .card{width:min(720px,100%);border-color:var(--gold)}
+#dlgWho{color:var(--gold);font:700 20px Fredoka,sans-serif;margin-bottom:6px}
+#dlgTxt{font-size:18px;line-height:1.5}
+#dlgBtns{margin-top:14px}
+/* Duell */
+#duel .card{width:min(700px,100%);border-color:var(--copper)}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.dh h3{font-size:20px;color:var(--gold)}
+.dots{display:flex;gap:6px}.dots i{width:14px;height:14px;border-radius:50%;background:#2f5442;border:2px solid var(--line)}.dots i.ok{background:var(--ok)}.dots i.cur{background:var(--gold)}.dots i.bad{background:var(--bad)}
+.lz{font-size:13px;color:var(--mut);margin-bottom:6px}
+.story{background:rgba(255,246,224,.08);border-left:4px solid var(--gold);padding:8px 12px;border-radius:8px;margin-bottom:10px;font-size:17px}
+.qq{font:700 clamp(24px,5vw,34px) Fredoka,sans-serif;text-align:center;margin:8px 0 12px;letter-spacing:.01em}
+.ansrow{display:flex;gap:8px;justify-content:center;align-items:center}
+.ansrow input{font:700 26px Fredoka,sans-serif;text-align:center;max-width:240px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choices button{font:700 20px Fredoka,sans-serif;background:#2f5442;color:var(--ink);box-shadow:0 4px 0 #1b3328}
+.choices button.ok{background:var(--ok);color:#0c2a17}.choices button.bad{background:var(--bad)}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
+.pad button{min-height:50px;font:700 22px Fredoka,sans-serif;background:#2f5442;color:var(--ink);box-shadow:0 3px 0 #1b3328;padding:6px}
+.pad button.ok{background:var(--gold);color:#2a1a05;box-shadow:0 3px 0 #a8741a}
+.fb{min-height:26px;text-align:center;font-weight:800;margin-top:8px}
+.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}
+.tikka{background:var(--paper);color:var(--paperInk);border-radius:16px;padding:12px 14px;margin-top:10px;font-size:16px}
+.tikka h4{margin:0 0 6px;font:700 17px Fredoka,sans-serif;color:#8a4a16}
+.tikka ul{margin:4px 0 4px 18px;padding:0}.tikka li{margin:2px 0}
+.tikka .ex{background:#fbe7bf;border-radius:10px;padding:8px 10px;margin-top:8px;font-family:Fredoka,sans-serif;font-weight:500}
+.steps{margin-top:8px}.steps .st{padding:6px 10px;border-radius:10px;margin:4px 0;background:rgba(255,255,255,.06)}
+.steps .st.done{color:var(--ok)}.steps .st.cur{border:2px solid var(--gold)}
+.hint{color:var(--gold);text-align:center;margin-top:6px}
+/* Logbuch */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tabs button{min-height:40px;padding:6px 12px;font-size:15px;background:#2f5442;color:var(--ink);box-shadow:0 4px 0 #1b3328}
+.tabs button.on{background:var(--copper);color:#fff;box-shadow:0 4px 0 #94471b}
+.lzrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);margin:5px 0}
+.badge{font-size:13px;font-weight:900;border-radius:20px;padding:3px 10px;white-space:nowrap}
+.b-neu{background:#2f5442;color:var(--mut)}.b-uns{background:#7a2e26;color:#ffd9d3}.b-wird{background:#8a6a12;color:#fff1c4}.b-sich{background:#1f6b3b;color:#d6ffe2}
+.unitH{font:700 17px Fredoka,sans-serif;color:var(--gold);margin:12px 0 4px}
+.code{font:700 18px ui-monospace,Menlo,monospace;background:#0e1c15;border:2px dashed var(--line);border-radius:12px;padding:10px;word-break:break-all;user-select:text;-webkit-user-select:text}
+.qr svg{width:min(220px,60vw);height:auto;background:#fff;border-radius:10px;display:block}
+table.t{border-collapse:collapse;width:100%;font-size:14px}table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px 6px;text-align:left;vertical-align:middle}
+table.t th{color:var(--gold);font-weight:900;position:sticky;top:0;background:#14261d}
+.cell{display:inline-block;width:18px;height:18px;border-radius:5px}
+.chk{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.04);margin:4px 0}
+.chk input{width:22px;height:22px;flex:none}
+.chk.off{opacity:.45}
+.tscroll{overflow:auto;max-height:50vh}
+#scVid{width:100%;max-height:50vh;border-radius:12px;background:#000;display:none}
+@media (max-width:760px){#quest{top:calc(max(10px,env(safe-area-inset-top)) + 64px);max-width:94vw;width:max-content;font-size:14px;padding:5px 12px}#hudL{min-width:0;padding:6px 9px;max-width:42vw}#hudL .nm{font-size:15px}#hudR{gap:5px}#hudR .pill{padding:5px 8px;font-size:15px}#hudR .lbl{display:none}#help{display:none}.choices{grid-template-columns:1fr}}
+@media (max-height:500px){.card{padding:12px 18px}.qq{margin:2px 0 6px;font-size:24px}.lz{display:none}.dh{margin-bottom:2px}.ansrow input{font-size:20px;padding:6px}.pad{gap:5px;margin-top:6px}.pad button{min-height:34px;font-size:18px}#quest{top:max(10px,env(safe-area-inset-top));max-width:40vw}#hudR .lbl{display:none}#help{display:none}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud">
+  <div id="hudL"><div class="nm" id="hName">–</div><div class="sm mut" id="hLvl">Stufe 1</div><div id="xpbar"><i id="hXp"></i></div></div>
+  <div id="quest"><div id="qT">–</div><div class="q2" id="qT2"></div><svg id="arrow" viewBox="0 0 24 24"><path d="M12 2l7 12h-4v8h-6v-8H5z" fill="#f2b632" stroke="#5a3d07" stroke-width="1.2"/></svg></div>
+  <div id="hudR"><div class="pill" title="Zahnräder"><svg class="gear" viewBox="0 0 24 24"><path fill="#f2b632" d="M12 8a4 4 0 100 8 4 4 0 000-8zm9 5.2v-2.4l-2.4-.5a7 7 0 00-.8-1.9l1.4-2-1.7-1.7-2 1.4a7 7 0 00-1.9-.8L13.2 3h-2.4l-.5 2.4a7 7 0 00-1.9.8l-2-1.4-1.7 1.7 1.4 2a7 7 0 00-.8 1.9L3 10.8v2.4l2.4.5c.2.7.4 1.3.8 1.9l-1.4 2 1.7 1.7 2-1.4c.6.4 1.2.6 1.9.8l.5 2.4h2.4l.5-2.4c.7-.2 1.3-.4 1.9-.8l2 1.4 1.7-1.7-1.4-2c.4-.6.6-1.2.8-1.9z"/></svg><span id="hGears">0/3</span></div><div class="pill" title="Befreite Nebelwesen">✨ <span id="hWisp">0</span></div><button class="sec" id="bBook" aria-label="Logbuch öffnen">📖<span class="lbl"> Logbuch</span></button></div>
+  <button id="act">Sprechen</button>
+  <div id="zoom"><button class="sec" id="zIn" aria-label="Näher heranzoomen">+</button><button class="sec" id="zOut" aria-label="Weiter wegzoomen">−</button></div>
+  <div id="toast"></div>
+  <div id="help">Laufen: Pfeiltasten oder WASD · Kamera: Maus ziehen · Zoom: Mausrad oder + / − · Sprechen: E oder Leertaste</div>
+</div>
+<div id="joyb"></div><div id="joyk"></div>
+
+<!-- Titel -->
+<div class="scr on" id="title"><div class="card">
+  <h1>Die Chroniken von Zahlental</h1>
+  <div class="sub">Ein Mathe-Abenteuer in den Bergen · 6. Klasse</div>
+  <div class="col">
+    <button id="bPlay">Spielen</button>
+    <button class="sec" id="bCode">Freischalt-Code eingeben</button>
+    <button class="sec" id="bTeacher">Für die Lehrperson</button>
+  </div>
+  <p class="sm mut" id="tInfo" style="margin:14px 0 0"></p>
+</div></div>
+
+<!-- Name -->
+<div class="scr dim" id="sName"><div class="card">
+  <h2>Wer bist du?</h2><div class="gap"></div>
+  <label class="sm mut" for="iName">Dein Vorname</label>
+  <input id="iName" maxlength="20" autocomplete="off" placeholder="z. B. Lea">
+  <div class="gap"></div>
+  <div class="sm mut">Farbe von Hut und Jacke</div>
+  <div class="row" id="looks" style="margin-top:6px"></div>
+  <div class="gap"></div>
+  <div class="row"><button id="bNameGo">Los geht's</button><button class="sec" id="bNameBack">Zurück</button></div>
+</div></div>
+
+<!-- Dialog -->
+<div class="scr" id="dlg"><div class="card"><div id="dlgWho"></div><div id="dlgTxt"></div><div class="row" id="dlgBtns"></div></div></div>
+
+<!-- Duell / Auftrag -->
+<div class="scr dim" id="duel"><div class="card">
+  <div class="dh"><h3 id="dWho">Nebelwesen</h3><div class="dots" id="dDots"></div></div>
+  <div class="lz" id="dLz"></div>
+  <div id="dStory" class="story" style="display:none"></div>
+  <div class="qq" id="dQ"></div>
+  <div id="dAns"></div>
+  <div class="fb" id="dFb"></div>
+  <div id="dHelp"></div>
+  <div class="row" id="dBtns" style="margin-top:12px;justify-content:center"></div>
+</div></div>
+
+<!-- Logbuch -->
+<div class="scr dim" id="book"><div class="card wide">
+  <div class="dh"><h2>Logbuch</h2><button class="sec" id="bBookX">Weiter spielen</button></div>
+  <div class="tabs" id="bTabs"><button data-t="lz" class="on">Lernziele</button><button data-t="save">Punkte-Code</button><button data-t="code">Freischalt-Code</button><button data-t="set">Einstellungen</button></div>
+  <div id="bBody"></div>
+</div></div>
+
+<!-- Freischalt-Code eingeben -->
+<div class="scr dim" id="sCode"><div class="card">
+  <h2>Freischalt-Code</h2><p class="mut">Deine Lehrperson gibt dir einen Code oder einen QR-Code. Damit öffnen sich die Kapitel, die ihr gerade behandelt.</p>
+  <input id="iUnl" placeholder="ZT-…" autocomplete="off">
+  <div class="fb" id="uFb"></div>
+  <div class="row"><button id="bUnlGo">Einlösen</button><button class="sec" id="bUnlScan">QR-Code scannen</button><button class="sec" id="bUnlBack">Zurück</button></div>
+</div></div>
+
+<!-- Lehrperson -->
+<div class="scr dim" id="sTeacher"><div class="card wide">
+  <div class="dh"><h2>Für die Lehrperson</h2><button class="sec" id="tBack">Zurück</button></div>
+  <div class="tabs" id="tTabs"><button data-t="unl" class="on">Kapitel freischalten</button><button data-t="cls">Klassenübersicht</button></div>
+  <div id="tBody"></div>
+</div></div>
+
+<!-- Scanner -->
+<div class="scr dim" id="sScan"><div class="card">
+  <h2 id="scTitle">QR-Code scannen</h2><p class="mut" id="scInfo"></p>
+  <video id="scVid" playsinline muted></video>
+  <div class="fb" id="scFb"></div>
+  <input type="file" id="scFile" accept="image/*" capture="environment" style="display:none">
+  <div class="row"><button class="sec" id="scPhoto">Foto aufnehmen</button><button class="sec" id="scBack">Fertig</button></div>
+</div></div>
+
+<script src="three.min.js"></script>
+<script src="qr.js"></script>
+<script src="aufgaben.js"></script>
+<script src="spiel.js"></script>
+</body>
+</html>

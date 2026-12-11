@@ -1,0 +1,35 @@
+[
+  {
+    "pfad": "palmhafen",
+    "ordner": "spiele/deutsch",
+    "titel": "Die Palmhafen-Akten",
+    "fach": "Deutsch",
+    "klasse": "5./6. Klasse",
+    "text": "Löse als Detektivin oder Detektiv Fälle in der Küstenstadt und finde Wortarten als Spuren.",
+    "symbol": "🔍",
+    "farbe1": "#ff5fa2",
+    "farbe2": "#6a3cff"
+  },
+  {
+    "pfad": "zahlental",
+    "ordner": "spiele/mathe/zahlental",
+    "titel": "Die Chroniken von Zahlental",
+    "fach": "Mathematik",
+    "klasse": "6. Klasse",
+    "text": "Reise durch ein Rätselreich und knacke Rechenrätsel zu den Kapiteln aus dem Mathebuch.",
+    "symbol": "🏰",
+    "farbe1": "#f2b632",
+    "farbe2": "#2f6b4c"
+  },
+  {
+    "pfad": "malmeer",
+    "ordner": "spiele/mathe/malmeer",
+    "titel": "Die Brücken von Malmeer",
+    "fach": "Mathematik",
+    "klasse": "3./4. Klasse",
+    "text": "Baue mit dem Einmaleins Brücken zwischen den Inseln und wecke die Tier-Wächter.",
+    "symbol": "🌉",
+    "farbe1": "#23c3d8",
+    "farbe2": "#0b5a72"
+  }
+]

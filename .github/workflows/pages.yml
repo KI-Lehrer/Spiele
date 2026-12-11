@@ -22,15 +22,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - name: Seite zusammenstellen
-        run: |
-          mkdir -p _site/palmhafen
-          cp -r spiele/deutsch/. _site/palmhafen/
-          rm -f _site/palmhafen/README.md
-          cat > _site/index.html <<'HTML'
-          <!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=palmhafen/"><title>Spiele</title></head><body><a href="palmhafen/">Die Palmhafen-Akten</a></body></html>
-          HTML
-          touch _site/.nojekyll
+        run: node .github/baue-seite.mjs _site
       - uses: actions/configure-pages@v5
         with:
           enablement: true
