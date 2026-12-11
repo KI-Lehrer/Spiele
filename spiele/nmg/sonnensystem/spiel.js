@@ -40,14 +40,14 @@ const NB = K.length, ALL = (1 << (NB + EXTRA.length)) - 1;
 const NEWB = ALL & ~((1 << (NB + LABS.length + MISS.length)) - 1); // Forscherposten: in älteren Codes (ohne N) immer offen
 const TB = {}; THEMEN.forEach(t => { TB[t.id] = t; });
 const ORDER = ['erde', 'mond', 'mars', 'venus', 'merkur', 'sonne', 'jupiter', 'saturn', 'uranus', 'neptun', 'pluto'];
-const SHIPS = [{ n: 'Polarlicht', c: '#4fe0d0', at: 0 }, { n: 'Sonne', c: '#ffc93c', at: 2 }, { n: 'Koralle', c: '#ff7a59', at: 4 }, { n: 'Komet', c: '#dfe6ff', at: 7 }, { n: 'Nebel', c: '#c77dff', at: 10 }, { n: 'Gold', c: '#e0a800', at: 14 }];
+const SHIPS = [{ n: 'Polarlicht', c: '#4fe0d0', at: 0 }, { n: 'Sonne', c: '#ffc93c', at: 2 }, { n: 'Koralle', c: '#ff7a59', at: 4 }, { n: 'Komet', c: '#dfe6ff', at: 7 }, { n: 'Nebel', c: '#c77dff', at: 10 }, { n: 'Gold', c: '#e0a800', at: 14 }]; // Farben werden mit Sternen freigespielt
 const QN = 5, PASS = 4;
 
 /* =================== Speicher =================== */
 const KEY = 'sonnensystem_v1', TKEY = 'sonnensystem_lehrer_v1';
 const DEF = { mask: ALL, fl: 'N' };
 const normCls = c => !c ? null : String(c.fl || '').includes('N') ? c : { mask: c.mask | NEWB, fl: String(c.fl || '').replace(/0/g, '') + 'N' };
-const fresh = () => ({ name: '', ship: 0, b: {}, q: {}, m: {}, rec: 0, intro: false, cls: null, ton: true, spar: null, still: false });
+const fresh = () => ({ name: '', ship: 0, typ: 0, b: {}, q: {}, m: {}, rec: 0, intro: false, cls: null, ton: true, spar: null, still: false });
 let store = fresh();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') store = Object.assign(store, s); } catch (e) { }
 store.cls = normCls(store.cls);
@@ -258,19 +258,87 @@ function updLabel(o, text) {
 }
 
 /* Raumschiff */
-function makeShipMesh(c) {
+// Raumschiff-Modelle (eigene Entwürfe). Vorne = +z. Jedes Modell setzt Rumpf, Akzentfarbe, Fenster und Düse.
+const TYPEN = [
+  { id: 'pfeil', n: 'Pfeil', icon: '🚀', t: 'schnelle Rakete' },
+  { id: 'teller', n: 'Teller', icon: '🛸', t: 'fliegende Untertasse' },
+  { id: 'kugel', n: 'Kugel-Expedition', icon: '🔭', t: 'Forschungsschiff mit langem Gerüst' },
+  { id: 'segler', n: 'Solarsegler', icon: '🛰️', t: 'mit grossen Solarflügeln' },
+  { id: 'frachter', n: 'Frachter', icon: '📦', t: 'rundes Transportschiff' },
+  { id: 'kreuz', n: 'Kreuzflügler', icon: '✖️', t: 'vier Flügel in X-Form' },
+  { id: 'keil', n: 'Keil-Kreuzer', icon: '🔺', t: 'grosses Dreieck-Schiff' }
+];
+function makeShipMesh(c, typ) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const hull = new THREE.MeshLambertMaterial({ color: '#f2f4ff' }), acc = new THREE.MeshLambertMaterial({ color: c });
-  const b = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, 1.6, 16), hull); b.rotation.x = Math.PI / 2; body.add(b);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(.42, 1, 16), acc); nose.rotation.x = Math.PI / 2; nose.position.z = 1.3; body.add(nose);
-  const win = new THREE.Mesh(new THREE.SphereGeometry(.26, 12, 10), new THREE.MeshLambertMaterial({ color: '#4fe0d0', emissive: '#0d5a55' })); win.position.set(0, .3, .45); win.scale.set(1, .7, 1.3); body.add(win);
-  for (const [x, y, rz] of [[.55, 0, 0], [-.55, 0, 0], [0, .5, Math.PI / 2]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(.6, .06, .7), acc); f.position.set(x, y, -.55); f.rotation.z = rz; body.add(f); }
-  const noz = new THREE.Mesh(new THREE.CylinderGeometry(.3, .38, .3, 12), mat('#5a6280')); noz.rotation.x = Math.PI / 2; noz.position.z = -.92; body.add(noz);
-  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffb347', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fl.position.z = -1.3; body.add(fl);
+  const hull = mat('#f2f4ff'), grey = mat('#9aa3c0'), dark = mat('#5a6280'), acc = new THREE.MeshLambertMaterial({ color: c }), glass = mat('#4fe0d0', { emissive: '#0d5a55' });
+  const add = (geo, m, x, y, z, rx, ry, rz, sx, sy, sz) => { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); o.rotation.set(rx || 0, ry || 0, rz || 0); if (sx) o.scale.set(sx, sy, sz); body.add(o); return o; };
+  const cyl = (r1, r2, h, n) => new THREE.CylinderGeometry(r1, r2, h, n || 14), box = (x, y, z) => new THREE.BoxGeometry(x, y, z), sph = (r) => new THREE.SphereGeometry(r, 16, 12);
+  const H = Math.PI / 2; let flz = -1.3, fly = 0;
+  if (typ === 'teller') {
+    add(cyl(1.25, 1.1, .22, 28), hull, 0, 0, .1);
+    add(new THREE.TorusGeometry(1.2, .07, 8, 32), acc, 0, 0, .1, H);
+    add(sph(.42), glass, 0, .22, .1, 0, 0, 0, 1, .7, 1);
+    add(cyl(.5, .3, .25, 20), dark, 0, -.2, .1);
+    for (const a of [0, 2.1, 4.2]) add(sph(.09), mat('#ffc93c', { emissive: '#8a6a12' }), Math.sin(a) * .85, -.05, .1 + Math.cos(a) * .85);
+    add(cyl(.22, .28, .5), dark, 0, 0, -1.15, H); flz = -1.5;
+  } else if (typ === 'kugel') {
+    add(sph(.62), hull, 0, 0, 1.1);
+    add(sph(.24), glass, 0, .1, 1.62, 0, 0, 0, 1, .8, .6);
+    add(new THREE.TorusGeometry(.62, .06, 8, 28), acc, 0, 0, 1.1);
+    add(box(.22, .22, 2.2), grey, 0, 0, -.4);
+    for (const z of [.2, -.4, -1]) add(box(.5, .14, .22), dark, 0, 0, z);
+    for (const sx of [1, -1]) { add(box(.9, .06, .18), grey, sx * .5, 0, -.9); add(cyl(.12, .12, .6), acc, sx * .95, 0, -.9, H); }
+    add(cyl(.2, .26, .35), dark, 0, 0, -1.6, H); flz = -1.9;
+  } else if (typ === 'segler') {
+    add(sph(.45), hull, 0, 0, .2, 0, 0, 0, 1, 1, 1.3);
+    add(sph(.24), glass, 0, .16, .65, 0, 0, 0, 1, .8, .8);
+    for (const sx of [1, -1]) {
+      add(box(.5, .08, .08), grey, sx * .6, 0, .2);
+      add(box(1.4, .05, 1), mat('#1d3a8a', { emissive: '#0a1640' }), sx * 1.55, 0, .2);
+      add(box(1.44, .07, .06), acc, sx * 1.55, 0, .7); add(box(1.44, .07, .06), acc, sx * 1.55, 0, -.3);
+      for (const x of [.95, 1.3, 1.65, 2]) add(box(.03, .07, 1), grey, sx * x, 0, .2);
+    }
+    add(cyl(.18, .25, .3), dark, 0, 0, -.45, H); flz = -.75;
+  } else if (typ === 'frachter') {
+    add(cyl(1.1, 1.15, .32, 26), hull, 0, 0, 0);
+    add(cyl(.95, .95, .06, 26), acc, 0, .18, 0);
+    for (const [x, z] of [[-.45, -.25], [.45, -.25], [0, -.6], [-.4, .3], [.4, .3]]) add(box(.36, .26, .36), [grey, dark, acc][Math.abs(Math.round(x * 10 + z * 10)) % 3], x, .32, z);
+    add(cyl(.28, .32, .5, 16), hull, 0, .05, 1.2, H);
+    add(sph(.22), glass, 0, .15, 1.45, 0, 0, 0, 1, .7, .8);
+    add(box(1.4, .14, .14), mat('#ffb347', { emissive: '#7a3a00' }), 0, 0, -1.1); flz = -1.35;
+  } else if (typ === 'kreuz') {
+    add(cyl(.22, .32, 2.2), hull, 0, 0, .1, H);
+    add(new THREE.ConeGeometry(.22, .7, 14), acc, 0, 0, 1.55, H);
+    add(sph(.2), glass, 0, .22, .5, 0, 0, 0, 1, .8, 1.6);
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const w = new THREE.Group(); w.position.set(0, 0, -.5); w.rotation.z = Math.atan2(sy * .35, sx); body.add(w);
+      const wing = new THREE.Mesh(box(1.4, .05, .7), hull); wing.position.x = sx * .75; w.add(wing);
+      const st = new THREE.Mesh(box(1.1, .06, .12), acc); st.position.set(sx * .75, .02, .15); w.add(st);
+      const pod = new THREE.Mesh(cyl(.1, .1, .9, 10), grey); pod.rotation.x = H; pod.position.set(sx * 1.45, 0, .1); w.add(pod);
+      const e = new THREE.Mesh(cyl(.13, .13, .4, 10), dark); e.rotation.x = H; e.position.set(sx * .3, 0, -.25); w.add(e);
+    }
+    flz = -1.2;
+  } else if (typ === 'keil') {
+    const sh = new THREE.Shape(); sh.moveTo(0, 1.7); sh.lineTo(1.05, -1); sh.lineTo(-1.05, -1); sh.lineTo(0, 1.7);
+    add(new THREE.ExtrudeGeometry(sh, { depth: .3, bevelEnabled: false }), hull, 0, -.15, 0, H, 0, 0);
+    const sh2 = new THREE.Shape(); sh2.moveTo(0, 1.1); sh2.lineTo(.55, -.95); sh2.lineTo(-.55, -.95); sh2.lineTo(0, 1.1);
+    add(new THREE.ExtrudeGeometry(sh2, { depth: .2, bevelEnabled: false }), grey, 0, .15, 0, H, 0, 0);
+    add(box(1.9, .06, .1), acc, 0, .17, -.9); add(box(.06, .08, 1.6), acc, 0, .37, .1);
+    add(box(.5, .3, .35), hull, 0, .45, -.6); add(sph(.13), glass, 0, .66, -.55);
+    for (const x of [-.6, 0, .6]) add(cyl(.15, .2, .3), dark, x, 0, -1.1, H);
+    flz = -1.4;
+  } else { // Pfeil
+    add(cyl(.42, .5, 1.6, 16), hull, 0, 0, 0, H);
+    add(new THREE.ConeGeometry(.42, 1, 16), acc, 0, 0, 1.3, H);
+    add(sph(.26), glass, 0, .3, .45, 0, 0, 0, 1, .7, 1.3);
+    for (const [x, y, rz] of [[.55, 0, 0], [-.55, 0, 0], [0, .5, H]]) add(box(.6, .06, .7), acc, x, y, -.55, 0, 0, rz);
+    add(cyl(.3, .38, .3, 12), dark, 0, 0, -.92, H);
+  }
+  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffb347', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fl.position.set(0, fly, flz); body.add(fl);
   return { g, body, fl };
 }
 let ship = null; const S = { x: 0, z: 25, vx: 0, vz: 0, rot: Math.PI, bank: 0 };
-function makeShip() { if (ship) W.scene.remove(ship.g); const L = SHIPS[store.ship] || SHIPS[0]; ship = makeShipMesh(L.c); W.scene.add(ship.g); }
+function makeShip() { if (ship) W.scene.remove(ship.g); const L = SHIPS[store.ship] || SHIPS[0], T = TYPEN[store.typ] || TYPEN[0]; ship = makeShipMesh(L.c, T.id); W.scene.add(ship.g); }
 
 /* =================== Steuerung =================== */
 const keys = {}; let joy = { x: 0, y: 0, id: null }, camDrag = null, turbo = false;
@@ -504,7 +572,7 @@ function tickTask() {
 }
 function star(why) {
   const before = SHIPS.filter(l => l.at <= totalStars() - 1).length, after = SHIPS.filter(l => l.at <= totalStars()).length;
-  sWin(); confetti(); hud(); updBodies(); toast('⭐ ' + why + (after > before ? ' · Neue Raumschiff-Farbe im Menü!' : ''));
+  sWin(); confetti(); hud(); updBodies(); toast('⭐ ' + why + (after > before ? ' · Neue Raumschiff-Farbe! Wähle sie im Menü ☰ unter «Ich».' : ''));
 }
 function doneExtra(id, why) { if (doneX(id)) return false; store.m[id] = 1; save(); star(why); return true; }
 
@@ -862,14 +930,31 @@ function openMap() {
 }
 function jump(x, z, look) { S.x = x; S.z = z; S.vx = S.vz = 0; yaw = Math.atan2(x - look.x, z - look.z); closePanel(); sScan(); }
 function qrSvg(t) { if (typeof qrcode !== 'function' || !t) return ''; try { const q = qrcode(0, t.length > 300 ? 'L' : 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 3, scalable: true }); } catch (e) { return ''; } }
+let PREV = null;
+function shipPreviews() { // kleine 3D-Vorschau jedes Raumschiffs, einmal gezeichnet und zwischengespeichert
+  try {
+    if (!PREV) {
+      const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(240, 160, false);
+      const sc = new THREE.Scene(); sc.add(new THREE.AmbientLight('#8890b0', .9)); const dl = new THREE.DirectionalLight('#ffffff', .9); dl.position.set(3, 5, 4); sc.add(dl);
+      const cam = new THREE.PerspectiveCamera(32, 1.5, .1, 50); cam.position.set(4.2, 3.2, 4.2); cam.lookAt(0, 0, 0);
+      PREV = { r, sc, cam, img: {} };
+    }
+    const c = (SHIPS[store.ship] || SHIPS[0]).c;
+    document.querySelectorAll('[data-prev]').forEach(cv => {
+      const i = +cv.dataset.prev, key = i + c;
+      if (!PREV.img[key]) { const m = makeShipMesh(c, TYPEN[i].id); m.g.rotation.y = -.5; m.fl.visible = false; PREV.sc.add(m.g); PREV.r.render(PREV.sc, PREV.cam); PREV.sc.remove(m.g); const k = document.createElement('canvas'); k.width = 240; k.height = 160; k.getContext('2d').drawImage(PREV.r.domElement, 0, 0); PREV.img[key] = k; }
+      cv.getContext('2d').drawImage(PREV.img[key], 0, 0);
+    });
+  } catch (e) { }
+}
 function openMenu(tab) {
   sClick(); tab = tab || 'ich';
   const tabs = [['ich', '🙂 Ich'], ['code', '📤 Code für die Lehrperson'], ['klasse', '🔑 Klassen-Code'], ['opt', '⚙️ Einstellungen']];
   let h = `<button class="sec x">✕</button><h2>Menü</h2><div class="row" style="margin:10px 0">${tabs.map(([k, t]) => `<button class="${k === tab ? 'co' : 'sec'}" data-tab="${k}">${t}</button>`).join('')}</div>`;
   if (tab === 'ich') {
     const ts = totalStars();
-    h += `<div class="col"><label>Name<input id="mName" maxlength="20" value="${esc(store.name)}"></label><div>Farbe deines Raumschiffs (neue Farben gibt es für Sterne):</div><div class="looks">` +
-      SHIPS.map((L, i) => `<button data-look="${i}" class="${i === store.ship ? 'cur' : ''}" ${ts >= L.at ? '' : 'disabled'} style="background:${L.c};color:#101530">${ts >= L.at ? L.n : '🔒 ' + L.at + '⭐'}</button>`).join('') + `</div><p>⭐ ${ts} Sterne · 🔭 ${logCount()} erforscht · ☄️ Rekord ${store.rec || 0}</p><button class="sec" id="mHelp">Wie geht das Spiel?</button></div>`;
+    h += `<div class="col"><label>Name<input id="mName" maxlength="20" value="${esc(store.name)}"></label><div><b>Dein Raumschiff:</b></div><div class="typen">${TYPEN.map((T, i) => `<button data-typ="${i}" class="sec ${i === (store.typ || 0) ? 'cur' : ''}"><canvas width="240" height="160" data-prev="${i}"></canvas><span class="n">${T.n}</span><span class="sm">${T.t}</span></button>`).join('')}</div><div><b>Farbe:</b> Tippe eine Farbe an.</div><div class="looks">` +
+      SHIPS.map((L, i) => `<button data-look="${i}" class="${i === store.ship ? 'cur' : ''}" ${ts >= L.at ? '' : 'disabled'} style="background:${L.c};color:#101530">${ts >= L.at ? L.n : '🔒 ' + L.at + '⭐'}</button>`).join('') + `</div><p class="sm mut" style="margin:0">${(() => { const nx = SHIPS.find(L => L.at > ts); return nx ? `Neue Farben verdienst du mit Sternen. Du hast ${ts} ⭐. Noch <b>${nx.at - ts} ⭐</b> bis zur Farbe «${nx.n}». Sterne gibt es für Quiz, Missionen, Labor und Forscherposten.` : 'Du hast alle Farben freigespielt! 🎉'; })()}</p><p>⭐ ${ts} Sterne · 🔭 ${logCount()} erforscht · ☄️ Rekord ${store.rec || 0}</p><button class="sec" id="mHelp">Wie geht das Spiel?</button></div>`;
   } else if (tab === 'code') {
     const c = myCode(); h += `<p>Zeige diesen Code deiner Lehrperson. Sie sieht dann, was du schon erforscht hast.</p><div class="row" style="align-items:flex-start"><div class="qr">${qrSvg(c)}</div><div style="flex:1;min-width:200px"><div class="code" id="mCode">${esc(c)}</div><div class="row" style="margin-top:8px"><button id="mCopy">Kopieren</button></div></div></div>`;
   } else if (tab === 'klasse') {
@@ -883,6 +968,8 @@ function openMenu(tab) {
   if (tab === 'ich') {
     $('#mName').oninput = e => { store.name = e.target.value.trim().slice(0, 20); save(); };
     $('#pCard').querySelectorAll('[data-look]').forEach(b => b.onclick = () => { store.ship = +b.dataset.look; save(); makeShip(); openMenu('ich'); });
+    $('#pCard').querySelectorAll('[data-typ]').forEach(b => b.onclick = () => { store.typ = +b.dataset.typ; save(); makeShip(); openMenu('ich'); });
+    shipPreviews();
     $('#mHelp').onclick = () => { closePanel(); helpGame(); };
   }
   if (tab === 'code') $('#mCopy').onclick = () => { copy($('#mCode').textContent); toast('Kopiert!'); };
