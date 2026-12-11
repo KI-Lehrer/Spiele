@@ -261,12 +261,12 @@ function updLabel(o, text) {
 // Raumschiff-Modelle (eigene Entwürfe). Vorne = +z. Jedes Modell setzt Rumpf, Akzentfarbe, Fenster und Düse.
 const TYPEN = [
   { id: 'pfeil', n: 'Pfeil', icon: '🚀', t: 'schnelle Rakete' },
-  { id: 'teller', n: 'Teller', icon: '🛸', t: 'fliegende Untertasse' },
+  { id: 'teller', n: 'Teller-Kreuzer', icon: '🛸', t: 'Untertasse mit zwei Antrieben' },
   { id: 'kugel', n: 'Kugel-Expedition', icon: '🔭', t: 'Forschungsschiff mit langem Gerüst' },
   { id: 'segler', n: 'Solarsegler', icon: '🛰️', t: 'mit grossen Solarflügeln' },
   { id: 'frachter', n: 'Frachter', icon: '📦', t: 'rundes Transportschiff' },
   { id: 'kreuz', n: 'Kreuzflügler', icon: '✖️', t: 'vier Flügel in X-Form' },
-  { id: 'keil', n: 'Keil-Kreuzer', icon: '🔺', t: 'grosses Dreieck-Schiff' }
+  { id: 'keil', n: 'Keil-Kreuzer', icon: '🔺', t: 'riesiges Dreieck-Schiff mit Brücke' }
 ];
 function makeShipMesh(c, typ) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
@@ -280,6 +280,7 @@ function makeShipMesh(c, typ) {
     add(sph(.42), glass, 0, .22, .1, 0, 0, 0, 1, .7, 1);
     add(cyl(.5, .3, .25, 20), dark, 0, -.2, .1);
     for (const a of [0, 2.1, 4.2]) add(sph(.09), mat('#ffc93c', { emissive: '#8a6a12' }), Math.sin(a) * .85, -.05, .1 + Math.cos(a) * .85);
+    for (const sx of [1, -1]) { add(box(.08, .5, .3), hull, sx * .45, .3, -.9, 0, 0, -sx * .5); add(cyl(.13, .13, 1.4, 12), hull, sx * .6, .5, -1.3, H); add(sph(.13), mat('#ff5a4a', { emissive: '#7a1a10' }), sx * .6, .5, -.6); add(cyl(.14, .14, .15, 12), mat('#7fd4ff', { emissive: '#2a6a9a' }), sx * .6, .5, -1.95, H); }
     add(cyl(.22, .28, .5), dark, 0, 0, -1.15, H); flz = -1.5;
   } else if (typ === 'kugel') {
     add(sph(.62), hull, 0, 0, 1.1);
@@ -324,7 +325,8 @@ function makeShipMesh(c, typ) {
     const sh2 = new THREE.Shape(); sh2.moveTo(0, 1.1); sh2.lineTo(.55, -.95); sh2.lineTo(-.55, -.95); sh2.lineTo(0, 1.1);
     add(new THREE.ExtrudeGeometry(sh2, { depth: .2, bevelEnabled: false }), grey, 0, .15, 0, H, 0, 0);
     add(box(1.9, .06, .1), acc, 0, .17, -.9); add(box(.06, .08, 1.6), acc, 0, .37, .1);
-    add(box(.5, .3, .35), hull, 0, .45, -.6); add(sph(.13), glass, 0, .66, -.55);
+    add(box(.5, .3, .35), hull, 0, .45, -.6); add(box(.8, .12, .22), grey, 0, .66, -.62); add(sph(.13), glass, 0, .8, -.6);
+    for (const [x, z] of [[-.3, -.2], [.3, -.2], [-.15, .4], [.15, .4], [-.45, -.6], [.45, -.6]]) add(box(.18, .06, .25), dark, x, .19, z);
     for (const x of [-.6, 0, .6]) add(cyl(.15, .2, .3), dark, x, 0, -1.1, H);
     flz = -1.4;
   } else { // Pfeil
@@ -334,7 +336,7 @@ function makeShipMesh(c, typ) {
     for (const [x, y, rz] of [[.55, 0, 0], [-.55, 0, 0], [0, .5, H]]) add(box(.6, .06, .7), acc, x, y, -.55, 0, 0, rz);
     add(cyl(.3, .38, .3, 12), dark, 0, 0, -.92, H);
   }
-  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffb347', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fl.position.set(0, fly, flz); body.add(fl);
+  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: ['kreuz', 'keil', 'teller', 'segler'].includes(typ) ? '#7fd4ff' : '#ffb347', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fl.position.set(0, fly, flz); body.add(fl);
   return { g, body, fl };
 }
 let ship = null; const S = { x: 0, z: 25, vx: 0, vz: 0, rot: Math.PI, bank: 0 };
