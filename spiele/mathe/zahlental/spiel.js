@@ -8,7 +8,16 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const COARSE = matchMedia('(pointer:coarse)').matches;
+/* Touch-Erkennung: Safari auf dem iPad meldet sich als Mac und mit Tastatur/Trackpad nicht als «coarse».
+   Darum mehrere Merkmale prüfen und zusätzlich bei der ersten Berührung umschalten (Laptop mit Touchscreen). */
+const mq = q => { try { return matchMedia(q).matches; } catch (e) { return false; } };
+const IPAD = navigator.maxTouchPoints > 0 && /Macintosh/.test(navigator.userAgent);
+let COARSE = IPAD || mq('(pointer:coarse)') || mq('(hover:none) and (any-pointer:coarse)') || ((navigator.maxTouchPoints > 0 || 'ontouchstart' in window) && !mq('(pointer:fine)'));
+const setTouch = on => { COARSE = !!on; document.body.classList.toggle('is-touch', COARSE); };
+setTouch(COARSE);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { if (!COARSE) setTouch(true); } else if (e.pointerType === 'mouse' && COARSE && !IPAD && !mq('(any-pointer:coarse)') && !mq('(pointer:coarse)')) setTouch(false); }, { capture: true, passive: true });
+addEventListener('touchstart', () => { if (!COARSE) setTouch(true); }, { capture: true, passive: true });
+{ const jb = document.getElementById('joyb'); if (jb) new MutationObserver(() => document.body.classList.toggle('joyOn', jb.style.display === 'block')).observe(jb, { attributes: true, attributeFilter: ['style'] }); }
 
 /* =================== Speicher =================== */
 const KEY = 'zahlental_v1', TKEY = 'zahlental_lehrer_v1';

@@ -80,6 +80,7 @@ ul.rules{text-align:left;line-height:1.5;padding-left:22px}ul.rules li{margin:8p
 .sndrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}.sndrow button{font-size:14px;padding:8px 14px}.sndrow button.off{opacity:.55}
 #pause{pointer-events:auto;position:absolute;right:max(12px,env(safe-area-inset-right));top:240px;width:46px;height:46px;padding:0;border-radius:50%;background:#3a2a6e;box-shadow:0 4px 0 #24184a;font-size:18px}
 .touch{display:none}.is-touch .touch{display:block}.is-touch #help{display:none}
+#joyRest{position:absolute;left:max(26px,env(safe-area-inset-left));bottom:max(70px,calc(env(safe-area-inset-bottom) + 56px));width:112px;height:112px;border-radius:50%;border:3px dashed rgba(255,255,255,.55);background:rgba(255,255,255,.12);pointer-events:none;display:none}#joyRest i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:#fffd;opacity:.75}#joyRest b{position:absolute;top:100%;left:-20px;right:-20px;margin-top:4px;text-align:center;font:800 13px Nunito,sans-serif;color:#fff;text-shadow:0 1px 3px #000}.is-touch #joyRest{display:block}.is-touch.joyOn #joyRest{display:none}
 #joy{position:absolute;left:0;bottom:0;width:50%;height:60%;pointer-events:auto}
 #joyb{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid #fff8;background:#fff2;display:none;margin:-60px}
 #joyk{position:absolute;width:52px;height:52px;border-radius:50%;background:#fffd;margin:-26px;display:none}
@@ -185,7 +186,7 @@ body.artOn #figArt{opacity:1;transform:none}
   <div id="bigmap"><canvas id="bmC"></canvas></div>
   <div id="help">W/S laufen · A/D drehen · Shift rennen · F einsteigen, ausleihen oder fragen · K Karte · Esc Pause mit allen Tasten</div>
   <div id="carHint">Fahrzeug in der Nähe: F drücken</div>
-  <div class="touch"><div id="joy"></div><div id="joyb"></div><div id="joyk"></div>
+  <div class="touch"><div id="joyRest" aria-hidden="true"><i></i><b>Gehen</b></div><div id="joy"></div><div id="joyb"></div><div id="joyk"></div>
     <button class="tbtn" id="bUp">HOCH</button><button class="tbtn" id="bRun">RENNEN</button><button class="tbtn" id="bCar">AUTO</button></div>
 </div>
 
@@ -341,6 +342,6 @@ body.artOn #figArt{opacity:1;transform:none}
 <script src="three.min.js"></script>
 <script src="qr.js"></script>
 <script src="daten.js?v=3"></script>
-<script src="spiel.js?v=4"></script>
+<script src="spiel.js?v=5"></script>
 </body>
 </html>
