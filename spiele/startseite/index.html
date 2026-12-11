@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d1a3a">
+<title>Spiele zum Lernen</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:"Trebuchet MS",system-ui,-apple-system,"Segoe UI",sans-serif;
+    color:#fffaf0;min-height:100vh;
+    background:radial-gradient(1200px 600px at 10% -10%,#3b2f7a 0%,transparent 60%),
+               radial-gradient(900px 500px at 110% 10%,#0f5d6e 0%,transparent 55%),#1d1a3a;
+    padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom));
+  }
+  header{max-width:960px;margin:0 auto;padding:36px 4px 18px;text-align:center}
+  h1{margin:0;font-size:clamp(30px,7vw,48px);letter-spacing:.5px}
+  h1 span{color:#ffc93c}
+  header p{margin:10px auto 0;max-width:520px;font-size:18px;opacity:.85}
+  .filter{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0 6px}
+  .filter button{font:inherit;font-size:16px;font-weight:700;border:2px solid #ffffff40;background:#ffffff14;color:inherit;
+    padding:8px 16px;border-radius:999px;cursor:pointer;min-height:44px}
+  .filter button[aria-pressed="true"]{background:#ffc93c;color:#1d1a3a;border-color:#ffc93c}
+  main{max-width:960px;margin:0 auto;display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+  a.kachel{display:flex;flex-direction:column;text-decoration:none;color:#fff;border-radius:24px;overflow:hidden;
+    background:#ffffff10;box-shadow:0 10px 28px #0006;transition:transform .15s ease,box-shadow .15s ease;outline:none}
+  a.kachel:hover,a.kachel:focus-visible{transform:translateY(-4px) rotate(-.4deg);box-shadow:0 16px 34px #0008}
+  a.kachel:focus-visible{box-shadow:0 0 0 4px #ffc93c,0 16px 34px #0008}
+  a.kachel:active{transform:scale(.98)}
+  .bild{height:150px;display:grid;place-items:center;font-size:78px;position:relative}
+  .bild::after{content:"";position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(transparent,#0003)}
+  .inhalt{padding:16px 18px 20px;display:flex;flex-direction:column;gap:8px;flex:1;background:#14122b}
+  .marken{display:flex;gap:6px;flex-wrap:wrap}
+  .marke{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:#ffffff1f}
+  h2{margin:2px 0 0;font-size:22px;line-height:1.2}
+  .inhalt p{margin:0;font-size:16px;line-height:1.4;opacity:.88;flex:1}
+  .los{align-self:flex-start;margin-top:6px;font-weight:800;font-size:17px;padding:10px 18px;border-radius:14px;color:#1d1a3a;background:#ffc93c}
+  footer{max-width:960px;margin:28px auto 0;text-align:center;font-size:14px;opacity:.65}
+  .leer{grid-column:1/-1;text-align:center;opacity:.8}
+  @media (prefers-reduced-motion:reduce){a.kachel{transition:none}a.kachel:hover{transform:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Spiele zum <span>Lernen</span></h1>
+  <p>Such dir ein Spiel aus und tipp auf die Karte. Viel Spass!</p>
+  <div class="filter" id="filter" role="group" aria-label="Nach Fach filtern"></div>
+</header>
+<main id="liste" aria-live="polite"></main>
+<footer>Läuft im Browser auf Computer, Tablet und Handy. Ohne Anmeldung, die Punkte bleiben auf deinem Gerät.</footer>
+<script>
+const SPIELE = /*SPIELE*/[];
+const liste = document.getElementById('liste');
+const filter = document.getElementById('filter');
+let fach = 'Alle';
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+function zeichne(){
+  liste.textContent='';
+  const sicht = SPIELE.filter(s => fach==='Alle' || s.fach===fach);
+  if(!sicht.length){ liste.append(el('p','leer','Hier gibt es noch keine Spiele.')); return; }
+  for(const s of sicht){
+    const a = el('a','kachel'); a.href = s.pfad + '/';
+    const bild = el('div','bild', s.symbol || '🎮'); bild.setAttribute('aria-hidden','true');
+    bild.style.background = `linear-gradient(135deg,${s.farbe1||'#6a3cff'},${s.farbe2||'#1d1a3a'})`;
+    const inhalt = el('div','inhalt');
+    const marken = el('div','marken'); marken.append(el('span','marke',s.fach), el('span','marke',s.klasse));
+    inhalt.append(marken, el('h2',null,s.titel), el('p',null,s.text), el('span','los','Spielen ▶'));
+    a.append(bild, inhalt); liste.append(a);
+  }
+}
+const faecher = ['Alle', ...new Set(SPIELE.map(s => s.fach))];
+if(faecher.length > 2){
+  for(const f of faecher){
+    const b = el('button',null,f); b.type='button'; b.setAttribute('aria-pressed', String(f===fach));
+    b.onclick = () => { fach=f; for(const x of filter.children) x.setAttribute('aria-pressed', String(x===b)); zeichne(); };
+    filter.append(b);
+  }
+}
+zeichne();
+</script>
+</body>
+</html>
