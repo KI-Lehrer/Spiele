@@ -31,5 +31,16 @@
     "symbol": "🌉",
     "farbe1": "#23c3d8",
     "farbe2": "#0b5a72"
+  },
+  {
+    "pfad": "sonnensystem",
+    "ordner": "spiele/nmg/sonnensystem",
+    "titel": "Expedition Sonnensystem",
+    "fach": "NMG",
+    "klasse": "5./6. Klasse",
+    "text": "Fliege mit dem Raumschiff zu Sonne, Planeten und Mond, löse Missionen und Experimente im Labor.",
+    "symbol": "🪐",
+    "farbe1": "#3a6fe0",
+    "farbe2": "#1b1240"
   }
 ]

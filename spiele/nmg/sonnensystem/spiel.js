@@ -1,0 +1,979 @@
+/* Expedition Sonnensystem – NMG-Spiel für die 5. und 6. Klasse
+   3D-Sonnensystem (three.js): mit dem Raumschiff zu Sonne, Planeten und Mond fliegen,
+   Steckbriefe lesen, Quiz lösen, Missionen und Labor (Tag/Nacht, Mondphasen, Jahreszeiten).
+   Klassen-Code und Klassenübersicht für die Lehrperson. Kein Server, keine Namen im Netz. */
+(function () {
+'use strict';
+const $ = s => document.querySelector(s);
+const el = (t, a, h) => { const e = document.createElement(t); if (a) Object.assign(e, a); if (h != null) e.innerHTML = h; return e; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const TAU = Math.PI * 2;
+const wrapA = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
+/* Touch-Erkennung: Safari auf dem iPad meldet sich als Mac und mit Tastatur/Trackpad nicht als «coarse».
+   Darum mehrere Merkmale prüfen und zusätzlich bei der ersten Berührung umschalten (Laptop mit Touchscreen). */
+const mq = q => { try { return matchMedia(q).matches; } catch (e) { return false; } };
+const IPAD = navigator.maxTouchPoints > 0 && /Macintosh/.test(navigator.userAgent);
+let COARSE = IPAD || mq('(pointer:coarse)') || mq('(hover:none) and (any-pointer:coarse)') || ((navigator.maxTouchPoints > 0 || 'ontouchstart' in window) && !mq('(pointer:fine)'));
+const setTouch = on => { COARSE = !!on; document.body.classList.toggle('is-touch', COARSE); };
+setTouch(COARSE);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { if (!COARSE) setTouch(true); } else if (e.pointerType === 'mouse' && COARSE && !IPAD && !mq('(any-pointer:coarse)') && !mq('(pointer:coarse)')) setTouch(false); }, { capture: true, passive: true });
+addEventListener('touchstart', () => { if (!COARSE) setTouch(true); }, { capture: true, passive: true });
+{ const jb = document.getElementById('joyb'); if (jb) new MutationObserver(() => document.body.classList.toggle('joyOn', jb.style.display === 'block')).observe(jb, { attributes: true, attributeFilter: ['style'] }); }
+
+/* =================== Inhalte =================== */
+const D = window.SONNE_DATEN, K = D.KOERPER, FR = D.F;
+const KB = {}; K.forEach((k, i) => { k.i = i; KB[k.id] = k; });
+FR.forEach((q, i) => { q.i = i; });
+const PLANETEN = ['merkur', 'venus', 'erde', 'mars', 'jupiter', 'saturn', 'uranus', 'neptun'];
+const DURCHM = { merkur: 4879, venus: 12104, erde: 12742, mars: 6779, jupiter: 139820, saturn: 116460, uranus: 50724, neptun: 49244 };
+const GROESSE = PLANETEN.slice().sort((a, b) => DURCHM[b] - DURCHM[a]);
+const LABS = [{ id: 'tag', n: 'Tag und Nacht', icon: '🌗' }, { id: 'mond', n: 'Mondphasen', icon: '🌙' }, { id: 'jahr', n: 'Jahreszeiten', icon: '🍂' }];
+const MISS = [{ id: 'parade', n: 'Planeten-Parade', icon: '🔢', t: 'Ordne die Planeten von der Sonne aus.' }, { id: 'groesse', n: 'Riesen und Zwerge', icon: '📏', t: 'Ordne die Planeten vom grössten zum kleinsten.' }, { id: 'familie', n: 'Zwei Familien', icon: '🧺', t: 'Gesteinsplanet oder Gasplanet?' }];
+const EXTRA = LABS.concat(MISS); // Bits 11 bis 16 im Klassen-Code
+const NB = K.length, ALL = (1 << (NB + EXTRA.length)) - 1;
+const ORDER = ['erde', 'mond', 'mars', 'venus', 'merkur', 'sonne', 'jupiter', 'saturn', 'uranus', 'neptun', 'pluto'];
+const SHIPS = [{ n: 'Polarlicht', c: '#4fe0d0', at: 0 }, { n: 'Sonne', c: '#ffc93c', at: 2 }, { n: 'Koralle', c: '#ff7a59', at: 4 }, { n: 'Komet', c: '#dfe6ff', at: 7 }, { n: 'Nebel', c: '#c77dff', at: 10 }, { n: 'Gold', c: '#e0a800', at: 14 }];
+const QN = 5, PASS = 4;
+
+/* =================== Speicher =================== */
+const KEY = 'sonnensystem_v1', TKEY = 'sonnensystem_lehrer_v1';
+const DEF = { mask: ALL, fl: '' };
+const fresh = () => ({ name: '', ship: 0, b: {}, q: {}, m: {}, rec: 0, intro: false, cls: null, ton: true, spar: null, still: false });
+let store = fresh();
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') store = Object.assign(store, s); } catch (e) { }
+let teach = { mask: DEF.mask, fl: DEF.fl, codes: {} };
+try { const s = JSON.parse(localStorage.getItem(TKEY) || 'null'); if (s && s.codes) teach = Object.assign(teach, s); } catch (e) { }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { } };
+const saveT = () => { try { localStorage.setItem(TKEY, JSON.stringify(teach)); } catch (e) { } };
+const cls = () => store.cls || DEF;
+const bitOf = id => KB[id] ? KB[id].i : NB + EXTRA.findIndex(x => x.id === id);
+const on = id => !!(cls().mask & (1 << bitOf(id)));
+const expert = () => cls().fl.includes('E');
+const B = id => store.b[id];
+const passed = id => !!(B(id) && B(id).best >= PASS);
+const doneX = id => !!store.m[id];
+function totalStars() { let t = 0; for (const k of K) if (passed(k.id)) t++; for (const x of EXTRA) if (doneX(x.id)) t++; return t; }
+const logCount = () => K.filter(k => B(k.id)).length;
+
+/* =================== Ton =================== */
+let AC = null;
+function tone(f, d, type, vol, delay) {
+  if (!store.ton) return; try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime + (delay || 0);
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol || .08, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .05);
+  } catch (e) { }
+}
+const sOk = () => { tone(660, .12, 'triangle', .09); tone(990, .18, 'triangle', .08, .09); };
+const sBad = () => tone(200, .22, 'sawtooth', .035);
+const sWin = () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .28, 'triangle', .08, i * .11));
+const sClick = () => tone(880, .05, 'sine', .04);
+const sScan = () => [400, 600, 800].forEach((f, i) => tone(f, .1, 'sine', .05, i * .07));
+
+/* =================== Codes =================== */
+function chk(s) { let h = 11; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 2003; return (h % 36).toString(36); }
+// Klassen-Code: SO-<Freigabe-Maske base36>-<Optionen>-<Prüfzeichen>. Option E = Expertenfragen
+function makeCls(mask, fl) { const p = mask.toString(36) + '-' + (fl || '0'); return ('SO-' + p + '-' + chk(p.toUpperCase())).toUpperCase(); }
+function readCls(code) {
+  const m = String(code || '').trim().toUpperCase().replace(/\s+/g, '').match(/^SO-([0-9A-Z]+)-([E0]+)-([0-9A-Z])$/);
+  if (!m) return null; const p = m[1] + '-' + m[2]; if (chk(p) !== m[3].toLowerCase()) return null;
+  const mask = parseInt(m[1], 36); if (!mask || mask > ALL) return null;
+  return { mask, fl: m[2] === '0' ? '' : m[2] };
+}
+const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+function weakBodies() {
+  const w = {}; for (const [i, v] of Object.entries(store.q)) { const q = FR[+i]; if (q && v[2] > 0) w[q.b] = (w[q.b] || 0) + v[2] - v[0] * .5; }
+  return Object.entries(w).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
+}
+// Punkte-Code des Kindes: SP1.<Daten>.<Prüfzeichen>, Daten = Name~Bestwert je Himmelskörper (- oder 0–5)~Missionen/Labor (Bits)~Kometen-Rekord~schwierige Themen
+function myCode() {
+  const bs = K.map(k => B(k.id) ? String(clamp(B(k.id).best || 0, 0, 5)) : '-').join('');
+  let mb = 0; EXTRA.forEach((x, i) => { if (doneX(x.id)) mb |= 1 << i; });
+  const d = [store.name || '?', bs, mb.toString(36), store.rec || 0, weakBodies().join(',')].join('~'), p = b64e(d);
+  return 'SP1.' + p + '.' + chk(p);
+}
+function readKid(code) {
+  const m = String(code || '').trim().match(/^SP1\.([A-Za-z0-9_-]+)\.([0-9a-z])$/i); if (!m || chk(m[1]) !== m[2].toLowerCase()) return null;
+  try { const [n, bs, mb, rec, weak] = b64d(m[1]).split('~'); if (!n || !bs || bs.length !== NB) return null; return { n, bs, mb: parseInt(mb, 36) || 0, rec: +rec || 0, weak: weak || '', t: Date.now() }; } catch (e) { return null; }
+}
+
+/* =================== 3D-Welt =================== */
+const W = { t: 0, T: 0, body: {}, prev: {} };
+let SPAR = store.spar == null ? COARSE : store.spar;
+const STATION = { x: 0, z: 28.5 };
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.userData = { cv: c }; return t; }
+function rr(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
+function label(text, o) {
+  o = o || {};
+  const t = canvasTex(512, 160, (g, w) => { g.font = `700 ${o.fs || 64}px Fredoka, Nunito, sans-serif`; const tw = g.measureText(text).width; const pw = Math.min(w - 8, tw + 60); g.fillStyle = o.bg || 'rgba(15,21,52,.82)'; rr(g, (w - pw) / 2, 24, pw, 112, 50); g.fill(); g.lineWidth = 6; g.strokeStyle = o.line || '#ffc93c'; g.stroke(); g.fillStyle = o.color || '#f6f7ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 84); });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); const sc = o.scale || 1; s.scale.set(3.6 * sc, 1.125 * sc, 1); return s;
+}
+const MAT = {}; const mat = (c, o) => { const k = c + JSON.stringify(o || {}); return MAT[k] || (MAT[k] = new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}))); };
+function mesh(geo, color, x, y, z) { const m = new THREE.Mesh(geo, typeof color === 'string' || typeof color === 'number' ? mat(color) : color); m.position.set(x || 0, y || 0, z || 0); return m; }
+const glowTex = canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
+
+/* Oberflächen der Himmelskörper werden gezeichnet (keine Bilddateien nötig) */
+let SEED = 7; const sr = () => { SEED = (SEED * 16807) % 2147483647; return SEED / 2147483647; };
+function surface(k) {
+  SEED = 11 + k.i * 97;
+  return canvasTex(512, 256, (g, w, h) => {
+    const [c1, c2, c3] = k.farbe;
+    const blob = (x, y, r, c, a) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.ellipse(x, y, r, r * .8, 0, 0, TAU); g.fill(); g.globalAlpha = 1; };
+    if (k.id === 'sonne') {
+      g.fillStyle = c2; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 1400; i++) blob(sr() * w, sr() * h, 1 + sr() * 3, sr() < .5 ? c1 : c3, .22);
+      return;
+    }
+    if (['jupiter', 'saturn', 'uranus', 'neptun', 'venus'].includes(k.id)) {
+      const bands = k.id === 'uranus' ? 3 : k.id === 'neptun' ? 6 : k.id === 'venus' ? 9 : 16;
+      for (let y = 0; y < h; y++) {
+        const v = Math.sin(y / h * Math.PI * bands + Math.sin(y * .07) * .8) * .5 + .5;
+        const cc = v > .66 ? c1 : v > .33 ? c2 : c3; g.fillStyle = cc; g.globalAlpha = k.id === 'uranus' ? .35 : 1; g.fillRect(0, y, w, 1);
+      }
+      g.globalAlpha = 1; if (k.id === 'uranus') { g.globalCompositeOperation = 'destination-over'; g.fillStyle = c2; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
+      for (let i = 0; i < 260; i++) { const y = sr() * h; g.globalAlpha = .18; g.fillStyle = sr() < .5 ? c1 : c3; g.fillRect(sr() * w, y, 20 + sr() * 80, 2 + sr() * 3); }
+      g.globalAlpha = 1;
+      if (k.id === 'jupiter') { blob(w * .66, h * .64, 26, '#c0503a', .95); blob(w * .66, h * .64, 15, '#e07a5a', .8); }
+      if (k.id === 'neptun') blob(w * .3, h * .62, 18, '#14286e', .8);
+      if (k.id === 'venus') for (let i = 0; i < 40; i++) blob(sr() * w, sr() * h, 10 + sr() * 30, c1, .12);
+      return;
+    }
+    if (k.id === 'erde') {
+      g.fillStyle = '#2468c8'; g.fillRect(0, 0, w, h);
+      const land = [[.18, .32, 40], [.25, .62, 34], [.5, .3, 46], [.54, .58, 38], [.75, .35, 52], [.85, .68, 26]];
+      for (const [x, y, r] of land) for (let i = 0; i < 26; i++) blob(x * w + (sr() - .5) * r * 1.6, y * h + (sr() - .5) * r, r * (.25 + sr() * .35), sr() < .7 ? '#3f9a45' : '#a98d52', 1);
+      g.fillStyle = '#f4fbff'; g.fillRect(0, 0, w, 14); g.fillRect(0, h - 16, w, 16);
+      for (let i = 0; i < 70; i++) { g.globalAlpha = .45; g.fillStyle = '#ffffff'; g.fillRect(sr() * w, sr() * h, 30 + sr() * 70, 3 + sr() * 5); }
+      g.globalAlpha = 1; return;
+    }
+    // Gesteinskörper
+    g.fillStyle = c2; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) blob(sr() * w, sr() * h, 10 + sr() * 40, sr() < .5 ? c1 : c3, .18);
+    const craters = k.id === 'mars' ? 40 : 140;
+    for (let i = 0; i < craters; i++) { const x = sr() * w, y = sr() * h, r = 2 + sr() * (k.id === 'mars' ? 6 : 9); blob(x, y, r, c3, .35); blob(x - r * .2, y - r * .2, r * .7, c1, .2); }
+    if (k.id === 'mars') { g.fillStyle = '#fff6ee'; g.fillRect(0, 0, w, 12); g.fillRect(0, h - 10, w, 10); }
+    if (k.id === 'pluto') { blob(w * .5, h * .55, 40, '#fffaf2', .9); blob(w * .46, h * .45, 30, '#fffaf2', .9); blob(w * .54, h * .45, 30, '#fffaf2', .9); }
+    if (k.id === 'mond') for (let i = 0; i < 8; i++) blob(sr() * w, h * (.3 + sr() * .4), 20 + sr() * 26, '#8a8a84', .4);
+  });
+}
+function ringTex(inner, c1, c2, faint) {
+  return canvasTex(512, 512, (g, w) => {
+    const c = w / 2;
+    for (let r = c * inner; r < c; r += 1.5) { const v = Math.sin(r * .35) * .5 + .5 + (Math.random() - .5) * .3; g.strokeStyle = v > .5 ? c1 : c2; g.globalAlpha = faint ? .25 : clamp(.35 + v * .55, 0, 1); g.lineWidth = 1.8; g.beginPath(); g.arc(c, c, r, 0, TAU); g.stroke(); }
+    if (!faint) { g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; g.lineWidth = 6; g.beginPath(); g.arc(c, c, c * (inner + (1 - inner) * .62), 0, TAU); g.stroke(); }
+  });
+}
+
+function initWorld() {
+  const ren = new THREE.WebGLRenderer({ antialias: !SPAR, powerPreference: 'high-performance' });
+  ren.setPixelRatio(Math.min(devicePixelRatio || 1, SPAR ? 1 : 1.6)); ren.setSize(innerWidth, innerHeight);
+  if ('outputEncoding' in ren) ren.outputEncoding = THREE.sRGBEncoding;
+  $('#game').appendChild(ren.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#03050f');
+  const cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .1, 3000);
+  Object.assign(W, { scene, cam, ren });
+  scene.add(new THREE.AmbientLight('#7d8bc4', .38));
+  scene.add(new THREE.PointLight('#fff4e0', 1.55, 0));
+  // Sterne im Hintergrund
+  const sp = [], sc = [], n = SPAR ? 900 : 1800;
+  for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * TAU, R = 900 + Math.random() * 400, q = Math.sqrt(1 - u * u); sp.push(Math.cos(a) * q * R, u * R * .7, Math.sin(a) * q * R); const c = new THREE.Color(pick(['#ffffff', '#ffffff', '#cfe0ff', '#fff1c8', '#ffd6d0'])); sc.push(c.r, c.g, c.b); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true })));
+  // Himmelskörper
+  const seg = SPAR ? 22 : 40;
+  for (const k of K) {
+    const g = new THREE.Group(); scene.add(g);
+    const o = { k, g, a0: k.id === 'erde' ? Math.PI / 2 : k.i * 2.3 + .4 };
+    if (k.id === 'sonne') {
+      o.m = new THREE.Mesh(new THREE.SphereGeometry(k.s, seg, seg), new THREE.MeshBasicMaterial({ map: surface(k) })); g.add(o.m);
+      for (const [s, c, op] of [[k.s * 3.2, '#ffb84a', .55], [k.s * 6, '#ff8a2a', .22]]) { const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })); gl.scale.set(s, s, 1); g.add(gl); }
+    } else {
+      o.tex = surface(k);
+      o.m = new THREE.Mesh(new THREE.SphereGeometry(k.s, seg, Math.round(seg * .75)), new THREE.MeshLambertMaterial({ map: o.tex })); g.add(o.m);
+      if (k.id === 'saturn' || k.id === 'uranus') {
+        const sat = k.id === 'saturn', inner = sat ? .56 : .72;
+        const ring = new THREE.Mesh(new THREE.RingGeometry(k.s * (sat ? 1.25 : 1.5), k.s * (sat ? 2.25 : 2.05), 96), new THREE.MeshBasicMaterial({ map: ringTex(inner, sat ? '#f3e2b0' : '#9fb7c4', sat ? '#b89a62' : '#6c8190', !sat), transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+        ring.rotation.x = -Math.PI / 2; const tilt = new THREE.Group(); tilt.add(ring); g.add(tilt);
+        tilt.rotation.z = sat ? .45 : 1.7; if (!sat) o.m.rotation.z = 1.7; else o.m.rotation.z = .45;
+      }
+      // Bahnlinie
+      if (k.r && !k.um) {
+        const pts = []; for (let i = 0; i <= 160; i++) { const a = i / 160 * TAU; pts.push(new THREE.Vector3(Math.cos(a) * k.r, 0, Math.sin(a) * k.r)); }
+        scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: k.id === 'pluto' ? '#5a4a6a' : '#34447e', transparent: true, opacity: .55 })));
+      }
+    }
+    const ls = Math.max(.9, Math.min(2.2, k.s * .7 + .5));
+    o.lab = label(k.icon + ' ' + k.n, { scale: ls, fs: 60 }); o.lab.position.y = k.s + 1.1 * ls; g.add(o.lab);
+    W.body[k.id] = o;
+  }
+  // Asteroidengürtel
+  const ap = []; for (let i = 0; i < (SPAR ? 500 : 1100); i++) { const a = Math.random() * TAU, r = 30.5 + Math.random() * 5; ap.push(Math.cos(a) * r, (Math.random() - .5) * .9, Math.sin(a) * r); }
+  const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3));
+  W.belt = new THREE.Points(ag, new THREE.PointsMaterial({ color: '#9a8f84', size: .28 })); scene.add(W.belt);
+  const bl = label('Asteroidengürtel', { scale: 1.2, fs: 54, line: '#9a8f84' }); bl.position.set(-33, 2.5, 0); scene.add(bl);
+  // Raumstation
+  const st = new THREE.Group(); st.position.set(STATION.x, 0, STATION.z); scene.add(st); W.station = st;
+  W.stRing = new THREE.Mesh(new THREE.TorusGeometry(1.7, .26, 10, 40), mat('#dfe6ff')); W.stRing.rotation.x = Math.PI / 2; st.add(W.stRing);
+  for (let i = 0; i < 4; i++) { const sp2 = mesh(new THREE.CylinderGeometry(.07, .07, 1.7, 6), '#aab4d6'); sp2.rotation.z = Math.PI / 2; const h = new THREE.Group(); h.rotation.y = i * Math.PI / 2; sp2.position.x = .85; h.add(sp2); st.add(h); }
+  st.add(mesh(new THREE.CylinderGeometry(.55, .55, 2.4, 16), '#f6f7ff'));
+  for (const s of [-1, 1]) { const p = mesh(new THREE.BoxGeometry(2.6, .05, 1.1), new THREE.MeshLambertMaterial({ color: '#2a4fd6', emissive: '#0a1a5a' }), s * 3.4, 0, 0); st.add(p); st.add(mesh(new THREE.CylinderGeometry(.05, .05, 1.8), '#aab4d6', s * 1.6, 0, 0).rotZ(Math.PI / 2)); }
+  W.stLight = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#4fe0d0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); W.stLight.scale.set(2, 2, 1); W.stLight.position.y = 1.5; st.add(W.stLight);
+  const sl = label('🛰️ Station Polaris', { scale: .85, fs: 50, line: '#4fe0d0' }); sl.position.y = 2.8; st.add(sl);
+  // Zielmarke und Richtungspfeil
+  W.beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffe680', transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(W.beacon);
+  W.arrow = new THREE.Group(); const ar = new THREE.Mesh(new THREE.ConeGeometry(.28, .9, 12), new THREE.MeshBasicMaterial({ color: '#ffc93c', transparent: true, opacity: .85 })); ar.rotation.x = Math.PI / 2; W.arrow.add(ar); scene.add(W.arrow);
+  placeBodies(0);
+}
+THREE.Object3D.prototype.rotZ = function (a) { this.rotation.z = a; return this; };
+function bodyPos(id, T) {
+  const k = KB[id], o = W.body[id];
+  if (!k.r) return { x: 0, z: 0 };
+  const a = o.a0 + (k.p ? T * TAU / k.p : 0);
+  if (k.um) { const c = bodyPos(k.um, T); return { x: c.x + Math.cos(a) * k.r, z: c.z + Math.sin(a) * k.r }; }
+  return { x: Math.cos(a) * k.r, z: Math.sin(a) * k.r };
+}
+function placeBodies(dt) {
+  for (const k of K) { const o = W.body[k.id], p = bodyPos(k.id, W.T); const pr = W.prev[k.id]; o.v = pr && dt > 0 ? { x: (p.x - pr.x) / dt, z: (p.z - pr.z) / dt } : { x: 0, z: 0 }; W.prev[k.id] = p; o.p = p; o.g.position.set(p.x, 0, p.z); o.m.rotation.y += dt * (k.id === 'sonne' ? .05 : k.id === 'venus' ? -.05 : .3); }
+}
+function updBodies() {
+  for (const k of K) { const o = W.body[k.id], a = on(k.id); o.lab.material.opacity = a ? 1 : .35; updLabel(o, (passed(k.id) ? '⭐ ' : k.icon + ' ') + k.n + (a ? '' : ' 🔒')); }
+}
+function updLabel(o, text) {
+  if (o.lab.userData.text === text) return; o.lab.userData.text = text;
+  const t = o.lab.material.map, g = t.userData.cv.getContext('2d'), w = 512; g.clearRect(0, 0, w, 160);
+  g.font = '700 60px Fredoka, Nunito, sans-serif'; const tw = g.measureText(text).width, pw = Math.min(w - 8, tw + 60);
+  g.fillStyle = 'rgba(15,21,52,.82)'; rr(g, (w - pw) / 2, 24, pw, 112, 50); g.fill(); g.lineWidth = 6; g.strokeStyle = passed(o.k.id) ? '#7be08f' : '#ffc93c'; g.stroke();
+  g.fillStyle = '#f6f7ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 84); t.needsUpdate = true;
+}
+
+/* Raumschiff */
+function makeShipMesh(c) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const hull = new THREE.MeshLambertMaterial({ color: '#f2f4ff' }), acc = new THREE.MeshLambertMaterial({ color: c });
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, 1.6, 16), hull); b.rotation.x = Math.PI / 2; body.add(b);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(.42, 1, 16), acc); nose.rotation.x = Math.PI / 2; nose.position.z = 1.3; body.add(nose);
+  const win = new THREE.Mesh(new THREE.SphereGeometry(.26, 12, 10), new THREE.MeshLambertMaterial({ color: '#4fe0d0', emissive: '#0d5a55' })); win.position.set(0, .3, .45); win.scale.set(1, .7, 1.3); body.add(win);
+  for (const [x, y, rz] of [[.55, 0, 0], [-.55, 0, 0], [0, .5, Math.PI / 2]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(.6, .06, .7), acc); f.position.set(x, y, -.55); f.rotation.z = rz; body.add(f); }
+  const noz = new THREE.Mesh(new THREE.CylinderGeometry(.3, .38, .3, 12), mat('#5a6280')); noz.rotation.x = Math.PI / 2; noz.position.z = -.92; body.add(noz);
+  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffb347', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fl.position.z = -1.3; body.add(fl);
+  return { g, body, fl };
+}
+let ship = null; const S = { x: 0, z: 25, vx: 0, vz: 0, rot: Math.PI, bank: 0 };
+function makeShip() { if (ship) W.scene.remove(ship.g); const L = SHIPS[store.ship] || SHIPS[0]; ship = makeShipMesh(L.c); W.scene.add(ship.g); }
+
+/* =================== Steuerung =================== */
+const keys = {}; let joy = { x: 0, y: 0, id: null }, camDrag = null, turbo = false;
+let yaw = 0, pitch = .42, camDist = 11;
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return; if (UI === 'task') { taskKey(e); return; } if (UI) return; keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); doAct(); } });
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+function bindPointer() {
+  const cv = W.ren.domElement;
+  cv.addEventListener('mousedown', e => { camDrag = { x: e.clientX, y: e.clientY }; });
+  addEventListener('mousemove', e => { if (!camDrag || camDrag.id != null) return; yaw -= (e.clientX - camDrag.x) * .006; pitch = clamp(pitch + (e.clientY - camDrag.y) * .004, .08, 1.3); camDrag = { x: e.clientX, y: e.clientY }; });
+  addEventListener('mouseup', () => { if (camDrag && camDrag.id == null) camDrag = null; });
+  cv.addEventListener('wheel', e => { camDist = clamp(camDist + e.deltaY * .02, 6, 60); }, { passive: true });
+  cv.addEventListener('touchstart', e => {
+    for (const t of e.changedTouches) {
+      if (t.clientX < innerWidth * .5 && joy.id === null) { joy = { x: 0, y: 0, id: t.identifier, ox: t.clientX, oy: t.clientY }; for (const id of ['#joyb', '#joyk']) { const k = $(id); k.style.display = 'block'; k.style.left = t.clientX + 'px'; k.style.top = t.clientY + 'px'; } $('#touchhelp').style.display = 'none'; }
+      else if (!camDrag) camDrag = { id: t.identifier, x: t.clientX, y: t.clientY };
+      else if (camDrag.id != null && !camDrag.pinch) { camDrag.pinch = { id: t.identifier, x: t.clientX, y: t.clientY, d0: Math.hypot(t.clientX - camDrag.x, t.clientY - camDrag.y), c0: camDist }; }
+    }
+    e.preventDefault();
+  }, { passive: false });
+  cv.addEventListener('touchmove', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joy.id) { let dx = t.clientX - joy.ox, dy = t.clientY - joy.oy; const l = Math.hypot(dx, dy), m = 52; if (l > m) { dx *= m / l; dy *= m / l; } joy.x = dx / m; joy.y = -dy / m; $('#joyk').style.left = joy.ox + dx + 'px'; $('#joyk').style.top = joy.oy + dy + 'px'; }
+      else if (camDrag && camDrag.pinch && t.identifier === camDrag.pinch.id) { const d = Math.hypot(t.clientX - camDrag.x, t.clientY - camDrag.y); camDist = clamp(camDrag.pinch.c0 * camDrag.pinch.d0 / Math.max(20, d), 6, 60); }
+      else if (camDrag && t.identifier === camDrag.id) { if (!camDrag.pinch) { yaw -= (t.clientX - camDrag.x) * .008; pitch = clamp(pitch + (t.clientY - camDrag.y) * .005, .08, 1.3); } camDrag.x = t.clientX; camDrag.y = t.clientY; }
+    }
+    e.preventDefault();
+  }, { passive: false });
+  const end = e => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy = { x: 0, y: 0, id: null }; $('#joyb').style.display = $('#joyk').style.display = 'none'; } if (camDrag && camDrag.pinch && t.identifier === camDrag.pinch.id) camDrag.pinch = null; else if (camDrag && t.identifier === camDrag.id) camDrag = null; } };
+  cv.addEventListener('touchend', end); cv.addEventListener('touchcancel', end);
+  addEventListener('resize', () => { W.cam.aspect = innerWidth / innerHeight; W.cam.updateProjectionMatrix(); W.ren.setSize(innerWidth, innerHeight); });
+}
+$('#speed').onclick = () => { turbo = !turbo; $('#speed').classList.toggle('on', turbo); sClick(); };
+
+/* =================== HUD und Nähe =================== */
+let toastT = 0;
+function toast(t, ms) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms || 2800); }
+function hud() { $('#hStars').textContent = totalStars(); $('#hLog').textContent = logCount(); updGoal(); }
+let target = null;
+function nextBody() { for (const id of ORDER) if (on(id) && !passed(id)) return id; return null; }
+const openExtras = () => EXTRA.filter(x => on(x.id) && !doneX(x.id));
+function updGoal() {
+  const g = $('#goal'), id = nextBody(), ex = openExtras(), pc = K.filter(k => passed(k.id)).length;
+  if (id && !(pc >= 2 && ex.length && pc % 3 === 2 && !W.skipStation)) {
+    const k = KB[id]; g.innerHTML = B(id) ? `Bestehe das Quiz bei <b>${k.n}</b> (${PASS} von ${QN} richtig)` : `Nächstes Ziel: Erforsche <b>${k.icon} ${k.n}</b>`;
+    target = { id }; return;
+  }
+  if (ex.length) { g.innerHTML = `Fliege zur <b>🛰️ Raumstation</b>: ${ex.length} ${ex.length === 1 ? 'Aufgabe wartet' : 'Aufgaben warten'}`; target = { st: 1 }; return; }
+  g.innerHTML = `Alles erforscht! ☄️ Schlage deinen Rekord im <b>Kometen-Quiz</b> in der Station`; target = { st: 1 };
+}
+function targetPos() { if (!target) return null; if (target.st) return STATION; return W.body[target.id].p; }
+let near = null, UI = null;
+const reach = k => k.s + (k.id === 'sonne' ? 6 : k.s > 2 ? 4.5 : 3.4);
+function findNear() {
+  let best = null, bd = 1e9;
+  const ds = Math.hypot(S.x - STATION.x, S.z - STATION.z); if (ds < 5.5) { best = { k: 'st', txt: '🛰️ Station betreten' }; bd = ds - 3; }
+  for (const k of K) {
+    if (!on(k.id)) continue; const p = W.body[k.id].p, d = Math.hypot(S.x - p.x, S.z - p.z) - k.s;
+    const pref = target && target.id === k.id ? 1.5 : 0;
+    if (d < reach(k) - k.s && d - pref < bd) { bd = d - pref; best = { k: 'body', id: k.id, txt: `🔭 ${k.n} ${B(k.id) ? (passed(k.id) ? 'ansehen' : '· Quiz') : 'erforschen'}` }; }
+  }
+  return best;
+}
+function doAct() {
+  if (UI || !near) return; sClick();
+  if (near.k === 'st') openStation();
+  else if (near.k === 'body') openSteck(near.id);
+}
+$('#act').onclick = () => doAct();
+
+/* =================== Dialoge =================== */
+function showScr(id, v) { document.getElementById(id).classList.toggle('on', v); }
+function say(who, face, html, btns) {
+  UI = 'dlg'; $('#dlgWho').textContent = who; $('#dlgFace').textContent = face; $('#dlgTxt').innerHTML = html; const b = $('#dlgBtns'); b.innerHTML = '';
+  for (const [t, fn, cl] of btns) { const e = el('button', { className: cl || '' }, t); e.onclick = () => { sClick(); showScr('dlg', false); UI = null; fn && fn(); }; b.appendChild(e); }
+  showScr('dlg', true); if (!COARSE) setTimeout(() => b.firstChild && b.firstChild.focus(), 30);
+}
+function chain(who, face, parts, end) { const [first, ...rest] = parts; say(who, face, first, [[rest.length ? 'Weiter' : 'Los!', () => rest.length ? chain(who, face, rest, end) : end && end()]]); }
+const kiko = (html, btns) => say('Kiko', '🤖', html, btns || [['OK']]);
+function intro() {
+  chain('Kiko', '🤖', [
+    `Hallo${store.name ? ' ' + esc(store.name) : ''}! Ich bin <b>Kiko</b>, der Bordroboter der Raumstation Polaris. 🤖`,
+    'Unsere Mission: Wir erforschen das <b>Sonnensystem</b>. Die Sonne, acht Planeten, unseren Mond und den Zwergplaneten Pluto.',
+    'Fliege nahe an einen Himmelskörper und tippe auf <b>🔭 Erforschen</b>. Lies den Steckbrief gut. Danach kommt ein kurzes Quiz. Mit 4 von 5 richtigen Antworten bekommst du einen ⭐.',
+    `${COARSE ? 'Wische links zum Fliegen, rechts zum Umschauen. Mit 🚀 Turbo geht es schneller.' : 'Fliegen mit den Pfeiltasten oder WASD, umschauen mit der Maus, Turbo mit Shift.'} Der gelbe Pfeil zeigt dir das Ziel. Fliege zuerst zur <b>Erde</b>!`
+  ], () => { store.intro = true; save(); });
+}
+function helpGame() {
+  chain('Kiko', '🤖', [
+    '<b>Erforschen:</b> Fliege nahe an einen Himmelskörper. Lies den Steckbrief und löse das Quiz. 4 von 5 richtig gibt einen ⭐. Alles, was du liest, steht danach im <b>📒 Logbuch</b>.',
+    '<b>Raumstation:</b> Dort warten Missionen (Planeten ordnen) und das Labor mit Experimenten zu Tag und Nacht, Mondphasen und Jahreszeiten. Jede geschaffte Aufgabe gibt einen ⭐.',
+    '<b>Karte:</b> Mit 🗺️ kannst du mit dem Autopiloten direkt zu einem Himmelskörper springen.',
+    '<b>Wichtig:</b> Im Spiel sind die Planeten viel näher beieinander als in Wirklichkeit. Sonst müsstest du stundenlang durch leeren Weltraum fliegen!'
+  ]);
+}
+
+/* =================== Steckbrief =================== */
+function planetPic(cv, k) {
+  const g = cv.getContext('2d'), w = cv.width, c = w / 2, r = w * .38;
+  g.clearRect(0, 0, w, w);
+  if (k.id === 'sonne') { const gr = g.createRadialGradient(c, c, r * .2, c, c, r * 1.3); gr.addColorStop(0, '#fff8c0'); gr.addColorStop(.6, '#ffb300'); gr.addColorStop(.77, '#ff6a00'); gr.addColorStop(1, 'rgba(255,106,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(c, c, r * 1.3, 0, TAU); g.fill(); return; }
+  if (k.id === 'saturn' || k.id === 'uranus') { g.save(); g.translate(c, c); g.rotate(k.id === 'saturn' ? -.35 : -1.3); g.strokeStyle = k.id === 'saturn' ? 'rgba(243,226,176,.85)' : 'rgba(159,183,196,.5)'; g.lineWidth = k.id === 'saturn' ? r * .22 : r * .05; g.beginPath(); g.ellipse(0, 0, r * 1.25, r * .32, 0, Math.PI, TAU); g.stroke(); g.restore(); }
+  const tex = W.body[k.id].tex.userData.cv; g.save(); g.beginPath(); g.arc(c, c, r, 0, TAU); g.clip(); g.drawImage(tex, 0, 0, tex.width / 2, tex.height, c - r, c - r, 2 * r, 2 * r);
+  const sh = g.createRadialGradient(c - r * .35, c - r * .35, r * .1, c, c, r * 1.05); sh.addColorStop(0, 'rgba(255,255,255,.18)'); sh.addColorStop(.6, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,10,.65)'); g.fillStyle = sh; g.fillRect(0, 0, w, w); g.restore();
+  if (k.id === 'saturn') { g.save(); g.translate(c, c); g.rotate(-.35); g.strokeStyle = 'rgba(243,226,176,.9)'; g.lineWidth = r * .22; g.beginPath(); g.ellipse(0, 0, r * 1.25, r * .32, 0, 0, Math.PI); g.stroke(); g.restore(); }
+}
+function steckHtml(k) {
+  return `<div class="steck"><canvas width="300" height="300" id="sPic"></canvas><table class="sb">${k.steck.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div>${k.fakten.map(f => `<div class="fakt">${f}</div>`).join('')}`;
+}
+function openSteck(id, fromLog) {
+  const k = KB[id], first = !B(id);
+  if (first) { store.b[id] = { best: 0 }; save(); sScan(); hud(); updBodies(); }
+  UI = 'task'; showScr('task', true);
+  $('#tHead').textContent = `${k.icon} ${k.n} · ${k.art}`;
+  const b = B(id);
+  $('#tBody').innerHTML = `${first ? '<p class="mut sm" style="margin:0 0 6px">📒 Neu im Logbuch! Lies alles gut durch. Danach kommt das Quiz.</p>' : ''}${steckHtml(k)}<div class="btns">${on(id) ? `<button id="sQuiz">${passed(id) ? '🔁 Quiz nochmals' : '🧠 Zum Quiz'}</button>` : ''}<button class="sec" id="sBack">${fromLog ? 'Zurück zum Logbuch' : 'Später'}</button></div>${b && b.best ? `<p class="sm mut" style="text-align:center">Bisher bestes Quiz: ${b.best} von ${QN}${passed(id) ? ' ⭐' : ''}</p>` : ''}`;
+  planetPic($('#sPic'), k);
+  if ($('#sQuiz')) $('#sQuiz').onclick = () => { sClick(); startQuiz({ mode: 'body', id }); };
+  $('#sBack').onclick = () => { sClick(); closeTask(); if (fromLog) openLog(); };
+  $('#task .card').scrollTop = 0;
+}
+
+/* =================== Quiz =================== */
+let SES = null;
+function qWeight(q) { const v = store.q[q.i]; if (!v) return 5; return [7, 4, 2, 1, .6][v[0]] || .6; }
+function pickQs(pool, n) {
+  const a = pool.slice(), out = [];
+  while (out.length < n && a.length) { let tot = 0; for (const q of a) tot += qWeight(q); let r = Math.random() * tot, i = 0; for (; i < a.length - 1; i++) { r -= qWeight(a[i]); if (r <= 0) break; } out.push(a.splice(i, 1)[0]); }
+  return out;
+}
+function bodyPool(id) {
+  let pool = FR.filter(q => q.b === id && (!q.e || expert()));
+  if (pool.length < QN) pool = pool.concat(FR.filter(q => q.b === id && q.e && !pool.includes(q)));
+  return pool;
+}
+function record(q, ok) {
+  if (q.i == null) return; const v = store.q[q.i] || (store.q[q.i] = [0, 0, 0]);
+  v[1]++; if (ok) v[0] = Math.min(4, v[0] + 1); else { v[2]++; v[0] = 0; } save();
+}
+function startQuiz(o) {
+  let qs;
+  if (o.mode === 'body') { const p = bodyPool(o.id); qs = pickQs(p, QN); if (qs.length < QN) qs = qs.concat(pickQs(FR.filter(q => q.b === 'all' && !q.e), QN - qs.length)); }
+  else if (o.mode === 'blitz') qs = [];
+  else qs = o.qs;
+  SES = Object.assign({ qs, i: 0, ok: 0, res: [], tries: 0, locked: false }, o);
+  if (o.mode === 'blitz') { SES.end = performance.now() + 60000; SES.pool = blitzPool(); }
+  UI = 'task'; showScr('task', true); nextQ();
+}
+function blitzPool() {
+  const ids = K.filter(k => on(k.id) && B(k.id)).map(k => k.id); const use = ids.length >= 2 ? ids : K.filter(k => on(k.id)).map(k => k.id);
+  return FR.filter(q => (use.includes(q.b) || q.b === 'all') && (!q.e || expert()));
+}
+function headText() {
+  const s = SES;
+  if (s.mode === 'blitz') return `☄️ Kometen-Quiz · ${s.ok} richtig`;
+  if (s.mode === 'body') return `🧠 Quiz: ${KB[s.id].icon} ${KB[s.id].n}`;
+  return s.title || '🧠 Fragen';
+}
+function nextQ() {
+  const s = SES; s.tries = 0; s.locked = false;
+  if (s.mode === 'blitz') { let q; do { q = pick(s.pool); } while (s.pool.length > 3 && s.last && s.last.includes(q)); s.last = [q].concat(s.last || []).slice(0, 6); s.q = q; }
+  else s.q = s.qs[s.i];
+  const q = s.q; s.order = shuffle(q.a.map((t, j) => ({ t, ok: j === 0 })));
+  $('#tHead').textContent = headText();
+  const prog = s.mode === 'blitz' ? '<div id="tTimer"><i></i></div>' : `<div class="prog">${s.qs.map((_, j) => `<i class="${s.res[j] === true ? 'on' : s.res[j] === false ? 'bad' : j === s.i ? 'cur' : ''}"></i>`).join('')}</div>`;
+  $('#tBody').innerHTML = `${prog}<div class="qq">${esc(q.q)}</div><div class="mc">${s.order.map((o, j) => `<button data-j="${j}">${COARSE ? '' : `<span class="mut">${j + 1}</span>&nbsp; `}${esc(o.t)}</button>`).join('')}</div><div class="fb" id="tFb"></div><div id="tHelp"></div><div class="btns" id="tBtns"></div>`;
+  $('#tBody').querySelectorAll('.mc button').forEach(b => b.onclick = () => answer(+b.dataset.j));
+}
+const praise = () => pick(['Richtig!', 'Super!', 'Genau!', 'Stimmt!', 'Bravo!', 'Toll!']);
+function answer(j) {
+  const s = SES; if (!s || s.locked) return; const o = s.order[j], btn = $(`.mc button[data-j="${j}"]`), q = s.q;
+  if (!btn || btn.disabled) return;
+  const fb = $('#tFb');
+  if (o.ok) {
+    btn.classList.add('ok'); sOk();
+    const first = s.tries === 0; record(q, first);
+    if (s.mode === 'blitz') { s.ok++; fb.className = 'fb ok'; fb.textContent = praise(); s.locked = true; setTimeout(() => { if (SES === s) { if (performance.now() < s.end) nextQ(); else endQuiz(); } }, 550); $('#tHead').textContent = headText(); return; }
+    s.res[s.i] = first; if (first) s.ok++;
+    fb.className = 'fb ok'; fb.textContent = first ? praise() : 'Jetzt stimmt es!';
+    $('#tHelp').innerHTML = `<div class="helpbox">${esc(q.w)}</div>`;
+    s.locked = true; $('#tBody').querySelectorAll('.mc button').forEach(b => b.disabled = !b.classList.contains('ok'));
+    nextBtn(s.i + 1 >= s.qs.length ? 'Fertig' : 'Weiter', () => { s.i++; if (s.i >= s.qs.length) endQuiz(); else nextQ(); });
+    return;
+  }
+  sBad(); btn.classList.add('bad'); btn.disabled = true; s.tries++;
+  if (s.mode === 'blitz') {
+    record(q, false); s.locked = true; const okb = [...$('#tBody').querySelectorAll('.mc button')].find(b => s.order[+b.dataset.j].ok); okb.classList.add('ok');
+    fb.className = 'fb bad'; fb.textContent = 'Leider nicht.'; setTimeout(() => { if (SES === s) { if (performance.now() < s.end) nextQ(); else endQuiz(); } }, 1600); return;
+  }
+  if (s.tries === 1) { fb.className = 'fb bad'; fb.textContent = 'Leider nicht. Versuch es nochmals!'; return; }
+  // zweiter Fehler: Lösung zeigen und erklären
+  record(q, false); s.res[s.i] = false; s.locked = true;
+  const okb = [...$('#tBody').querySelectorAll('.mc button')].find(b => s.order[+b.dataset.j].ok); okb.classList.add('ok');
+  fb.className = 'fb bad'; fb.textContent = 'Schau, das ist die richtige Antwort:';
+  $('#tHelp').innerHTML = `<div class="helpbox">${esc(q.w)}</div>`;
+  nextBtn(s.i + 1 >= s.qs.length ? 'Fertig' : 'Weiter', () => { s.i++; if (s.i >= s.qs.length) endQuiz(); else nextQ(); });
+}
+function nextBtn(txt, fn) {
+  const s = SES; const b = el('button', null, txt); let done = false; const go = () => { if (done || SES !== s) return; done = true; sClick(); fn(); };
+  b.onclick = go; $('#tBtns').innerHTML = ''; $('#tBtns').appendChild(b); if (!COARSE) setTimeout(() => b.focus(), 30);
+}
+function taskKey(e) {
+  if (SES && !SES.locked && e.key >= '1' && e.key <= '4') { answer(+e.key - 1); e.preventDefault(); }
+  else if (e.key === 'Enter') { const b = $('#tBtns button'); if (b) { e.preventDefault(); b.click(); } }
+  else if (e.key === 'Escape') closeTask();
+}
+function endQuiz() {
+  const s = SES; SES = null; showScr('task', false); UI = null;
+  if (s.mode === 'body') {
+    const k = KB[s.id], b = store.b[s.id] || (store.b[s.id] = { best: 0 }), was = passed(s.id);
+    b.best = Math.max(b.best || 0, s.ok); save(); hud(); updBodies();
+    if (s.ok >= PASS && !was) { star(`${k.n} erforscht!`); kiko(`Toll! <b>${s.ok} von ${QN}</b> richtig. Du bekommst den Forschungs-Stern für <b>${k.n}</b>. ⭐<br>${nextBody() ? `Nächstes Ziel: <b>${KB[nextBody()].icon} ${KB[nextBody()].n}</b>. Folge dem gelben Pfeil.` : ''}`); }
+    else if (s.ok >= PASS) kiko(`<b>${s.ok} von ${QN}</b> richtig. Du kennst ${k.n} wirklich gut!`);
+    else kiko(`Du hast <b>${s.ok} von ${QN}</b> richtig. Für den Stern brauchst du ${PASS}. Lies den Steckbrief nochmals und versuch es dann wieder!`, [['Steckbrief lesen', () => openSteck(s.id)], ['Später', null, 'sec']]);
+    return;
+  }
+  if (s.mode === 'blitz') {
+    const rec = s.ok > (store.rec || 0); if (rec) { store.rec = s.ok; save(); sWin(); confetti(); }
+    say('Kometen-Quiz', '☄️', `<b>${s.ok}</b> richtige Antworten in 60 Sekunden!${rec ? '<br>🎉 <b>Neuer Rekord!</b>' : `<br>Dein Rekord: ${store.rec}`}`, [['Nochmals!', () => startQuiz({ mode: 'blitz' })], ['Fertig', null, 'sec']]);
+    return;
+  }
+  if (s.done) s.done(s.ok, s.qs.length);
+}
+function closeTask() { const s = SES; SES = null; showScr('task', false); UI = null; if (s && s.mode === 'body') toast('Du kannst das Quiz später nochmals starten.'); }
+$('#tClose').onclick = () => { sClick(); closeTask(); };
+function tickTask() {
+  const s = SES; if (!s || s.mode !== 'blitz') return; const left = Math.max(0, s.end - performance.now()), bar = $('#tTimer i');
+  if (bar) bar.style.width = (left / 600) + '%'; if (left <= 0 && !s.locked) { s.locked = true; endQuiz(); }
+}
+function star(why) {
+  const before = SHIPS.filter(l => l.at <= totalStars() - 1).length, after = SHIPS.filter(l => l.at <= totalStars()).length;
+  sWin(); confetti(); hud(); updBodies(); toast('⭐ ' + why + (after > before ? ' · Neue Raumschiff-Farbe im Menü!' : ''));
+}
+function doneExtra(id, why) { if (doneX(id)) return false; store.m[id] = 1; save(); star(why); return true; }
+
+/* =================== Raumstation =================== */
+function openStation() {
+  sClick(); W.skipStation = false;
+  const xs = (list, kind) => list.filter(x => on(x.id)).map(x => `<button data-x="${x.id}" data-kind="${kind}"><span class="n">${x.icon} ${x.n}</span><span class="sm">${doneX(x.id) ? '⭐ geschafft' : kind === 'm' ? x.t : 'Experiment'}</span></button>`).join('');
+  const m = xs(MISS, 'm'), l = xs(LABS, 'l');
+  let h = `<button class="sec x">✕</button><h2>🛰️ Raumstation Polaris</h2><p class="mut sm">Hier planst du deine Forschung. Jede geschaffte Aufgabe gibt einen ⭐.</p>`;
+  if (m) h += `<div class="unitH">🎯 Missionen</div><div class="grid">${m}</div>`;
+  if (l) h += `<div class="unitH">🔬 Labor</div><div class="grid">${l}</div>`;
+  h += `<div class="unitH">☄️ Kometen-Quiz</div><p class="sm mut" style="margin:0 0 6px">60 Sekunden, so viele richtige Antworten wie möglich. Rekord: <b>${store.rec || 0}</b></p><div class="row"><button class="te" id="stBlitz">☄️ Start</button><button class="sec" id="stLog">📒 Logbuch</button><button class="sec" id="stHelp">🤖 Wie geht das Spiel?</button></div>`;
+  panel(h);
+  $('#pCard').querySelectorAll('[data-x]').forEach(b => b.onclick = () => { sClick(); const id = b.dataset.x; if (b.dataset.kind === 'm') openMission(id); else openLab(id); });
+  $('#stBlitz').onclick = () => { closePanel(); startQuiz({ mode: 'blitz' }); };
+  $('#stLog').onclick = () => openLog();
+  $('#stHelp').onclick = () => { closePanel(); helpGame(); };
+}
+
+/* =================== Missionen =================== */
+const PC = { merkur: '#9a948c', venus: '#e8c27a', erde: '#2f7fd6', mars: '#d9572b', jupiter: '#d9a066', saturn: '#e3c27e', uranus: '#8fdfe8', neptun: '#3a6fe0' };
+const chipI = id => `<i style="background:radial-gradient(circle at 35% 35%,#fff8 0,${PC[id]} 45%,#0006 100%)"></i>`;
+function openMission(id) {
+  if (id === 'familie') return openFamilie();
+  const M = MISS.find(x => x.id === id), seq = id === 'parade' ? PLANETEN : GROESSE;
+  const st = { step: 0, err: 0 };
+  const chips = shuffle(PLANETEN.slice());
+  panel(`<button class="sec x">✕</button><h2>${M.icon} ${M.n}</h2><p>${id === 'parade' ? 'Tippe die Planeten in der richtigen Reihenfolge an: zuerst den, der <b>am nächsten bei der Sonne</b> ist.' : 'Tippe die Planeten der Grösse nach an: zuerst den <b>grössten</b>, zuletzt den kleinsten.'}</p>
+  <div class="slots" id="mSlots">${id === 'parade' ? '<span class="sun">☀️ Sonne</span>' : '<span class="sun">gross</span>'}</div>
+  <div class="chips" id="mChips">${chips.map(p => `<button data-p="${p}">${chipI(p)}${KB[p].n}</button>`).join('')}</div><div class="fb" id="mFb"></div><div id="mEnd"></div>`);
+  $('#pCard').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+    const p = b.dataset.p, want = seq[st.step];
+    if (p === want) {
+      sOk(); b.classList.add('done'); $('#mSlots').insertAdjacentHTML('beforeend', `<span>${chipI(p)}${KB[p].n}</span>`); st.step++; $('#mFb').textContent = '';
+      if (st.step === seq.length) finish();
+    } else {
+      sBad(); st.err++; b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+      const prev = seq[st.step - 1];
+      $('#mFb').className = 'fb bad';
+      $('#mFb').textContent = id === 'parade' ? (prev ? `Nicht ganz. Welcher Planet kommt nach ${KB[prev].n}?` : 'Nicht ganz. Welcher Planet ist der Sonne am nächsten?') : (prev ? `${KB[p].n} ist ${DURCHM[p] > DURCHM[want] ? 'grösser' : 'kleiner'} als der gesuchte Planet.` : 'Nicht ganz. Welcher Planet ist der grösste?');
+    }
+  });
+  function finish() {
+    const ok = st.err <= 2;
+    $('#mFb').className = 'fb ' + (ok ? 'ok' : 'bad');
+    $('#mFb').textContent = ok ? `Geschafft${st.err ? ` mit ${st.err} Fehler${st.err > 1 ? 'n' : ''}` : ' ohne Fehler'}!` : `Fertig, aber mit ${st.err} Fehlern. Für den Stern dürfen es höchstens 2 sein.`;
+    let extra = '';
+    if (id === 'parade') extra = `<div class="helpbox">Merksatz: <b>M</b>ein <b>V</b>ater <b>e</b>rklärt <b>m</b>ir <b>j</b>eden <b>S</b>onntag <b>u</b>nseren <b>N</b>achthimmel.<br><span class="sm">Merkur, Venus, Erde, Mars, Jupiter, Saturn, Uranus, Neptun</span></div>`;
+    else { const mx = DURCHM.jupiter; extra = `<div class="helpbox">So gross sind die Planeten im Vergleich (Durchmesser):<div class="bars">${GROESSE.map(p => `<div><span style="width:70px">${KB[p].n}</span><s style="width:${Math.max(2, DURCHM[p] / mx * 100) * .7}%;background:${PC[p]}"></s></div>`).join('')}</div><span class="sm">Die Sonne wäre fast 10-mal so lang wie der Jupiter-Balken!</span></div>`; }
+    $('#mEnd').innerHTML = extra + `<div class="btns">${ok ? '' : '<button id="mAgain">Nochmals</button>'}<button class="sec" id="mBack">Zur Station</button></div>`;
+    if (ok) doneExtra(id, `Mission «${M.n}» geschafft!`);
+    if ($('#mAgain')) $('#mAgain').onclick = () => { sClick(); openMission(id); };
+    $('#mBack').onclick = () => openStation();
+  }
+}
+function openFamilie() {
+  const M = MISS.find(x => x.id === 'familie'), q = shuffle(PLANETEN.slice()); let i = 0, err = 0;
+  const rocky = p => PLANETEN.indexOf(p) < 4;
+  const draw = () => {
+    if (i >= q.length) return finish();
+    const p = q[i];
+    $('#fArea').innerHTML = `<div class="chips"><button style="font-size:22px;pointer-events:none">${chipI(p)}${KB[p].n}</button></div><div class="row" style="justify-content:center"><button class="te" data-f="g">🪨 Gesteinsplanet</button><button class="co" data-f="a">☁️ Gasplanet</button></div>`;
+    $('#fArea').querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
+      const ok = (b.dataset.f === 'g') === rocky(p);
+      if (ok) { sOk(); $('#fFb').className = 'fb ok'; $('#fFb').textContent = `${praise()} ${KB[p].n} ist ein ${rocky(p) ? 'Gesteinsplanet' : 'Gasplanet'}.`; }
+      else { sBad(); err++; $('#fFb').className = 'fb bad'; $('#fFb').textContent = rocky(p) ? `${KB[p].n} hat einen festen Boden aus Gestein. Er gehört zu den vier inneren Planeten.` : `${KB[p].n} ist ein riesiger Gasplanet ohne festen Boden. Er gehört zu den vier äusseren Planeten.`; }
+      $(rocky(p) ? '#fG' : '#fA').insertAdjacentHTML('beforeend', `<span>${chipI(p)}${KB[p].n}</span>`);
+      i++; draw();
+    });
+  };
+  panel(`<button class="sec x">✕</button><h2>${M.icon} ${M.n}</h2><p>Die Planeten gehören zu zwei Familien. Ist der Planet ein <b>Gesteinsplanet</b> (fester Boden) oder ein <b>Gasplanet</b> (riesig, ohne festen Boden)?</p>
+  <div id="fArea"></div><div class="fb" id="fFb"></div>
+  <div class="row" style="align-items:flex-start"><div style="flex:1"><div class="unitH">🪨 Gesteinsplaneten</div><div class="slots" id="fG"></div></div><div style="flex:1"><div class="unitH">☁️ Gasplaneten</div><div class="slots" id="fA"></div></div></div><div id="fEnd"></div>`);
+  draw();
+  function finish() {
+    const ok = err <= 1;
+    $('#fArea').innerHTML = `<div class="helpbox">Die vier <b>inneren</b> Planeten sind klein und aus Gestein. Die vier <b>äusseren</b> sind riesige Gasplaneten. Dazwischen liegt der Asteroidengürtel.</div>`;
+    $('#fEnd').innerHTML = `<div class="btns">${ok ? '' : '<button id="fAgain">Nochmals</button>'}<button class="sec" id="fBack">Zur Station</button></div>`;
+    if (ok) doneExtra('familie', `Mission «${M.n}» geschafft!`); else { $('#fFb').className = 'fb bad'; $('#fFb').textContent = `${err} Fehler. Für den Stern darf es höchstens einer sein.`; }
+    if ($('#fAgain')) $('#fAgain').onclick = () => { sClick(); openFamilie(); };
+    $('#fBack').onclick = () => openStation();
+  }
+}
+
+/* =================== Labor =================== */
+const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const LW = 720, LH = 440;
+const near0 = (a, b, tol) => Math.abs(wrapA(a - b)) < tol;
+function chFlag(g, x, y, s) { g.fillStyle = '#e8203a'; g.fillRect(x - s, y - s, 2 * s, 2 * s); g.fillStyle = '#fff'; g.fillRect(x - s * .2, y - s * .62, s * .4, s * 1.24); g.fillRect(x - s * .62, y - s * .2, s * 1.24, s * .4); }
+function bgStars(g) { g.fillStyle = '#040716'; g.fillRect(0, 0, LW, LH); SEED = 5; g.fillStyle = '#fff'; for (let i = 0; i < 90; i++) { g.globalAlpha = .3 + sr() * .6; g.fillRect(sr() * LW, sr() * LH, 1.6, 1.6); } g.globalAlpha = 1; }
+function sunAt(g, x, y, r) { const gr = g.createRadialGradient(x, y, r * .2, x, y, r * 2.2); gr.addColorStop(0, '#fff8c0'); gr.addColorStop(.4, '#ffb300'); gr.addColorStop(.46, 'rgba(255,140,0,.55)'); gr.addColorStop(1, 'rgba(255,120,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 2.2, 0, TAU); g.fill(); }
+function arrowArc(g, x, y, r, a0, a1, col) { // Pfeil gegen den Uhrzeigersinn (Bildschirm)
+  g.strokeStyle = col; g.lineWidth = 3; g.setLineDash([8, 6]); g.beginPath(); g.arc(x, y, r, -a0, -a1, true); g.stroke(); g.setLineDash([]);
+  const ex = x + r * Math.cos(a1), ey = y - r * Math.sin(a1), tx = -Math.sin(a1), ty = -Math.cos(a1);
+  g.fillStyle = col; g.beginPath(); g.moveTo(ex + tx * 12, ey + ty * 12); g.lineTo(ex - ty * 8, ey + tx * 8); g.lineTo(ex + ty * 8, ey - tx * 8); g.fill();
+}
+function phaseDisk(g, x, y, r, E) { // E = Winkel Sonne–Erde–Mond (0 = Neumond, π = Vollmond)
+  g.fillStyle = '#1b1f33'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  const lit = '#f4f1e2', waxing = Math.sin(E) >= 0, c = Math.cos(E);
+  g.fillStyle = lit; g.beginPath(); if (waxing) g.arc(x, y, r, -Math.PI / 2, Math.PI / 2); else g.arc(x, y, r, Math.PI / 2, Math.PI * 1.5); g.fill();
+  g.fillStyle = c > 0 ? '#1b1f33' : lit; g.beginPath(); g.ellipse(x, y, Math.max(.01, r * Math.abs(c)), r, 0, 0, TAU); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
+}
+const LABDEF = {
+  tag: {
+    start: { th: .5 },
+    intro: 'Du schaust von oben auf den <b>Nordpol</b> der Erde. Die Sonne scheint von links. Ziehe an der Erde, um sie zu drehen. 🇨🇭 zeigt die Schweiz.',
+    draw(g, s) {
+      bgStars(g); sunAt(g, 40, LH / 2, 42);
+      const cx = 450, cy = LH / 2, R = 150;
+      g.strokeStyle = 'rgba(255,220,120,.35)'; g.lineWidth = 2; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(110, cy + i * 40); g.lineTo(cx - 40, cy + i * 45); g.stroke(); }
+      g.fillStyle = '#10204a'; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill();
+      g.fillStyle = '#3f8fe0'; g.beginPath(); g.arc(cx, cy, R, Math.PI / 2, Math.PI * 1.5); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '700 22px Fredoka,sans-serif'; g.textAlign = 'center'; g.fillText('Tag', cx - R * .55, cy + 8); g.fillStyle = 'rgba(200,210,255,.8)'; g.fillText('Nacht', cx + R * .55, cy + 8);
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 6, 0, TAU); g.fill(); g.font = '600 15px Nunito,sans-serif'; g.fillText('Nordpol', cx, cy + 24);
+      arrowArc(g, cx, cy, R + 22, -.6, .6, '#4fe0d0'); g.fillStyle = '#4fe0d0'; g.font = '700 15px Nunito,sans-serif'; g.fillText('Drehrichtung', cx + R + 10, cy - 70);
+      const mx = cx + Math.cos(s.th) * R * .82, my = cy - Math.sin(s.th) * R * .82;
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(mx, my); g.stroke(); chFlag(g, mx, my, 13);
+      if (s.showTime) { const hr = ((s.th - Math.PI) / TAU * 24 + 12 + 48) % 24; g.fillStyle = '#ffc93c'; g.font = '700 22px Fredoka,sans-serif'; g.textAlign = 'left'; g.fillText(`In der Schweiz: ${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor(hr % 1 * 60)).padStart(2, '0')} Uhr`, 20, 34); }
+    },
+    drag(s, x, y, p) { const cx = 450, cy = LH / 2; const a = Math.atan2(-(y - cy), x - cx); if (p.a != null) s.th += wrapA(a - p.a); p.a = a; },
+    btns: [['−1 Std', s => { s.th -= TAU / 24; }], ['+1 Std', s => { s.th += TAU / 24; }]],
+    info(s) { const c = Math.cos(s.th); return c < -.08 ? '🇨🇭 liegt auf der <b>Tagseite</b>.' : c > .08 ? '🇨🇭 liegt auf der <b>Nachtseite</b>.' : '🇨🇭 liegt genau an der Grenze zwischen Tag und Nacht.'; },
+    tasks: [
+      { t: 'Drehe die Erde so, dass es in der Schweiz <b>Mittag</b> ist (die Sonne steht am höchsten).', ok: s => near0(s.th, Math.PI, .35), hint: s => 'Am Mittag zeigt die Schweiz genau zur Sonne hin.' },
+      { t: 'Jetzt ist es <b>Mitternacht</b> in der Schweiz.', ok: s => near0(s.th, 0, .35), hint: s => 'Um Mitternacht ist die Schweiz am weitesten von der Sonne weggedreht.' },
+      { t: 'Stelle den <b>Sonnenaufgang</b> ein: Die Sonne geht in der Schweiz gerade auf.', ok: s => near0(s.th, Math.PI / 2, .32), hint: s => near0(s.th, -Math.PI / 2, .4) ? 'Das ist der Sonnenuntergang! Die Erde dreht in Pfeilrichtung. Wo kommt die Schweiz aus der Nacht in den Tag?' : 'Die Erde dreht sich in Pfeilrichtung. Wo kommt die Schweiz gerade aus der Nacht in den Tag?' }
+    ],
+    after: s => { s.showTime = true; },
+    qs: () => [FR.find(q => q.q.startsWith('Warum gibt es Tag und Nacht')), FR.find(q => q.q.startsWith('Wo geht die Sonne')), { q: 'Wie lange dauert eine ganze Drehung der Erde um sich selbst?', a: ['24 Stunden', '12 Stunden', '1 Woche', '365 Tage'], w: 'In 24 Stunden dreht sich die Erde einmal um sich selbst. Das ist ein Tag mit Tag und Nacht.' }]
+  },
+  mond: {
+    start: { al: 2.3 },
+    intro: 'Du schaust von oben auf Erde und Mond. Die Sonne scheint von links, sie beleuchtet immer die linke Hälfte des Mondes. Ziehe den Mond auf seiner Bahn. Rechts siehst du, wie der Mond von der Schweiz aus aussieht.',
+    draw(g, s) {
+      bgStars(g); const cx = 250, cy = LH / 2, R = 150;
+      g.strokeStyle = 'rgba(255,220,120,.4)'; g.lineWidth = 2; for (let i = -4; i <= 4; i++) { g.beginPath(); g.moveTo(10, cy + i * 48); g.lineTo(60, cy + i * 48); g.stroke(); g.beginPath(); g.moveTo(60, cy + i * 48); g.lineTo(52, cy + i * 48 - 5); g.lineTo(52, cy + i * 48 + 5); g.fillStyle = 'rgba(255,220,120,.6)'; g.fill(); }
+      g.fillStyle = '#ffc93c'; g.font = '700 14px Nunito,sans-serif'; g.textAlign = 'left'; g.fillText('Sonnenlicht', 8, 24);
+      g.strokeStyle = 'rgba(185,195,242,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
+      arrowArc(g, cx, cy, R + 18, -2.5, -1.9, '#4fe0d0');
+      g.fillStyle = '#10204a'; g.beginPath(); g.arc(cx, cy, 30, 0, TAU); g.fill(); g.fillStyle = '#3f8fe0'; g.beginPath(); g.arc(cx, cy, 30, Math.PI / 2, Math.PI * 1.5); g.fill();
+      g.fillStyle = '#fff'; g.font = '700 15px Nunito,sans-serif'; g.textAlign = 'center'; g.fillText('Erde', cx, cy + 50);
+      const mx = cx + Math.cos(s.al) * R, my = cy - Math.sin(s.al) * R;
+      g.fillStyle = '#2a2d3c'; g.beginPath(); g.arc(mx, my, 18, 0, TAU); g.fill(); g.fillStyle = '#f4f1e2'; g.beginPath(); g.arc(mx, my, 18, Math.PI / 2, Math.PI * 1.5); g.fill();
+      g.strokeStyle = '#ffc93c'; g.lineWidth = 2; g.setLineDash([4, 4]); g.beginPath(); g.arc(mx, my, 26, 0, TAU); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#fff'; g.fillText('Mond', mx, my - 30);
+      // Ansicht von der Erde
+      g.fillStyle = 'rgba(255,255,255,.06)'; rr(g, 470, 60, 230, 300, 22); g.fill();
+      g.fillStyle = '#b9c3f2'; g.font = '700 16px Nunito,sans-serif'; g.fillText('So sehen wir den Mond', 585, 92);
+      const E = wrapA(s.al - Math.PI); phaseDisk(g, 585, 215, 78, (E + TAU) % TAU);
+      if (s.name) { g.fillStyle = '#ffc93c'; g.font = '700 20px Fredoka,sans-serif'; g.fillText(phaseName(s.al), 585, 335); }
+    },
+    drag(s, x, y) { const cx = 250, cy = LH / 2; if (x < 460) s.al = Math.atan2(-(y - cy), x - cx); },
+    btns: [['◀ Mond zurück', s => { s.al -= TAU / 16; }], ['Mond weiter ▶', s => { s.al += TAU / 16; }]],
+    info(s) { const E = (wrapA(s.al - Math.PI) + TAU) % TAU; return `Beleuchtet sichtbar: <b>${Math.round((1 - Math.cos(E)) / 2 * 100)} %</b>`; },
+    tasks: [
+      { t: 'Stelle den Mond so, dass wir <b>Vollmond</b> sehen.', ok: s => near0(s.al, 0, .3), hint: s => 'Bei Vollmond sehen wir die ganze beleuchtete Hälfte. Wo muss der Mond dafür stehen?' },
+      { t: 'Jetzt <b>Neumond</b>: Wir sehen den Mond fast gar nicht.', ok: s => near0(s.al, Math.PI, .3), hint: s => 'Bei Neumond ist die beleuchtete Seite ganz von uns weggedreht. Der Mond steht dann zwischen Erde und Sonne.' },
+      { t: 'Stelle einen <b>zunehmenden Halbmond</b> ein: Die rechte Hälfte ist hell.', ok: s => near0(s.al, -Math.PI / 2, .3), hint: s => near0(s.al, Math.PI / 2, .4) ? 'Das ist der abnehmende Halbmond: Hier ist die linke Hälfte hell. Probiere die andere Seite der Bahn.' : 'Schau rechts auf das Bild: Die rechte Hälfte soll genau zur Hälfte hell sein.' }
+    ],
+    after: s => { s.name = true; },
+    qs: () => [FR.find(q => q.q.startsWith('Wann sehen wir Vollmond')), { q: 'Warum sehen wir den Mond in verschiedenen Formen (Mondphasen)?', a: ['Wir sehen je nach Stellung einen anderen Teil seiner beleuchteten Hälfte', 'Die Erde wirft ihren Schatten auf den Mond', 'Der Mond schrumpft und wächst', 'Wolken verdecken einen Teil des Mondes'], w: 'Die Sonne beleuchtet immer eine Hälfte des Mondes. Während er um die Erde kreist, sehen wir mal mehr, mal weniger davon. Der Erdschatten ist nur bei einer Mondfinsternis im Spiel.' }, { q: 'Wie lange dauert es ungefähr von einem Vollmond zum nächsten?', a: ['Etwa einen Monat', 'Einen Tag', 'Ein Jahr', 'Eine Stunde'], w: 'Etwa 29,5 Tage. Daher kommt das Wort «Monat».' }]
+  },
+  jahr: {
+    start: { m: .4 },
+    slider: true,
+    intro: 'Die Erde kreist in einem Jahr um die Sonne. Ihre <b>Achse ist schief</b> und zeigt immer in die gleiche Richtung. Ziehe die Erde auf ihrer Bahn oder benutze den Regler. Beobachte die Tageslänge in der Schweiz.',
+    draw(g, s) {
+      bgStars(g); const cx = LW / 2, cy = LH / 2 + 20, rx = 260, ry = 120; sunAt(g, cx, cy, 34);
+      g.strokeStyle = 'rgba(185,195,242,.4)'; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, TAU); g.stroke();
+      const be = beta(s.m), ex = cx + rx * Math.cos(be), ey = cy - ry * Math.sin(be), r = 30;
+      for (const [mm, tx] of [[5.67, 'Juni'], [11.67, 'Dezember'], [2.65, 'März'], [8.75, 'September']]) { const b2 = beta(mm); g.fillStyle = 'rgba(185,195,242,.55)'; g.font = '600 14px Nunito,sans-serif'; g.textAlign = 'center'; g.fillText(tx, cx + (rx + 40) * Math.cos(b2), cy - (ry + 26) * Math.sin(b2) + 5); }
+      const d = Math.atan2(cy - ey, cx - ex);
+      g.fillStyle = '#10204a'; g.beginPath(); g.arc(ex, ey, r, 0, TAU); g.fill(); g.fillStyle = '#3f8fe0'; g.beginPath(); g.arc(ex, ey, r, d - Math.PI / 2, d + Math.PI / 2); g.fill();
+      const t = 23.4 * Math.PI / 180, ax = Math.sin(t), ay = -Math.cos(t);
+      g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(ex - ax * r * 1.6, ey - ay * r * 1.6); g.lineTo(ex + ax * r * 1.6, ey + ay * r * 1.6); g.stroke();
+      g.fillStyle = '#fff'; g.font = '700 14px Nunito,sans-serif'; g.fillText('N', ex + ax * r * 1.95, ey + ay * r * 1.95 + 5);
+      chFlag(g, ex + ax * r * .7 + (Math.cos(d) > 0 ? 6 : -6), ey + ay * r * .7, 7);
+      const L = dayLen(s.m), elev = sunElev(s.m), day = Math.min(30, Math.floor((s.m % 1) * 30) + 1);
+      g.textAlign = 'left'; g.fillStyle = '#ffc93c'; g.font = '700 22px Fredoka,sans-serif'; g.fillText(`${day}. ${MONATE[Math.floor(s.m) % 12]}`, 18, 32);
+      g.fillStyle = '#f6f7ff'; g.font = '700 16px Nunito,sans-serif'; g.fillText(`Tag in der Schweiz: ${Math.floor(L)} h ${String(Math.round(L % 1 * 60) % 60).padStart(2, '0')} min`, 18, 58);
+      g.fillText(`Sonne am Mittag: ${Math.round(elev)}° hoch`, 18, 80);
+      g.fillStyle = '#b9c3f2'; g.font = '600 14px Nunito,sans-serif'; g.fillText(`Abstand zur Sonne: ${(149.6 - 2.5 * Math.cos((s.m - .1) / 12 * TAU)).toFixed(1)} Mio km`, 18, LH - 16);
+      // Tagesbalken
+      g.fillStyle = '#10204a'; g.fillRect(LW - 250, 22, 230, 18); g.fillStyle = '#ffc93c'; g.fillRect(LW - 250 + (12 - L / 2) / 24 * 230, 22, L / 24 * 230, 18);
+      g.fillStyle = '#b9c3f2'; g.font = '600 12px Nunito,sans-serif'; g.textAlign = 'center'; g.fillText('0 Uhr', LW - 250, 56); g.fillText('12 Uhr', LW - 135, 56); g.fillText('24 Uhr', LW - 20, 56);
+    },
+    drag(s, x, y) { const cx = LW / 2, cy = LH / 2 + 20; const be = Math.atan2(-(y - cy) / 120, (x - cx) / 260); s.m = (((be + TAU) % TAU) / TAU * 12 - .3 + 12) % 12; },
+    info(s) { const L = dayLen(s.m); return L > 14 ? 'Lange Tage, die Sonne steht hoch: Es ist warm.' : L < 10 ? 'Kurze Tage, die Sonne steht tief: Es ist kalt.' : 'Tag und Nacht sind ungefähr gleich lang.'; },
+    tasks: [
+      { t: 'Finde den Tag mit dem <b>längsten Tag</b> des Jahres in der Schweiz.', ok: s => dayLen(s.m) > 15.65, hint: s => 'Beobachte die Tageslänge, während du die Erde bewegst. Wann ist sie am grössten?' },
+      { t: 'Finde jetzt den <b>kürzesten Tag</b> des Jahres.', ok: s => dayLen(s.m) < 8.35, hint: s => 'Wann zeigt der Nordpol von der Sonne weg?' },
+      { t: 'Finde den <b>Frühlingsanfang</b>: Tag und Nacht sind gleich lang (12 Stunden).', ok: s => Math.abs(dayLen(s.m) - 12) < .3 && s.m > 1.5 && s.m < 4.5, hint: s => Math.abs(dayLen(s.m) - 12) < .4 ? 'Tag und Nacht sind gleich lang, aber das ist der Herbstanfang. Der Frühling kommt nach dem Winter!' : 'Der Frühling liegt zwischen dem kürzesten und dem längsten Tag.' }
+    ],
+    qs: () => [FR.find(q => q.q.startsWith('Warum gibt es bei uns Jahreszeiten')), { q: 'Im Januar ist die Erde der Sonne sogar am nächsten. Warum ist es trotzdem kalt?', a: ['Die Sonne steht tief und die Tage sind kurz', 'Die Sonne leuchtet im Januar schwächer', 'Der Mond verdeckt die Sonne', 'Weil es im Januar immer schneit'], w: 'Der Abstand ändert sich nur wenig. Wichtig ist die schiefe Erdachse: Im Winter treffen die Sonnenstrahlen flach auf uns und die Tage sind kurz.' }, { q: 'Wenn bei uns in der Schweiz Sommer ist, was ist dann in Australien?', a: ['Winter', 'Auch Sommer', 'Frühling', 'Es gibt dort keine Jahreszeiten'], w: 'Australien liegt auf der Südhalbkugel. Wenn der Nordpol zur Sonne geneigt ist, ist der Südpol von ihr weggeneigt.' }]
+  }
+};
+const beta = m => (m + .3) / 12 * TAU;
+const dayLen = m => 12 - 3.8 * Math.cos(beta(m));
+const sunElev = m => 43 - 23.4 * Math.cos(beta(m));
+function phaseName(al) {
+  const E = (wrapA(al - Math.PI) + TAU) % TAU, d = E / TAU * 8; const i = Math.round(d) % 8;
+  return ['Neumond', 'zunehmende Sichel', 'zunehmender Halbmond', 'zunehmender Mond', 'Vollmond', 'abnehmender Mond', 'abnehmender Halbmond', 'abnehmende Sichel'][i];
+}
+let LAB = null;
+function openLab(id) {
+  const L = LABDEF[id], X = LABS.find(x => x.id === id);
+  LAB = { id, L, s: Object.assign({}, L.start), step: 0, p: {} };
+  panel(`<button class="sec x">✕</button><h2>🔬 Labor: ${X.icon} ${X.n}</h2><p class="sm" style="margin:6px 0 10px">${L.intro}</p>
+  <div class="lab two"><div><canvas id="lCv" width="${LW}" height="${LH}"></canvas>${L.slider ? `<input type="range" id="lRange" min="0" max="11.99" step="0.01" value="${LAB.s.m}">` : ''}</div>
+  <div class="col"><div class="stepdots" id="lDots"></div><div class="task" id="lTask"></div><div class="info" id="lInfo"></div><div class="row">${(L.btns || []).map((b, i) => `<button class="sec" data-lb="${i}">${b[0]}</button>`).join('')}</div><div class="row"><button id="lCheck">✔ Prüfen</button></div><div class="fb" id="lFb"></div></div></div>`);
+  const cv = $('#lCv');
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * LW, (e.clientY - r.top) / r.height * LH]; };
+  let down = false;
+  cv.addEventListener('pointerdown', e => { down = true; LAB.p = {}; try { cv.setPointerCapture(e.pointerId); } catch (er) { } const [x, y] = pos(e); L.drag(LAB.s, x, y, LAB.p); labDraw(); });
+  cv.addEventListener('pointermove', e => { if (!down) return; const [x, y] = pos(e); L.drag(LAB.s, x, y, LAB.p); labDraw(); });
+  const up = () => { down = false; LAB && (LAB.p = {}); }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  $('#pCard').querySelectorAll('[data-lb]').forEach(b => b.onclick = () => { sClick(); L.btns[+b.dataset.lb][1](LAB.s); labDraw(); });
+  if ($('#lRange')) $('#lRange').oninput = e => { LAB.s.m = +e.target.value; labDraw(true); };
+  $('#lCheck').onclick = labCheck;
+  labStep();
+}
+function labDraw(fromRange) {
+  if (!LAB) return; const cv = $('#lCv'); if (!cv) return; LAB.L.draw(cv.getContext('2d'), LAB.s);
+  $('#lInfo').innerHTML = LAB.L.info(LAB.s); if (!fromRange && $('#lRange')) $('#lRange').value = LAB.s.m;
+}
+function labStep() {
+  const { L, step } = LAB; $('#lDots').innerHTML = L.tasks.map((_, i) => `<i class="${i < step ? 'on' : ''}"></i>`).join('');
+  $('#lTask').innerHTML = step < L.tasks.length ? `<b>Auftrag ${step + 1}:</b> ${L.tasks[step].t}` : '<b>Alle Aufträge erledigt!</b>';
+  $('#lFb').textContent = ''; labDraw();
+}
+function labCheck() {
+  const { L, s } = LAB, t = L.tasks[LAB.step]; if (!t) return;
+  if (t.ok(s)) {
+    sOk(); LAB.step++; $('#lFb').className = 'fb ok'; $('#lFb').textContent = praise();
+    if (LAB.step >= L.tasks.length) {
+      if (L.after) L.after(s); labStep(); $('#lFb').className = 'fb ok'; $('#lFb').textContent = 'Super! Jetzt noch drei Fragen.';
+      $('#lCheck').textContent = '🧠 Zu den Fragen'; $('#lCheck').onclick = () => labQuiz();
+    } else setTimeout(() => { if (LAB) { labStep(); $('#lFb').className = 'fb ok'; $('#lFb').textContent = praise(); } }, 500);
+  } else { sBad(); $('#lFb').className = 'fb bad'; $('#lFb').textContent = t.hint(s); }
+}
+function labQuiz() {
+  const id = LAB.id, X = LABS.find(x => x.id === id), qs = LAB.L.qs().filter(Boolean); LAB = null; showScr('panel', false); UI = null;
+  startQuiz({ mode: 'lab', qs, title: `🔬 ${X.n}: Fragen`, done: ok => {
+    if (doneExtra(id, `Labor «${X.n}» geschafft!`)) kiko(`Starke Forschung! Du hast das Experiment <b>${X.n}</b> geschafft und ${ok} von ${qs.length} Fragen gleich richtig beantwortet. ⭐`, [['Zur Station', openStation], ['Weiterfliegen', null, 'sec']]);
+    else kiko(`${ok} von ${qs.length} Fragen gleich richtig. Gut geübt!`, [['Zur Station', openStation], ['Weiterfliegen', null, 'sec']]);
+  } });
+}
+
+/* =================== Konfetti =================== */
+const CF = { parts: [], cv: $('#confetti') };
+function confetti() {
+  const cv = CF.cv; cv.width = innerWidth; cv.height = innerHeight; const cols = ['#ffc93c', '#ff7a59', '#4fe0d0', '#7be08f', '#c77dff'];
+  for (let i = 0; i < 120; i++) CF.parts.push({ x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .35, vx: (Math.random() - .5) * 12, vy: -Math.random() * 12 - 4, c: pick(cols), r: Math.random() * 6, life: 2.2 });
+}
+function tickConfetti(dt) {
+  if (!CF.parts.length) return; const g = CF.cv.getContext('2d'); g.clearRect(0, 0, CF.cv.width, CF.cv.height);
+  CF.parts = CF.parts.filter(p => (p.life -= dt) > 0);
+  for (const p of CF.parts) { p.vy += 25 * dt; p.x += p.vx * dt * 30; p.y += p.vy * dt * 30; p.r += dt * 8; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-5, -3, 10, 6); g.restore(); }
+}
+
+/* =================== Hauptschleife =================== */
+let last = performance.now(), inGame = false, hotT = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; W.t += dt;
+  if (!store.still || !inGame) W.T += dt;
+  placeBodies(dt);
+  if (inGame) {
+    let ix = 0, iz = 0;
+    if (!UI) { if (keys.KeyW || keys.ArrowUp) iz += 1; if (keys.KeyS || keys.ArrowDown) iz -= 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1; if (joy.id !== null) { ix += joy.x; iz += joy.y; } }
+    const il = Math.hypot(ix, iz), boost = turbo || keys.ShiftLeft || keys.ShiftRight, vmax = boost ? 30 : 12;
+    let wx = 0, wz = 0;
+    if (il > .08) { const m = Math.min(1, il), fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx; wx = (fx * iz + rx * ix) / il * m * vmax; wz = (fz * iz + rz * ix) / il * m * vmax; }
+    const acc = Math.min(1, dt * (il > .08 ? 2.6 : 2)); S.vx = lerp(S.vx, wx, acc); S.vz = lerp(S.vz, wz, acc);
+    // Mitfliegen: Ohne Steuerung bleibt das Schiff bei einem nahen Himmelskörper
+    let carry = null; if (il <= .08) for (const k of K) { const o = W.body[k.id]; if (k.r && Math.hypot(S.x - o.p.x, S.z - o.p.z) < reach(k) + 2) { carry = o.v; if (k.id === 'mond') break; } }
+    S.x += (S.vx + (carry ? carry.x : 0)) * dt; S.z += (S.vz + (carry ? carry.z : 0)) * dt;
+    // Abstand halten
+    for (const k of K) {
+      const o = W.body[k.id], dx = S.x - o.p.x, dz = S.z - o.p.z, d = Math.hypot(dx, dz) || .01, min = k.s + (k.id === 'sonne' ? 3.2 : 1.1);
+      if (d < min) { const ux = dx / d, uz = dz / d; S.x = o.p.x + ux * min; S.z = o.p.z + uz * min; const vn = S.vx * ux + S.vz * uz; if (vn < 0) { S.vx -= vn * ux; S.vz -= vn * uz; } if (k.id === 'sonne' && W.t > hotT) { hotT = W.t + 4; toast('🔥 Zu heiss! Halte Abstand von der Sonne.'); } }
+    }
+    { const dx = S.x - STATION.x, dz = S.z - STATION.z, d = Math.hypot(dx, dz) || .01; if (d < 2.6) { S.x = STATION.x + dx / d * 2.6; S.z = STATION.z + dz / d * 2.6; } }
+    { const d = Math.hypot(S.x, S.z); if (d > 95) { S.x *= 95 / d; S.z *= 95 / d; S.vx *= .5; S.vz *= .5; if (W.t > hotT) { hotT = W.t + 4; toast('Hier endet unsere Karte. Weiter draussen ist der Weltraum sehr leer!'); } } }
+    const sp = Math.hypot(S.vx, S.vz);
+    if (sp > .6) { const want = Math.atan2(S.vx, S.vz); const d = wrapA(want - S.rot); S.rot += d * Math.min(1, dt * 6); S.bank = lerp(S.bank, clamp(-d * 1.2, -.6, .6), Math.min(1, dt * 4)); } else S.bank = lerp(S.bank, 0, Math.min(1, dt * 3));
+    ship.g.position.set(S.x, Math.sin(W.t * 1.6) * .12, S.z); ship.g.rotation.y = S.rot; ship.body.rotation.z = S.bank;
+    const fs = .6 + sp / 30 * 1.6 + Math.random() * .2; ship.fl.scale.set(fs, fs, 1); ship.fl.material.opacity = sp > .5 ? .95 : .35;
+    if (sp > 2 && !camDrag && joy.id !== null) { const d = wrapA((S.rot + Math.PI) - yaw); yaw += d * Math.min(1, dt * .9); }
+    const cd = camDist * (1 + sp / 80);
+    W.cam.position.set(S.x + Math.sin(yaw) * Math.cos(pitch) * cd, 1 + Math.sin(pitch) * cd, S.z + Math.cos(yaw) * Math.cos(pitch) * cd); W.cam.lookAt(S.x, .6, S.z);
+    near = UI ? null : findNear(); const a = $('#act'); if (near) { a.textContent = near.txt; a.classList.add('on'); } else a.classList.remove('on');
+    const tp = targetPos();
+    if (tp) {
+      const dx = tp.x - S.x, dz = tp.z - S.z, d = Math.hypot(dx, dz), tk = target.id ? KB[target.id] : null;
+      W.beacon.visible = true; const bs = (tk ? tk.s * 2.6 + 3 : 6) * (1 + Math.sin(W.t * 3) * .08); W.beacon.scale.set(bs, bs, 1); W.beacon.position.set(tp.x, 0, tp.z); W.beacon.material.opacity = tk && tk.id === 'sonne' ? 0 : .35;
+      W.arrow.visible = d > (tk ? tk.s + 6 : 7); W.arrow.position.set(S.x + dx / d * 2.4, .9, S.z + dz / d * 2.4); W.arrow.rotation.y = Math.atan2(dx, dz); W.arrow.children[0].material.opacity = .6 + Math.sin(W.t * 5) * .3;
+    } else { W.beacon.visible = false; W.arrow.visible = false; }
+    tickTask();
+  } else {
+    const a = W.t * .05; W.cam.position.set(Math.sin(a) * 70, 34, Math.cos(a) * 70); W.cam.lookAt(0, 0, 0); W.beacon.visible = false; W.arrow.visible = false;
+  }
+  W.belt.rotation.y += dt * .01; W.stRing.rotation.z += dt * .4; W.stLight.material.opacity = .5 + Math.sin(W.t * 4) * .4;
+  tickConfetti(dt);
+  W.ren.render(W.scene, W.cam);
+}
+
+/* =================== Panels =================== */
+function panel(html) { UI = 'panel'; $('#pCard').innerHTML = html; showScr('panel', true); $('#pCard').scrollTop = 0; const x = $('#pCard .x'); if (x) x.onclick = () => { sClick(); closePanel(); }; }
+function closePanel() { LAB = null; stopScan(); showScr('panel', false); UI = null; if (!inGame) showScr('title', true); }
+function bodyState(k) { if (!on(k.id)) return '🔒 nicht freigegeben'; const b = B(k.id); if (!b) return 'noch nicht erforscht'; return passed(k.id) ? `⭐ Quiz ${b.best}/${QN}` : `📖 gelesen · Quiz ${b.best}/${QN}`; }
+function openLog() {
+  sClick();
+  let h = `<button class="sec x">✕</button><h2>📒 Mein Logbuch</h2><p class="mut sm">Hier steht alles, was du erforscht hast. Tippe auf einen Eintrag, um den Steckbrief nochmals zu lesen.</p><div class="grid">`;
+  h += K.map(k => `<button data-l="${k.id}" class="${B(k.id) ? '' : 'off'}"><span class="n">${k.icon} ${k.n}</span><span class="sm">${bodyState(k)}</span></button>`).join('') + '</div>';
+  const xs = EXTRA.filter(x => on(x.id)); if (xs.length) h += `<div class="unitH">Missionen und Labor</div><div class="grid">${xs.map(x => `<button class="${doneX(x.id) ? '' : 'off'}" style="pointer-events:none"><span class="n">${x.icon} ${x.n}</span><span class="sm">${doneX(x.id) ? '⭐ geschafft' : 'noch offen'}</span></button>`).join('')}</div>`;
+  h += `<p>⭐ ${totalStars()} Sterne · 🔭 ${logCount()} von ${NB} erforscht · ☄️ Rekord ${store.rec || 0}</p>`;
+  panel(h);
+  $('#pCard').querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const id = b.dataset.l; if (!B(id)) { toast('Fliege zuerst hin und erforsche ihn!'); return; } showScr('panel', false); openSteck(id, true); });
+}
+function openMap() {
+  sClick();
+  let h = `<button class="sec x">✕</button><h2>🗺️ Sternenkarte</h2><p class="mut sm">Tippe auf ein Ziel. Der Autopilot bringt dich hin.</p><div class="row"><button class="te" id="mSt">🛰️ Zur Raumstation</button></div><div class="unitH">Himmelskörper</div><div class="grid">`;
+  h += K.map(k => `<button data-g="${k.id}" class="${on(k.id) ? '' : 'off'}"><span class="n">${k.icon} ${k.n}</span><span class="sm">${bodyState(k)}</span></button>`).join('') + '</div>';
+  h += `<p class="sm mut">Achtung: Im Spiel sind Grössen und Abstände nicht echt. Wäre die Sonne ein Fussball, wäre die Erde ein Pfefferkorn 25 Meter daneben.</p>`;
+  panel(h);
+  $('#mSt').onclick = () => { jump(STATION.x, STATION.z + 5, STATION); };
+  $('#pCard').querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+    const k = KB[b.dataset.g]; if (!on(k.id)) { toast('Dieses Ziel hat deine Lehrperson noch nicht freigegeben.'); return; }
+    const p = W.body[k.id].p, d = Math.hypot(p.x, p.z) || 1, off = k.s + (k.id === 'sonne' ? 7 : 2.8);
+    const ux = k.id === 'sonne' ? 0 : p.x / d, uz = k.id === 'sonne' ? 1 : p.z / d;
+    // Bei Monden und kleinen Körpern seitlich anfliegen, damit die Erde nicht im Weg ist
+    const sx = k.id === 'mond' ? -uz : ux, sz = k.id === 'mond' ? ux : uz;
+    jump(p.x + sx * off, p.z + sz * off, p);
+  });
+}
+function jump(x, z, look) { S.x = x; S.z = z; S.vx = S.vz = 0; yaw = Math.atan2(x - look.x, z - look.z); closePanel(); sScan(); }
+function qrSvg(t) { if (typeof qrcode !== 'function' || !t) return ''; try { const q = qrcode(0, t.length > 300 ? 'L' : 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 3, scalable: true }); } catch (e) { return ''; } }
+function openMenu(tab) {
+  sClick(); tab = tab || 'ich';
+  const tabs = [['ich', '🙂 Ich'], ['code', '📤 Code für die Lehrperson'], ['klasse', '🔑 Klassen-Code'], ['opt', '⚙️ Einstellungen']];
+  let h = `<button class="sec x">✕</button><h2>Menü</h2><div class="row" style="margin:10px 0">${tabs.map(([k, t]) => `<button class="${k === tab ? 'co' : 'sec'}" data-tab="${k}">${t}</button>`).join('')}</div>`;
+  if (tab === 'ich') {
+    const ts = totalStars();
+    h += `<div class="col"><label>Name<input id="mName" maxlength="20" value="${esc(store.name)}"></label><div>Farbe deines Raumschiffs (neue Farben gibt es für Sterne):</div><div class="looks">` +
+      SHIPS.map((L, i) => `<button data-look="${i}" class="${i === store.ship ? 'cur' : ''}" ${ts >= L.at ? '' : 'disabled'} style="background:${L.c};color:#101530">${ts >= L.at ? L.n : '🔒 ' + L.at + '⭐'}</button>`).join('') + `</div><p>⭐ ${ts} Sterne · 🔭 ${logCount()} erforscht · ☄️ Rekord ${store.rec || 0}</p><button class="sec" id="mHelp">Wie geht das Spiel?</button></div>`;
+  } else if (tab === 'code') {
+    const c = myCode(); h += `<p>Zeige diesen Code deiner Lehrperson. Sie sieht dann, was du schon erforscht hast.</p><div class="row" style="align-items:flex-start"><div class="qr">${qrSvg(c)}</div><div style="flex:1;min-width:200px"><div class="code" id="mCode">${esc(c)}</div><div class="row" style="margin-top:8px"><button id="mCopy">Kopieren</button></div></div></div>`;
+  } else if (tab === 'klasse') {
+    const c = cls(), list = K.filter(k => c.mask & (1 << k.i)).map(k => k.n).concat(EXTRA.filter(x => c.mask & (1 << bitOf(x.id))).map(x => x.n));
+    h += `<p>Im Moment offen: <b>${list.join(', ')}</b>${expert() ? ' · mit Expertenfragen' : ''}</p><p>Hat dir deine Lehrperson einen Klassen-Code gegeben? Tippe ihn hier ein:</p><div class="row"><input id="mCls" placeholder="SO-…" style="flex:1;min-width:160px"><button id="mClsOk">Übernehmen</button></div><div class="fb" id="mClsFb"></div>`;
+  } else {
+    h += `<div class="col"><label class="chk"><input type="checkbox" id="oTon" ${store.ton ? 'checked' : ''}> Töne</label><label class="chk"><input type="checkbox" id="oStill" ${store.still ? '' : 'checked'}> Planeten kreisen um die Sonne</label><label class="chk"><input type="checkbox" id="oSpar" ${SPAR ? 'checked' : ''}> Einfache Grafik (für langsame Geräte, lädt neu)</label><button class="co" id="oReset">Spielstand löschen und neu beginnen</button></div>`;
+  }
+  panel(h);
+  $('#pCard').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openMenu(b.dataset.tab));
+  if (tab === 'ich') {
+    $('#mName').oninput = e => { store.name = e.target.value.trim().slice(0, 20); save(); };
+    $('#pCard').querySelectorAll('[data-look]').forEach(b => b.onclick = () => { store.ship = +b.dataset.look; save(); makeShip(); openMenu('ich'); });
+    $('#mHelp').onclick = () => { closePanel(); helpGame(); };
+  }
+  if (tab === 'code') $('#mCopy').onclick = () => { copy($('#mCode').textContent); toast('Kopiert!'); };
+  if (tab === 'klasse') $('#mClsOk').onclick = () => { const r = readCls($('#mCls').value); if (!r) { $('#mClsFb').className = 'fb bad'; $('#mClsFb').textContent = 'Dieser Code stimmt nicht. Prüfe ihn nochmals.'; return; } applyCls(r); $('#mClsFb').className = 'fb ok'; $('#mClsFb').textContent = 'Übernommen!'; setTimeout(() => openMenu('klasse'), 700); };
+  if (tab === 'opt') {
+    $('#oTon').onchange = e => { store.ton = e.target.checked; save(); };
+    $('#oStill').onchange = e => { store.still = !e.target.checked; save(); };
+    $('#oSpar').onchange = e => { store.spar = e.target.checked; save(); location.reload(); };
+    $('#oReset').onclick = () => say('Neu beginnen?', '⚠️', 'Alle Sterne, das Logbuch und dein Lernstand werden gelöscht. Der Klassen-Code bleibt.', [['Ja, löschen', () => { const c = store.cls, sp = store.spar; localStorage.removeItem(KEY); store = fresh(); store.cls = c; store.spar = sp; save(); location.reload(); }, 'co'], ['Abbrechen', null, 'sec']]);
+  }
+}
+function copy(t) { try { navigator.clipboard.writeText(t); } catch (e) { } }
+function applyCls(r) { store.cls = r; save(); if (W.scene) { updBodies(); hud(); } titleInfo(); }
+
+/* =================== Lehrperson =================== */
+function openTeacher(tab) {
+  sClick(); tab = tab || 'set'; showScr('title', false);
+  let h = `<button class="sec x">✕</button><h2>👩‍🏫 Für die Lehrperson</h2><div class="row" style="margin:10px 0"><button class="${tab === 'set' ? 'co' : 'sec'}" data-tab="set">Inhalte freigeben</button><button class="${tab === 'cls' ? 'co' : 'sec'}" data-tab="cls">Klassenübersicht</button><button class="${tab === 'info' ? 'co' : 'sec'}" data-tab="info">So funktioniert es</button></div>`;
+  if (tab === 'set') {
+    const box = (bit, t) => `<label class="chk"><input type="checkbox" data-r="${bit}" ${teach.mask & (1 << bit) ? 'checked' : ''}>${t}</label>`;
+    h += `<p class="sm mut">Wähle, was die Kinder erforschen sollen. Daraus entsteht ein Link, ein QR-Code und ein Klassen-Code. Die Kinder öffnen den Link einmal (oder tippen den Code im Menü ein). Nicht freigegebene Himmelskörper sind im Spiel sichtbar, aber gesperrt.</p>
+    <div class="unitH">Himmelskörper <button class="sec" data-all="b" style="min-height:34px;padding:4px 10px;font-size:14px">alle</button> <button class="sec" data-none="b" style="min-height:34px;padding:4px 10px;font-size:14px">keine</button></div><div class="chks">${K.map(k => box(k.i, k.icon + ' ' + k.n)).join('')}</div>
+    <div class="unitH">Labor</div><div class="chks">${LABS.map(x => box(bitOf(x.id), x.icon + ' ' + x.n)).join('')}</div>
+    <div class="unitH">Missionen</div><div class="chks">${MISS.map(x => box(bitOf(x.id), x.icon + ' ' + x.n)).join('')}</div>
+    <div class="unitH">Schwierigkeit</div>
+    <label class="chk"><input type="checkbox" id="fE" ${teach.fl.includes('E') ? 'checked' : ''}> Expertenfragen dazunehmen (mehr Zahlen und Fachbegriffe, z. B. Umlaufzeiten, Titan, Ganymed)</label>
+    <div id="tOut"></div>`;
+  } else if (tab === 'cls') {
+    h += `<p class="sm mut">Die Kinder zeigen im Menü unter «Code für die Lehrperson» ihren Punkte-Code (SP1.…). Füge die Codes hier ein, einen pro Zeile, oder scanne den QR-Code. Die Übersicht bleibt auf diesem Gerät gespeichert. Neuere Codes desselben Kindes ersetzen ältere.</p>
+    <textarea id="tCodes" rows="3" placeholder="SP1.…"></textarea><div class="row" style="margin-top:8px"><button id="tAdd">Einlesen</button><button class="sec" id="tScan">📷 QR scannen</button><button class="sec" id="tClear">Übersicht leeren</button></div><div class="fb" id="tFb2"></div><video id="scVid" playsinline muted></video><div class="tscroll" id="tTable"></div>`;
+  } else {
+    h += `<div class="col" style="font-weight:600">
+    <p><b>Ziel (Lehrplan 21, NMG Zyklus 2):</b> Die Kinder kennen Sonne, Planeten und Mond, ordnen die Planeten nach Abstand und Grösse, unterscheiden Gesteins- und Gasplaneten und erklären Tag und Nacht, Mondphasen und Jahreszeiten mit einem Modell.</p>
+    <p><b>Erforschen:</b> Die Kinder fliegen mit einem Raumschiff zu einem Himmelskörper und lesen den Steckbrief (Daten und drei Fakten). Danach folgt ein Quiz mit ${QN} Fragen. Mit ${PASS} richtigen Antworten beim ersten Versuch gibt es einen Stern. Beim ersten Fehler dürfen sie nochmals wählen, beim zweiten erklärt das Spiel die Lösung. Fragen, die oft falsch sind, kommen öfter.</p>
+    <p><b>Raumstation:</b> Drei Missionen (Planeten nach Abstand ordnen, nach Grösse ordnen, Gesteins- oder Gasplanet) und drei Labor-Experimente: Tag und Nacht (Erde drehen), Mondphasen (Mond auf seiner Bahn verschieben) und Jahreszeiten (Erde um die Sonne bewegen, Tageslänge beobachten). Danach je drei Fragen, auch zu typischen Fehlvorstellungen (z. B. Jahreszeiten wegen des Abstands, Mondphasen wegen des Erdschattens). Im Kometen-Quiz beantworten die Kinder 60 Sekunden lang gemischte Fragen.</p>
+    <p><b>Modell:</b> Grössen und Abstände sind im Spiel stark verkleinert. Das Spiel sagt das den Kindern und bietet eine Frage dazu an (Expertenfragen). Ein guter Anlass für ein Massstabsmodell auf dem Pausenplatz.</p>
+    <p><b>Datenschutz:</b> Alles bleibt im Browser des Kindes. Es gibt keinen Server und keine Anmeldung. Die Lehrperson sieht den Stand nur über den Punkte-Code, den das Kind zeigt.</p></div>`;
+  }
+  panel(h);
+  $('#pCard').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { stopScan(); openTeacher(b.dataset.tab); });
+  if (tab === 'set') {
+    const out = () => {
+      let m = 0; $('#pCard').querySelectorAll('[data-r]').forEach(c => { if (c.checked) m |= 1 << +c.dataset.r; });
+      const fl = $('#fE').checked ? 'E' : '';
+      teach.mask = m; teach.fl = fl; saveT();
+      if (!(m & ((1 << NB) - 1))) { $('#tOut').innerHTML = '<p class="fb bad">Wähle mindestens einen Himmelskörper.</p>'; return; }
+      const code = makeCls(m, fl), link = location.href.split('?')[0].split('#')[0] + '?k=' + code;
+      $('#tOut').innerHTML = `<div class="unitH">Für die Kinder</div><div class="row" style="align-items:flex-start"><div class="qr">${qrSvg(link)}</div><div class="col" style="flex:1;min-width:220px"><div>Link:</div><div class="code">${esc(link)}</div><div>Klassen-Code:</div><div class="code">${code}</div><div class="row"><button id="tCopyL">Link kopieren</button><button class="sec" id="tMine">Auf diesem Gerät verwenden</button></div></div></div>`;
+      $('#tCopyL').onclick = () => { copy(link); toast('Link kopiert'); };
+      $('#tMine').onclick = () => { applyCls({ mask: m, fl }); toast('Auf diesem Gerät übernommen'); };
+    };
+    $('#pCard').querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = out);
+    $('#pCard').querySelectorAll('[data-all],[data-none]').forEach(b => b.onclick = () => { const v = !!b.dataset.all; for (const k of K) $(`[data-r="${k.i}"]`).checked = v; out(); });
+    out();
+  }
+  if (tab === 'cls') {
+    renderClass();
+    $('#tAdd').onclick = () => { const r = addCodes($('#tCodes').value); $('#tFb2').className = 'fb ' + (r.bad ? 'bad' : 'ok'); $('#tFb2').textContent = `${r.ok} Code(s) eingelesen` + (r.bad ? `, ${r.bad} ungültig` : ''); $('#tCodes').value = ''; renderClass(); };
+    $('#tClear').onclick = () => say('Übersicht leeren?', '⚠️', 'Alle eingelesenen Codes auf diesem Gerät werden gelöscht.', [['Ja, leeren', () => { teach.codes = {}; saveT(); openTeacher('cls'); }, 'co'], ['Abbrechen', () => openTeacher('cls'), 'sec']]);
+    $('#tScan').onclick = startScan;
+  }
+}
+function addCodes(txt) { let ok = 0, bad = 0; for (const line of String(txt).split(/\s+/)) { if (!line.trim()) continue; const k = readKid(line); if (k) { teach.codes[k.n.toLowerCase()] = k; ok++; } else bad++; } saveT(); return { ok, bad }; }
+function renderClass() {
+  const list = Object.values(teach.codes).sort((a, b) => a.n.localeCompare(b.n)); const e = $('#tTable'); if (!e) return;
+  if (!list.length) { e.innerHTML = '<p class="mut">Noch keine Codes eingelesen.</p>'; return; }
+  const col = v => v === '-' ? '#26336f' : +v >= PASS ? '#1f8a4a' : +v >= 3 ? '#8a6a12' : '#7a3328';
+  let h = `<table class="t"><thead><tr><th>Name</th>${K.map(k => `<th title="${k.n}">${k.icon}</th>`).join('')}${EXTRA.map(x => `<th title="${x.n}">${x.icon}</th>`).join('')}<th>⭐</th><th>☄️</th><th style="text-align:left">Noch üben</th></tr></thead><tbody>`;
+  for (const o of list) {
+    let st = 0; for (const c of o.bs) if (c !== '-' && +c >= PASS) st++; EXTRA.forEach((x, i) => { if (o.mb & (1 << i)) st++; });
+    h += `<tr><td><b>${esc(o.n)}</b></td>${K.map((k, i) => { const v = o.bs[i]; return `<td title="${k.n}: ${v === '-' ? 'noch nicht erforscht' : 'bestes Quiz ' + v + ' von ' + QN}"><span class="cell" style="background:${col(v)}">${v === '-' ? '' : v}</span></td>`; }).join('')}${EXTRA.map((x, i) => `<td title="${x.n}">${o.mb & (1 << i) ? '✔' : ''}</td>`).join('')}<td>${st}</td><td>${o.rec}</td><td style="text-align:left">${esc(o.weak.split(',').filter(Boolean).map(w => KB[w] ? KB[w].n : w === 'all' ? 'Allgemeines' : w).join(', '))}</td></tr>`;
+  }
+  h += `</tbody></table><p class="sm mut">Zahl = bestes Quiz (von ${QN}). Grün ab ${PASS} (Stern), gelb 3, rot weniger, leer = noch nicht erforscht. ✔ = Mission oder Labor geschafft. «Noch üben» = Themen mit den meisten Fehlern.</p>`;
+  e.innerHTML = h;
+}
+let SCAN = null;
+function loadJsQR() { return window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'jsqr.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
+async function startScan() {
+  const v = $('#scVid'); stopScan();
+  try {
+    await loadJsQR(); const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    SCAN = { st, last: '' }; v.srcObject = st; v.style.display = 'block'; await v.play(); const cv = document.createElement('canvas');
+    SCAN.timer = setInterval(() => { if (!v.videoWidth || !SCAN) return; const k = Math.min(1, 720 / v.videoWidth); cv.width = v.videoWidth * k; cv.height = v.videoHeight * k; const g = cv.getContext('2d'); g.drawImage(v, 0, 0, cv.width, cv.height); const r = window.jsQR(g.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height); if (r && r.data && r.data !== SCAN.last) { SCAN.last = r.data; const a = addCodes(r.data); tone(880, .08); $('#tFb2').className = 'fb ' + (a.ok ? 'ok' : 'bad'); $('#tFb2').textContent = a.ok ? 'Eingelesen: ' + readKid(r.data).n : 'Das ist kein Punkte-Code.'; renderClass(); } }, 300);
+  } catch (e) { $('#tFb2').className = 'fb bad'; $('#tFb2').textContent = 'Die Kamera ist hier nicht verfügbar. Kopiere die Codes stattdessen.'; }
+}
+function stopScan() { if (!SCAN) return; clearInterval(SCAN.timer); SCAN.st.getTracks().forEach(t => t.stop()); SCAN = null; const v = $('#scVid'); if (v) { v.srcObject = null; v.style.display = 'none'; } }
+
+/* =================== Start =================== */
+function titleInfo() {
+  const c = cls(), n = K.filter(k => c.mask & (1 << k.i)).length;
+  $('#tInfo').innerHTML = `${n} von ${NB} Himmelskörpern freigegeben${expert() ? ' · mit Expertenfragen' : ''}` + (store.name ? `<br>Spielstand von <b>${esc(store.name)}</b>: ${totalStars()} ⭐` : '');
+  $('#bPlay').textContent = store.name ? 'Weiterspielen' : "Los geht's!";
+  if (store.name && !$('#tName').value) $('#tName').value = store.name;
+}
+function startGame() {
+  const nm = $('#tName').value.trim().slice(0, 20);
+  if (!nm) { $('#tName').focus(); $('#tName').placeholder = 'Bitte zuerst deinen Vornamen eintippen'; $('#tName').style.borderColor = '#ff7a59'; return; }
+  store.name = nm; save(); showScr('title', false); $('#hud').classList.add('on'); inGame = true;
+  makeShip(); S.x = STATION.x + 1; S.z = STATION.z - 6; S.vx = S.vz = 0; S.rot = Math.PI; yaw = Math.atan2(S.x - W.body.erde.p.x, S.z - W.body.erde.p.z); updBodies(); hud();
+  if (!store.intro) setTimeout(intro, 500);
+}
+$('#bPlay').onclick = () => { sClick(); startGame(); };
+$('#tName').addEventListener('keydown', e => { if (e.key === 'Enter') startGame(); });
+$('#bTeach').onclick = () => LehrerCode.pruefen(() => openTeacher('set'));
+$('#bCode').onclick = () => { showScr('title', false); openMenu('klasse'); };
+$('#bMap').onclick = () => { if (!UI) openMap(); };
+$('#bLog').onclick = () => { if (!UI) openLog(); };
+$('#bMenu').onclick = () => { if (!UI) openMenu(); };
+$('#panel').addEventListener('click', e => { if (e.target.id === 'panel') closePanel(); });
+
+// Klassen-Code aus dem Link übernehmen
+(function () {
+  const q = new URLSearchParams(location.search).get('k'); if (!q) return; const r = readCls(q);
+  if (r) { store.cls = r; save(); }
+  history.replaceState(null, '', location.pathname);
+})();
+initWorld(); bindPointer(); updBodies(); titleInfo(); requestAnimationFrame(loop);
+window.SONNE = { openTeacher, openLog, openMap, openMenu, store: () => store, S, W, startQuiz, openSteck, openLab, openMission, openStation, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump };
+})();
