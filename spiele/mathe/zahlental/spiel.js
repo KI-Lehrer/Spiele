@@ -661,9 +661,11 @@ function openBook(tab) {
   $('#bTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === tab)); const B = $('#bBody'); B.innerHTML = '';
   if (tab === 'lz') {
     B.appendChild(el('p', { className: 'mut sm' }, 'Hier siehst du jedes Lernziel. Bei «Üben» rechnet Meisterin Tikka Schritt für Schritt mit dir.'));
-    const ch = CHAPTERS.find(c => c.id === '6.5');
+    CHAPTERS.forEach(ch => {
+    if (!ch.ready) { B.appendChild(el('div', { className: 'unitH soon' }, `${ch.id} ${esc(ch.name)} · ${esc(ch.gebiet)} <span class="sm">öffnet sich später</span>`)); return; }
+    B.appendChild(el('div', { className: 'unitH' }, `${ch.id} ${esc(ch.name)} · ${esc(ch.gebiet)}`));
     ch.units.forEach(u => {
-      const on = isUnl(u.id); B.appendChild(el('div', { className: 'unitH' }, `${u.id} ${esc(u.name)}${on ? (u.id === curUnit().id ? ' · aktuell' : '') : ' · noch im Nebel'}`));
+      const on = isUnl(u.id); B.appendChild(el('div', { className: 'unitS' }, `${u.id} ${esc(u.name)}${on ? (u.id === curUnit().id ? ' · aktuell' : '') : ' · noch im Nebel'}`));
       Object.keys(SK).filter(id => SK[id].unit === u.id).forEach(id => {
         const st = STAT[status(id)]; const r = el('div', { className: 'lzrow' });
         r.innerHTML = `<div><b>${esc(SK[id].name)}</b>${SK[id].ext ? ' <span class="mut sm">(erweitert)</span>' : ''}<div class="sm mut">${esc(SK[id].lz)}</div><div class="sm merk" style="display:none;margin-top:4px">${SK[id].merk.map(esc).join('<br>')}</div></div>`;
@@ -672,8 +674,7 @@ function openBook(tab) {
         r.appendChild(right); if (!on) r.style.opacity = .5; B.appendChild(r);
       });
     });
-    B.appendChild(el('div', { className: 'unitH' }, 'Weitere Gebiete'));
-    B.appendChild(el('p', { className: 'sm mut' }, CHAPTERS.filter(c => c.id !== '6.5').map(c => c.id + ' ' + c.gebiet).join(' · ') + ' (öffnen sich später)'));
+    });
   }
   if (tab === 'save') {
     const c = makePoints();
@@ -730,7 +731,8 @@ function openTeacher(tab) {
     <div class="col" style="flex:1;min-width:260px;position:sticky;top:0"><div class="unitH">Freischalt-Code</div><div class="code" id="tCode"></div><div class="qr" id="tQr"></div><div class="code sm" id="tLink" style="font-size:13px"></div>
     <div class="row"><button id="tCopyL">Link kopieren</button><button class="sec" id="tCopyC">Code kopieren</button></div><button class="sec" id="tHere">Auf diesem Gerät übernehmen</button><div class="fb" id="tFb"></div></div></div>`;
     const U = $('#tUnits');
-    CHAPTERS.filter(ch => ch.ready).forEach(ch => {
+    CHAPTERS.forEach(ch => {
+      if (!ch.ready) { U.appendChild(el('div', { className: 'unitH soon' }, `${ch.id} ${esc(ch.name)} · ${esc(ch.gebiet)} <span class="sm">kommt bald</span>`)); return; }
       U.appendChild(el('div', { className: 'unitH' }, `${ch.id} ${esc(ch.name)} · ${esc(ch.gebiet)}`));
       ch.units.forEach(u => {
         const r = el('label', { className: 'chk' + (u.ready ? '' : ' off') });
@@ -741,8 +743,7 @@ function openTeacher(tab) {
         U.appendChild(r);
       });
     });
-    U.appendChild(el('div', { className: 'unitH' }, 'Weitere Kapitel'));
-    U.appendChild(el('p', { className: 'sm mut' }, CHAPTERS.filter(ch => !ch.ready).map(ch => `<b>${ch.id}</b> ${esc(ch.name)} (${esc(ch.gebiet)})`).join('<br>') + '<br>Diese Gebiete baue ich nach und nach. Sobald eines fertig ist, kannst du es hier freischalten.'));
+    if (CHAPTERS.some(ch => !ch.ready)) U.appendChild(el('p', { className: 'sm mut' }, 'Kapitel mit «kommt bald» baue ich nach und nach. Sobald eines fertig ist, erscheint es an seinem Platz zum Anhaken.'));
     if (!tSel.mask) { $('#tCode').textContent = 'Mindestens ein Teilkapitel anhaken.'; return; }
     const code = makeUnl(tSel.mask, tSel.cur), link = location.origin + location.pathname + '?k=' + code;
     $('#tCode').textContent = code; $('#tLink').textContent = link; $('#tQr').innerHTML = qrSvg(link);
