@@ -30,24 +30,30 @@ const D = window.SONNE_DATEN, K = D.KOERPER, FR = D.F;
 const KB = {}; K.forEach((k, i) => { k.i = i; KB[k.id] = k; });
 FR.forEach((q, i) => { q.i = i; });
 const PLANETEN = ['merkur', 'venus', 'erde', 'mars', 'jupiter', 'saturn', 'uranus', 'neptun'];
-const DURCHM = { merkur: 4879, venus: 12104, erde: 12742, mars: 6779, jupiter: 139820, saturn: 116460, uranus: 50724, neptun: 49244 };
+const DURCHM = { merkur: 4879, venus: 12104, erde: 12756, mars: 6792, jupiter: 142984, saturn: 120536, uranus: 51118, neptun: 49528 }; // Werte wie im Planeten-Reisepass
 const GROESSE = PLANETEN.slice().sort((a, b) => DURCHM[b] - DURCHM[a]);
 const LABS = [{ id: 'tag', n: 'Tag und Nacht', icon: '🌗' }, { id: 'mond', n: 'Mondphasen', icon: '🌙' }, { id: 'jahr', n: 'Jahreszeiten', icon: '🍂' }];
-const MISS = [{ id: 'parade', n: 'Planeten-Parade', icon: '🔢', t: 'Ordne die Planeten von der Sonne aus.' }, { id: 'groesse', n: 'Riesen und Zwerge', icon: '📏', t: 'Ordne die Planeten vom grössten zum kleinsten.' }, { id: 'familie', n: 'Zwei Familien', icon: '🧺', t: 'Gesteinsplanet oder Gasplanet?' }];
-const EXTRA = LABS.concat(MISS); // Bits 11 bis 16 im Klassen-Code
+const MISS = [{ id: 'parade', n: 'Planeten-Parade', icon: '🔢', t: 'Ordne die Planeten von der Sonne aus.' }, { id: 'groesse', n: 'Riesen und Zwerge', icon: '📏', t: 'Ordne die Planeten vom grössten zum kleinsten.' }, { id: 'familie', n: 'Drei Familien', icon: '🧺', t: 'Gesteinsplanet, Gasriese oder Eisriese?' }];
+const THEMEN = D.THEMEN; // Forscherposten aus dem Forscherheft
+const EXTRA = LABS.concat(MISS, THEMEN); // Bits 11 bis 16 (Labor, Missionen) und 17 bis 20 (Forscherposten) im Klassen-Code
 const NB = K.length, ALL = (1 << (NB + EXTRA.length)) - 1;
+const NEWB = ALL & ~((1 << (NB + LABS.length + MISS.length)) - 1); // Forscherposten: in älteren Codes (ohne N) immer offen
+const TB = {}; THEMEN.forEach(t => { TB[t.id] = t; });
 const ORDER = ['erde', 'mond', 'mars', 'venus', 'merkur', 'sonne', 'jupiter', 'saturn', 'uranus', 'neptun', 'pluto'];
 const SHIPS = [{ n: 'Polarlicht', c: '#4fe0d0', at: 0 }, { n: 'Sonne', c: '#ffc93c', at: 2 }, { n: 'Koralle', c: '#ff7a59', at: 4 }, { n: 'Komet', c: '#dfe6ff', at: 7 }, { n: 'Nebel', c: '#c77dff', at: 10 }, { n: 'Gold', c: '#e0a800', at: 14 }];
 const QN = 5, PASS = 4;
 
 /* =================== Speicher =================== */
 const KEY = 'sonnensystem_v1', TKEY = 'sonnensystem_lehrer_v1';
-const DEF = { mask: ALL, fl: '' };
+const DEF = { mask: ALL, fl: 'N' };
+const normCls = c => !c ? null : String(c.fl || '').includes('N') ? c : { mask: c.mask | NEWB, fl: String(c.fl || '').replace(/0/g, '') + 'N' };
 const fresh = () => ({ name: '', ship: 0, b: {}, q: {}, m: {}, rec: 0, intro: false, cls: null, ton: true, spar: null, still: false });
 let store = fresh();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') store = Object.assign(store, s); } catch (e) { }
+store.cls = normCls(store.cls);
 let teach = { mask: DEF.mask, fl: DEF.fl, codes: {} };
 try { const s = JSON.parse(localStorage.getItem(TKEY) || 'null'); if (s && s.codes) teach = Object.assign(teach, s); } catch (e) { }
+if (!teach.v) { teach.mask |= NEWB; teach.v = 2; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { } };
 const saveT = () => { try { localStorage.setItem(TKEY, JSON.stringify(teach)); } catch (e) { } };
 const cls = () => store.cls || DEF;
@@ -77,12 +83,12 @@ const sScan = () => [400, 600, 800].forEach((f, i) => tone(f, .1, 'sine', .05, i
 /* =================== Codes =================== */
 function chk(s) { let h = 11; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 2003; return (h % 36).toString(36); }
 // Klassen-Code: SO-<Freigabe-Maske base36>-<Optionen>-<Prüfzeichen>. Option E = Expertenfragen
-function makeCls(mask, fl) { const p = mask.toString(36) + '-' + (fl || '0'); return ('SO-' + p + '-' + chk(p.toUpperCase())).toUpperCase(); }
+function makeCls(mask, fl) { const p = mask.toString(36) + '-' + String(fl || '').replace(/[^E]/g, '') + 'N'; return ('SO-' + p + '-' + chk(p.toUpperCase())).toUpperCase(); }
 function readCls(code) {
-  const m = String(code || '').trim().toUpperCase().replace(/\s+/g, '').match(/^SO-([0-9A-Z]+)-([E0]+)-([0-9A-Z])$/);
+  const m = String(code || '').trim().toUpperCase().replace(/\s+/g, '').match(/^SO-([0-9A-Z]+)-([E0N]+)-([0-9A-Z])$/);
   if (!m) return null; const p = m[1] + '-' + m[2]; if (chk(p) !== m[3].toLowerCase()) return null;
   const mask = parseInt(m[1], 36); if (!mask || mask > ALL) return null;
-  return { mask, fl: m[2] === '0' ? '' : m[2] };
+  return normCls({ mask, fl: m[2].replace(/0/g, '') });
 }
 const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
@@ -416,7 +422,8 @@ function startQuiz(o) {
 }
 function blitzPool() {
   const ids = K.filter(k => on(k.id) && B(k.id)).map(k => k.id); const use = ids.length >= 2 ? ids : K.filter(k => on(k.id)).map(k => k.id);
-  return FR.filter(q => (use.includes(q.b) || q.b === 'all') && (!q.e || expert()));
+  const th = THEMEN.filter(t => on(t.id) && doneX(t.id)).map(t => t.id);
+  return FR.filter(q => (use.includes(q.b) || th.includes(q.b) || q.b === 'all') && (!q.e || expert()));
 }
 function headText() {
   const s = SES;
@@ -506,15 +513,31 @@ function openStation() {
   sClick(); W.skipStation = false;
   const xs = (list, kind) => list.filter(x => on(x.id)).map(x => `<button data-x="${x.id}" data-kind="${kind}"><span class="n">${x.icon} ${x.n}</span><span class="sm">${doneX(x.id) ? '⭐ geschafft' : kind === 'm' ? x.t : 'Experiment'}</span></button>`).join('');
   const m = xs(MISS, 'm'), l = xs(LABS, 'l');
+  const th = THEMEN.filter(x => on(x.id)).map(x => `<button data-x="${x.id}" data-kind="t"><span class="n">${x.icon} ${x.n}</span><span class="sm">${doneX(x.id) ? '⭐ geschafft' : x.lv}</span></button>`).join('');
   let h = `<button class="sec x">✕</button><h2>🛰️ Raumstation Polaris</h2><p class="mut sm">Hier planst du deine Forschung. Jede geschaffte Aufgabe gibt einen ⭐.</p>`;
   if (m) h += `<div class="unitH">🎯 Missionen</div><div class="grid">${m}</div>`;
   if (l) h += `<div class="unitH">🔬 Labor</div><div class="grid">${l}</div>`;
+  if (th) h += `<div class="unitH">📚 Forscherposten</div><div class="grid">${th}</div>`;
   h += `<div class="unitH">☄️ Kometen-Quiz</div><p class="sm mut" style="margin:0 0 6px">60 Sekunden, so viele richtige Antworten wie möglich. Rekord: <b>${store.rec || 0}</b></p><div class="row"><button class="te" id="stBlitz">☄️ Start</button><button class="sec" id="stLog">📒 Logbuch</button><button class="sec" id="stHelp">🤖 Wie geht das Spiel?</button></div>`;
   panel(h);
-  $('#pCard').querySelectorAll('[data-x]').forEach(b => b.onclick = () => { sClick(); const id = b.dataset.x; if (b.dataset.kind === 'm') openMission(id); else openLab(id); });
+  $('#pCard').querySelectorAll('[data-x]').forEach(b => b.onclick = () => { sClick(); const id = b.dataset.x; if (b.dataset.kind === 'm') openMission(id); else if (b.dataset.kind === 't') openThema(id); else openLab(id); });
   $('#stBlitz').onclick = () => { closePanel(); startQuiz({ mode: 'blitz' }); };
   $('#stLog').onclick = () => openLog();
   $('#stHelp').onclick = () => { closePanel(); helpGame(); };
+}
+
+/* =================== Forscherposten =================== */
+function openThema(id) {
+  const T = TB[id];
+  panel(`<button class="sec x">✕</button><h2>${T.icon} ${T.n}</h2><p class="mut sm">📚 ${T.lv}. Lies die Infokarte gut durch. Danach kommen ${QN} Fragen. Mit ${PASS} richtigen gibt es einen ⭐.</p><div class="col">${T.karte.map(f => `<div class="helpbox" style="margin:0">${f}</div>`).join('')}</div><div class="btns"><button id="thQ">${doneX(id) ? '🔁 Quiz nochmals' : '🧠 Zum Quiz'}</button><button class="sec" id="thBack">Zur Station</button></div>`);
+  $('#thBack').onclick = () => openStation();
+  $('#thQ').onclick = () => {
+    sClick(); showScr('panel', false);
+    startQuiz({ mode: 'thema', id, qs: pickQs(bodyPool(id), QN), title: `🧠 ${T.icon} ${T.n}`, done: ok => {
+      if (ok >= PASS) { if (!doneExtra(id, `Forscherposten «${T.n}» geschafft!`)) toast(`${ok} von ${QN} richtig!`); kiko(`<b>${ok} von ${QN}</b> richtig. Super geforscht! ⭐`, [['Zur Station', () => openStation()], ['Weiterfliegen', null, 'sec']]); }
+      else kiko(`Du hast <b>${ok} von ${QN}</b> richtig. Für den Stern brauchst du ${PASS}. Lies die Infokarte nochmals!`, [['Infokarte lesen', () => openThema(id)], ['Später', null, 'sec']]);
+    } });
+  };
 }
 
 /* =================== Missionen =================== */
@@ -555,26 +578,28 @@ function openMission(id) {
 }
 function openFamilie() {
   const M = MISS.find(x => x.id === 'familie'), q = shuffle(PLANETEN.slice()); let i = 0, err = 0;
-  const rocky = p => PLANETEN.indexOf(p) < 4;
+  const FAM = { g: { n: 'Gesteinsplanet', p: 'Gesteinsplaneten', icon: '🪨', cl: 'te' }, a: { n: 'Gasriese', p: 'Gasriesen', icon: '☁️', cl: 'co' }, e: { n: 'Eisriese', p: 'Eisriesen', icon: '🧊', cl: '' } };
+  const fam = p => { const j = PLANETEN.indexOf(p); return j < 4 ? 'g' : j < 6 ? 'a' : 'e'; };
+  const why = { g: p => `${KB[p].n} hat eine feste Oberfläche aus Gestein. Er gehört zu den vier inneren Planeten.`, a: p => `${KB[p].n} ist ein Gasriese aus Wasserstoff und Helium, ohne feste Oberfläche.`, e: p => `${KB[p].n} ist ein Eisriese mit viel Eis und Methan. Eisriesen zählt man nicht zu den Gasriesen.` };
   const draw = () => {
     if (i >= q.length) return finish();
     const p = q[i];
-    $('#fArea').innerHTML = `<div class="chips"><button style="font-size:22px;pointer-events:none">${chipI(p)}${KB[p].n}</button></div><div class="row" style="justify-content:center"><button class="te" data-f="g">🪨 Gesteinsplanet</button><button class="co" data-f="a">☁️ Gasplanet</button></div>`;
+    $('#fArea').innerHTML = `<div class="chips"><button style="font-size:22px;pointer-events:none">${chipI(p)}${KB[p].n}</button></div><div class="row" style="justify-content:center">${Object.entries(FAM).map(([k, f]) => `<button class="${f.cl}" data-f="${k}">${f.icon} ${f.n}</button>`).join('')}</div>`;
     $('#fArea').querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
-      const ok = (b.dataset.f === 'g') === rocky(p);
-      if (ok) { sOk(); $('#fFb').className = 'fb ok'; $('#fFb').textContent = `${praise()} ${KB[p].n} ist ein ${rocky(p) ? 'Gesteinsplanet' : 'Gasplanet'}.`; }
-      else { sBad(); err++; $('#fFb').className = 'fb bad'; $('#fFb').textContent = rocky(p) ? `${KB[p].n} hat einen festen Boden aus Gestein. Er gehört zu den vier inneren Planeten.` : `${KB[p].n} ist ein riesiger Gasplanet ohne festen Boden. Er gehört zu den vier äusseren Planeten.`; }
-      $(rocky(p) ? '#fG' : '#fA').insertAdjacentHTML('beforeend', `<span>${chipI(p)}${KB[p].n}</span>`);
+      const right = fam(p), ok = b.dataset.f === right;
+      if (ok) { sOk(); $('#fFb').className = 'fb ok'; $('#fFb').textContent = `${praise()} ${KB[p].n} ist ein ${FAM[right].n}.`; }
+      else { sBad(); err++; $('#fFb').className = 'fb bad'; $('#fFb').textContent = why[right](p); }
+      $('#f' + right).insertAdjacentHTML('beforeend', `<span>${chipI(p)}${KB[p].n}</span>`);
       i++; draw();
     });
   };
-  panel(`<button class="sec x">✕</button><h2>${M.icon} ${M.n}</h2><p>Die Planeten gehören zu zwei Familien. Ist der Planet ein <b>Gesteinsplanet</b> (fester Boden) oder ein <b>Gasplanet</b> (riesig, ohne festen Boden)?</p>
+  panel(`<button class="sec x">✕</button><h2>${M.icon} ${M.n}</h2><p>Die Planeten gehören zu drei Familien. Ist der Planet ein <b>Gesteinsplanet</b> (feste Oberfläche), ein <b>Gasriese</b> (riesig, aus Gas) oder ein <b>Eisriese</b> (aus Gas, Eis und Methan)?</p>
   <div id="fArea"></div><div class="fb" id="fFb"></div>
-  <div class="row" style="align-items:flex-start"><div style="flex:1"><div class="unitH">🪨 Gesteinsplaneten</div><div class="slots" id="fG"></div></div><div style="flex:1"><div class="unitH">☁️ Gasplaneten</div><div class="slots" id="fA"></div></div></div><div id="fEnd"></div>`);
+  <div class="row" style="align-items:flex-start">${Object.entries(FAM).map(([k, f]) => `<div style="flex:1;min-width:150px"><div class="unitH">${f.icon} ${f.p}</div><div class="slots" id="f${k}"></div></div>`).join('')}</div><div id="fEnd"></div>`);
   draw();
   function finish() {
     const ok = err <= 1;
-    $('#fArea').innerHTML = `<div class="helpbox">Die vier <b>inneren</b> Planeten sind klein und aus Gestein. Die vier <b>äusseren</b> sind riesige Gasplaneten. Dazwischen liegt der Asteroidengürtel.</div>`;
+    $('#fArea').innerHTML = `<div class="helpbox">Die vier <b>inneren</b> Planeten sind <b>Gesteinsplaneten</b>. Dann folgen die <b>Gasriesen</b> Jupiter und Saturn. Ganz aussen kreisen die <b>Eisriesen</b> Uranus und Neptun. Zwischen Mars und Jupiter liegt der Asteroidengürtel.</div>`;
     $('#fEnd').innerHTML = `<div class="btns">${ok ? '' : '<button id="fAgain">Nochmals</button>'}<button class="sec" id="fBack">Zur Station</button></div>`;
     if (ok) doneExtra('familie', `Mission «${M.n}» geschafft!`); else { $('#fFb').className = 'fb bad'; $('#fFb').textContent = `${err} Fehler. Für den Stern darf es höchstens einer sein.`; }
     if ($('#fAgain')) $('#fAgain').onclick = () => { sClick(); openFamilie(); };
@@ -672,7 +697,7 @@ const LABDEF = {
       for (const [mm, tx] of [[5.67, 'Juni'], [11.67, 'Dezember'], [2.65, 'März'], [8.75, 'September']]) { const b2 = beta(mm); g.fillStyle = 'rgba(185,195,242,.55)'; g.font = '600 14px Nunito,sans-serif'; g.textAlign = 'center'; g.fillText(tx, cx + (rx + 40) * Math.cos(b2), cy - (ry + 26) * Math.sin(b2) + 5); }
       const d = Math.atan2(cy - ey, cx - ex);
       g.fillStyle = '#10204a'; g.beginPath(); g.arc(ex, ey, r, 0, TAU); g.fill(); g.fillStyle = '#3f8fe0'; g.beginPath(); g.arc(ex, ey, r, d - Math.PI / 2, d + Math.PI / 2); g.fill();
-      const t = 23.4 * Math.PI / 180, ax = Math.sin(t), ay = -Math.cos(t);
+      const t = 23.5 * Math.PI / 180, ax = Math.sin(t), ay = -Math.cos(t);
       g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(ex - ax * r * 1.6, ey - ay * r * 1.6); g.lineTo(ex + ax * r * 1.6, ey + ay * r * 1.6); g.stroke();
       g.fillStyle = '#fff'; g.font = '700 14px Nunito,sans-serif'; g.fillText('N', ex + ax * r * 1.95, ey + ay * r * 1.95 + 5);
       chFlag(g, ex + ax * r * .7 + (Math.cos(d) > 0 ? 6 : -6), ey + ay * r * .7, 7);
@@ -697,10 +722,10 @@ const LABDEF = {
 };
 const beta = m => (m + .3) / 12 * TAU;
 const dayLen = m => 12 - 3.8 * Math.cos(beta(m));
-const sunElev = m => 43 - 23.4 * Math.cos(beta(m));
+const sunElev = m => 43 - 23.5 * Math.cos(beta(m));
 function phaseName(al) {
   const E = (wrapA(al - Math.PI) + TAU) % TAU, d = E / TAU * 8; const i = Math.round(d) % 8;
-  return ['Neumond', 'zunehmende Sichel', 'zunehmender Halbmond', 'zunehmender Mond', 'Vollmond', 'abnehmender Mond', 'abnehmender Halbmond', 'abnehmende Sichel'][i];
+  return ['Neumond', 'zunehmende Sichel', 'zunehmender Halbmond', 'zunehmender Dreiviertelmond', 'Vollmond', 'abnehmender Dreiviertelmond', 'abnehmender Halbmond', 'abnehmende Sichel'][i];
 }
 let LAB = null;
 function openLab(id) {
@@ -882,6 +907,7 @@ function openTeacher(tab) {
     <div class="unitH">Himmelskörper <button class="sec" data-all="b" style="min-height:34px;padding:4px 10px;font-size:14px">alle</button> <button class="sec" data-none="b" style="min-height:34px;padding:4px 10px;font-size:14px">keine</button></div><div class="chks">${K.map(k => box(k.i, k.icon + ' ' + k.n)).join('')}</div>
     <div class="unitH">Labor</div><div class="chks">${LABS.map(x => box(bitOf(x.id), x.icon + ' ' + x.n)).join('')}</div>
     <div class="unitH">Missionen</div><div class="chks">${MISS.map(x => box(bitOf(x.id), x.icon + ' ' + x.n)).join('')}</div>
+    <div class="unitH">Forscherposten (Themen aus dem Forscherheft)</div><div class="chks">${THEMEN.map(x => box(bitOf(x.id), x.icon + ' ' + x.n)).join('')}</div>
     <div class="unitH">Schwierigkeit</div>
     <label class="chk"><input type="checkbox" id="fE" ${teach.fl.includes('E') ? 'checked' : ''}> Expertenfragen dazunehmen (mehr Zahlen und Fachbegriffe, z. B. Umlaufzeiten, Titan, Ganymed)</label>
     <div id="tOut"></div>`;
@@ -890,9 +916,9 @@ function openTeacher(tab) {
     <textarea id="tCodes" rows="3" placeholder="SP1.…"></textarea><div class="row" style="margin-top:8px"><button id="tAdd">Einlesen</button><button class="sec" id="tScan">📷 QR scannen</button><button class="sec" id="tClear">Übersicht leeren</button></div><div class="fb" id="tFb2"></div><video id="scVid" playsinline muted></video><div class="tscroll" id="tTable"></div>`;
   } else {
     h += `<div class="col" style="font-weight:600">
-    <p><b>Ziel (Lehrplan 21, NMG Zyklus 2):</b> Die Kinder kennen Sonne, Planeten und Mond, ordnen die Planeten nach Abstand und Grösse, unterscheiden Gesteins- und Gasplaneten und erklären Tag und Nacht, Mondphasen und Jahreszeiten mit einem Modell.</p>
+    <p><b>Ziel (Lehrplan 21, NMG Zyklus 2):</b> Die Kinder kennen Sonne, Planeten und Mond, ordnen die Planeten nach Abstand und Grösse, unterscheiden Gesteinsplaneten, Gasriesen und Eisriesen und erklären Tag und Nacht, Mondphasen und Jahreszeiten mit einem Modell. Die Inhalte folgen dem Forscherheft «Unser Sonnensystem», dem Begleitdossier und dem Planeten-Reisepass: Die Steckbriefe enthalten die Werte aus den Lösungen des Reisepasses.</p>
     <p><b>Erforschen:</b> Die Kinder fliegen mit einem Raumschiff zu einem Himmelskörper und lesen den Steckbrief (Daten und drei Fakten). Danach folgt ein Quiz mit ${QN} Fragen. Mit ${PASS} richtigen Antworten beim ersten Versuch gibt es einen Stern. Beim ersten Fehler dürfen sie nochmals wählen, beim zweiten erklärt das Spiel die Lösung. Fragen, die oft falsch sind, kommen öfter.</p>
-    <p><b>Raumstation:</b> Drei Missionen (Planeten nach Abstand ordnen, nach Grösse ordnen, Gesteins- oder Gasplanet) und drei Labor-Experimente: Tag und Nacht (Erde drehen), Mondphasen (Mond auf seiner Bahn verschieben) und Jahreszeiten (Erde um die Sonne bewegen, Tageslänge beobachten). Danach je drei Fragen, auch zu typischen Fehlvorstellungen (z. B. Jahreszeiten wegen des Abstands, Mondphasen wegen des Erdschattens). Im Kometen-Quiz beantworten die Kinder 60 Sekunden lang gemischte Fragen.</p>
+    <p><b>Raumstation:</b> Drei Missionen (Planeten nach Abstand ordnen, nach Grösse ordnen, Gesteinsplanet, Gasriese oder Eisriese) und drei Labor-Experimente: Tag und Nacht (Erde drehen), Mondphasen (Mond auf seiner Bahn verschieben) und Jahreszeiten (Erde um die Sonne bewegen, Tageslänge beobachten). Danach je drei Fragen, auch zu typischen Fehlvorstellungen (z. B. Jahreszeiten wegen des Abstands, Mondphasen wegen des Erdschattens). Dazu vier Forscherposten mit Infokarte und Quiz zu den übrigen Themen des Forscherhefts: Leben im All (Level 4), Finsternisse und Gezeiten (Level 5), Raumfahrt (Level 6, mit Schweizer Raumfahrt) und Lichtjahre und Galaxie (Station E, mit den Planetenregeln von 2006). Im Kometen-Quiz beantworten die Kinder 60 Sekunden lang gemischte Fragen.</p>
     <p><b>Modell:</b> Grössen und Abstände sind im Spiel stark verkleinert. Das Spiel sagt das den Kindern und bietet eine Frage dazu an (Expertenfragen). Ein guter Anlass für ein Massstabsmodell auf dem Pausenplatz.</p>
     <p><b>Datenschutz:</b> Alles bleibt im Browser des Kindes. Es gibt keinen Server und keine Anmeldung. Die Lehrperson sieht den Stand nur über den Punkte-Code, den das Kind zeigt.</p></div>`;
   }
@@ -907,7 +933,7 @@ function openTeacher(tab) {
       const code = makeCls(m, fl), link = location.href.split('?')[0].split('#')[0] + '?k=' + code;
       $('#tOut').innerHTML = `<div class="unitH">Für die Kinder</div><div class="row" style="align-items:flex-start"><div class="qr">${qrSvg(link)}</div><div class="col" style="flex:1;min-width:220px"><div>Link:</div><div class="code">${esc(link)}</div><div>Klassen-Code:</div><div class="code">${code}</div><div class="row"><button id="tCopyL">Link kopieren</button><button class="sec" id="tMine">Auf diesem Gerät verwenden</button></div></div></div>`;
       $('#tCopyL').onclick = () => { copy(link); toast('Link kopiert'); };
-      $('#tMine').onclick = () => { applyCls({ mask: m, fl }); toast('Auf diesem Gerät übernommen'); };
+      $('#tMine').onclick = () => { applyCls(normCls({ mask: m, fl: fl + 'N' })); toast('Auf diesem Gerät übernommen'); };
     };
     $('#pCard').querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = out);
     $('#pCard').querySelectorAll('[data-all],[data-none]').forEach(b => b.onclick = () => { const v = !!b.dataset.all; for (const k of K) $(`[data-r="${k.i}"]`).checked = v; out(); });
@@ -928,7 +954,7 @@ function renderClass() {
   let h = `<table class="t"><thead><tr><th>Name</th>${K.map(k => `<th title="${k.n}">${k.icon}</th>`).join('')}${EXTRA.map(x => `<th title="${x.n}">${x.icon}</th>`).join('')}<th>⭐</th><th>☄️</th><th style="text-align:left">Noch üben</th></tr></thead><tbody>`;
   for (const o of list) {
     let st = 0; for (const c of o.bs) if (c !== '-' && +c >= PASS) st++; EXTRA.forEach((x, i) => { if (o.mb & (1 << i)) st++; });
-    h += `<tr><td><b>${esc(o.n)}</b></td>${K.map((k, i) => { const v = o.bs[i]; return `<td title="${k.n}: ${v === '-' ? 'noch nicht erforscht' : 'bestes Quiz ' + v + ' von ' + QN}"><span class="cell" style="background:${col(v)}">${v === '-' ? '' : v}</span></td>`; }).join('')}${EXTRA.map((x, i) => `<td title="${x.n}">${o.mb & (1 << i) ? '✔' : ''}</td>`).join('')}<td>${st}</td><td>${o.rec}</td><td style="text-align:left">${esc(o.weak.split(',').filter(Boolean).map(w => KB[w] ? KB[w].n : w === 'all' ? 'Allgemeines' : w).join(', '))}</td></tr>`;
+    h += `<tr><td><b>${esc(o.n)}</b></td>${K.map((k, i) => { const v = o.bs[i]; return `<td title="${k.n}: ${v === '-' ? 'noch nicht erforscht' : 'bestes Quiz ' + v + ' von ' + QN}"><span class="cell" style="background:${col(v)}">${v === '-' ? '' : v}</span></td>`; }).join('')}${EXTRA.map((x, i) => `<td title="${x.n}">${o.mb & (1 << i) ? '✔' : ''}</td>`).join('')}<td>${st}</td><td>${o.rec}</td><td style="text-align:left">${esc(o.weak.split(',').filter(Boolean).map(w => KB[w] ? KB[w].n : TB[w] ? TB[w].n : w === 'all' ? 'Allgemeines' : w).join(', '))}</td></tr>`;
   }
   h += `</tbody></table><p class="sm mut">Zahl = bestes Quiz (von ${QN}). Grün ab ${PASS} (Stern), gelb 3, rot weniger, leer = noch nicht erforscht. ✔ = Mission oder Labor geschafft. «Noch üben» = Themen mit den meisten Fehlern.</p>`;
   e.innerHTML = h;
@@ -975,5 +1001,5 @@ $('#panel').addEventListener('click', e => { if (e.target.id === 'panel') closeP
   history.replaceState(null, '', location.pathname);
 })();
 initWorld(); bindPointer(); updBodies(); titleInfo(); requestAnimationFrame(loop);
-window.SONNE = { openTeacher, openLog, openMap, openMenu, store: () => store, S, W, startQuiz, openSteck, openLab, openMission, openStation, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump };
+window.SONNE = { openThema, openFamilie, normCls, openTeacher, openLog, openMap, openMenu, store: () => store, S, W, startQuiz, openSteck, openLab, openMission, openStation, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump };
 })();
