@@ -984,7 +984,7 @@ function startGame() {
 }
 $('#bPlay').onclick = () => { sClick(); startGame(); };
 $('#tName').addEventListener('keydown', e => { if (e.key === 'Enter') startGame(); });
-$('#bTeach').onclick = () => openTeacher('set');
+$('#bTeach').onclick = () => LehrerCode.pruefen(() => openTeacher('set'));
 $('#bCode').onclick = () => { showScr('title', false); openMenu('klasse'); };
 $('#bMap').onclick = () => { if (!UI) openMap(); };
 $('#bTafel').onclick = () => { if (!UI) openTafel(); };

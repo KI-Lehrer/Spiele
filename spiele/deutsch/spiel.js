@@ -2235,7 +2235,7 @@ $('#eigSave').onclick = () => {
 $('#eigClear').onclick = () => { store.eigen = null; save(); applyEigen(); eigenDraw(); waDraw(); };
 $('#lvBox').onclick = e => { const b = e.target.closest('[data-lv]'); if (!b) return; store.lvl = +b.dataset.lv; save(); waDraw(); };
 $('#waCopy').onclick = () => copyText(window.self !== window.top ? $('#waCode').textContent : $('#waLink').textContent, $('#waFb'));
-$('#bTeacher').onclick = () => { teacherDraw(); eigenDraw(); $('#tFb').textContent = ''; showScreen('sTeacher'); };
+$('#bTeacher').onclick = () => LehrerCode.pruefen(() => { teacherDraw(); eigenDraw(); $('#tFb').textContent = ''; showScreen('sTeacher'); });
 $('#tAdd').onclick = () => {
   const r = readCodes($('#tCodes').value); r.forEach(c => { store.teacher[(c.name + '|' + c.klasse).toLowerCase()] = c; }); save();
   $('#tFb').textContent = r.length ? r.length + ' Codes eingelesen.' : 'Keine gültigen Codes gefunden.'; $('#tCodes').value = ''; teacherDraw();
