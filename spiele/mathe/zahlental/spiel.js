@@ -727,7 +727,7 @@ function readPoints(t) {
 
 /* =================== Lehrer-Ansicht =================== */
 let tTab = 'unl', tSel = null;
-$('#bTeacher').onclick = () => { showScr('title', false); showScr('sTeacher', true); openTeacher('unl'); };
+$('#bTeacher').onclick = () => LehrerCode.pruefen(() => { showScr('title', false); showScr('sTeacher', true); openTeacher('unl'); });
 $('#tBack').onclick = () => { showScr('sTeacher', false); showScr('title', true); titleInfo(); };
 $('#tTabs').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) openTeacher(t); };
 function openTeacher(tab) {
