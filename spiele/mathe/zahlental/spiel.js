@@ -22,8 +22,11 @@ addEventListener('touchstart', () => { if (!COARSE) setTouch(true); }, { capture
 /* =================== Speicher =================== */
 const KEY = 'zahlental_v1', TKEY = 'zahlental_lehrer_v1';
 const DEF_MASK = 1 << UNITS.find(u => u.id === '6.5.1').i;
-let store = { name: '', look: 0, xp: 0, sk: {}, q: {}, boss: false, wisps: 0, intro: false, unl: { mask: DEF_MASK, cur: UNITS.find(u => u.id === '6.5.1').i }, seenUnl: DEF_MASK, spar: null, ton: true, pos: null, news: [] };
+let store = { name: '', look: 0, xp: 0, sk: {}, q: {}, boss: false, wisps: 0, intro: false, unl: { mask: DEF_MASK, cur: UNITS.find(u => u.id === '6.5.1').i }, seenUnl: DEF_MASK, spar: null, ton: true, pos: null, news: [], bossDone: {}, reg: '6.5' };
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') store = Object.assign(store, s); } catch (e) { }
+if (!store.bossDone || typeof store.bossDone !== 'object') store.bossDone = {};
+if (store.boss === true) { store.bossDone['6.5'] = 1; store.boss = false; }
+if (!store.reg) store.reg = '6.5';
 let teach = { codes: {} };
 try { const s = JSON.parse(localStorage.getItem(TKEY) || 'null'); if (s && s.codes) teach = s; } catch (e) { }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { } };
@@ -69,6 +72,8 @@ function applyUnl(u) {
 
 /* =================== Lernmodell =================== */
 const PREREQ = { mal10: 'mal', teil10: 'teil', klammer: 'mal', mehr: 'add', punkt: 'add', ueber: 'mal' };
+for (const id in SK) if (SK[id].pre) PREREQ[id] = SK[id].pre;
+const chOf = unitId => unitId.split('.').slice(0, 2).join('.');
 function S(id) { return store.sk[id] || (store.sk[id] = { m: .3, sup: false, ok: 0, n: 0, st: 0 }); }
 const level = id => { const m = S(id).m; return m < .38 ? 1 : m < .72 ? 2 : 3; };
 function status(id) { const s = store.sk[id]; if (!s || !s.n) return 'neu'; if (s.sup) return 'unsicher'; if (s.m >= .75) return 'sicher'; if (s.m >= .45 || s.ok === s.n) return 'wird'; return 'unsicher'; }
@@ -97,13 +102,15 @@ function availSkills() {
     const avg = core.reduce((a, k) => a + S(k).m, 0) / core.length; return avg > .6 || Math.random() < .2;
   });
 }
+let wantCh = null;
 function weight(id) {
   const s = S(id); let w = 1 + (1 - s.m) * 2;
   if (SK[id].unit === curUnit().id) w *= 3;
+  if (wantCh && chOf(SK[id].unit) === wantCh) w *= 2.5;
   if (s.sup) w *= 4; if (!s.n) w += 1.5; return w;
 }
-function pickSkills(k) {
-  let av = availSkills(); if (!av.length) return [];
+function pickSkills(k, ch) {
+  wantCh = ch || null; let av = availSkills(); if (!av.length) return [];
   const out = [];
   for (let i = 0; i < k; i++) {
     const pool = av.filter(x => !out.includes(x)).length ? av.filter(x => !out.includes(x)) : av;
@@ -118,25 +125,87 @@ const supSkills = () => availSkills().filter(id => S(id).sup && !SK[id].ext).con
 
 /* =================== Aufträge =================== */
 const QUESTS = [
-  { id: 'q1', unit: '6.5.1', npc: 'mahlstein', title: 'Die Mehlwaage', skills: () => ['add', 'sub', Z.pick(['add', 'sub', 'punkt'])],
+  { id: 'q1', unit: '6.5.1', ch: '6.5', npc: 'mahlstein', title: 'Die Mehlwaage', skills: () => ['add', 'sub', Z.pick(['add', 'sub', 'punkt'])],
     hello: 'Grüezi! Gut, dass du kommst. Seit der Nebel da ist, zeigt meine Mehlwaage nur noch Unsinn. Kannst du für mich nachrechnen? Denk dran: Punkt unter Punkt!',
     done: 'Super gerechnet! Und schau, was im Mehlsack lag: das erste Zahnrad der Mühle. Nimm es mit!' },
-  { id: 'q2', unit: '6.5.2', npc: 'broesmeli', title: 'Brot für das ganze Dorf', skills: () => ['mal', Z.pick(['mal10', 'mal']), Z.pick(['teil', 'teil10'])],
+  { id: 'q2', unit: '6.5.2', ch: '6.5', npc: 'broesmeli', title: 'Brot für das ganze Dorf', skills: () => ['mal', Z.pick(['mal10', 'mal']), Z.pick(['teil', 'teil10'])],
     hello: 'Ich muss für das ganze Dorf backen, aber mein Rezeptbuch ist im Nebel verschwunden. Hilfst du mir beim Malnehmen und Teilen?',
     done: 'Danke vielmal! Beim Kneten habe ich etwas Hartes im Teig gefunden: das zweite Zahnrad. Es gehört dir.' },
-  { id: 'q3', unit: '6.5.3', npc: 'schaetzli', title: 'Die Schätzbrücke', skills: () => ['ueber', 'geschickt', Z.pick(['trick', 'ueber'])],
+  { id: 'q3', unit: '6.5.3', ch: '6.5', npc: 'schaetzli', title: 'Die Schätzbrücke', skills: () => ['ueber', 'geschickt', Z.pick(['trick', 'ueber'])],
     hello: 'Halt! Über meine Schätzbrücke kommt nur, wer zuerst ungefähr und dann genau rechnet. Bist du bereit?',
     done: 'Ein echter Schätzprofi! Das dritte Zahnrad hat unter der Brücke geglänzt. Bring es zur Mühle.' }
 ];
-const gears = () => QUESTS.filter(q => store.q[q.id]).length;
-const allQuestsUnlocked = () => QUESTS.every(q => isUnl(q.unit));
+/* Gebiete der Kapitel: Aussehen, Figuren, Aufträge, Endgegner */
+const REGIONS = {
+  '6.5': { boss: 'Mühlengeist', item: ['⚙️', 'Zahnrad', 'Zahnräder'], lmName: 'dem Mühlrad', leader: 'mahlstein' },
+  '6.1': { boss: 'Waldgeist', bc: '#9fd18a', item: ['🌰', 'goldene Eichel', 'goldenen Eicheln'], tree: 'laub', grass: [.25, .5, .25], sky: '#cfe6d4', lm: 'stumpf', lmName: 'dem grossen Baumstrunk', seed: 1.3, amp: 1.2,
+    intro: 'Der Bruchwald! Hier teilen die Eichhörnchen jeden Vorrat gerecht auf. Doch der Nebel hat ihre Brüche durcheinandergebracht.',
+    q: [['6.1.1', 'eichli', 'Försterin Eichli', { coat: '#4a7a3a', hatC: '#6b4628', hair: '#b5651d' }, 'Der Nussvorrat', 'Grüezi! Meine Eichhörnchen streiten, wer welchen Teil vom Nussvorrat bekommt. Hilfst du mir, die Brüche richtig zu lesen und zu rechnen?', 'Jetzt ist alles gerecht verteilt! Als Dank bekommst du eine goldene Eichel.'],
+      ['6.1.2', 'pochli', 'Waldhüter Pochli', { coat: '#8b5e34', hat: 'muetze', hatC: '#c0392b', beard: '#5a3a22' }, 'Das Klopfrätsel', 'Tock, tock! Der Specht und die Eule rufen in verschiedenen Takten. Findest du die Teiler und Vielfachen dahinter?', 'Du hörst den Takt des Waldes! Hier, noch eine goldene Eichel.'],
+      ['6.1.3', 'morchel', 'Pilzsammlerin Morchel', { coat: '#9b2c2c', hat: 'muetze', hatC: '#f2e6c8', hair: '#f0ece4', glasses: true }, 'Gleich viel, anders geteilt', 'Meine Pilzkuchen sind in verschieden viele Stücke geschnitten. Welche sind gleich viel? Hilf mir beim Erweitern und Kürzen!', 'Wunderbar gekürzt! Diese goldene Eichel lag unter einem Pilz.']] },
+  '6.2': { boss: 'Kartengeist', bc: '#8fc7ff', item: ['🗺️', 'Kartenstück', 'Kartenstücke'], tree: 'tanne', grass: [.3, .38, .3], sky: '#cfe0ee', lm: 'karte', lmName: 'dem Kartenturm', seed: 2.1, amp: 1.6,
+    intro: 'Der Kartenturm! Von hier aus wird das ganze Land vermessen. Ohne Koordinaten findet niemand mehr den Weg.',
+    q: [['6.2.1', 'gitta', 'Kartografin Gitta', { coat: '#2b6cb0', hatC: '#f2b632', hair: '#3a2a18', glasses: true, pack: '#8b5e34' }, 'Die verschwundene Karte', 'Der Nebel hat meine Karte verwischt! Ich weiss nur noch die Koordinaten. Kannst du Punkte im Raster finden und mit dem Massstab rechnen?', 'Die Karte ist wieder vollständig! Dieses Kartenstück zeigt den Weg zum Kartengeist.']] },
+  '6.3': { boss: 'Hafengeist', bc: '#7fd8e8', item: ['🐚', 'Muschel', 'Muscheln'], tree: 'palme', grass: [.2, .45, .36], sky: '#c9e9f5', lm: 'hafen', lmName: 'dem Leuchtturm', seed: .7, amp: .8, water: 'meer',
+    intro: 'Der Kommahafen! Hier werden Waren gewogen und gezählt, und jedes Komma muss am richtigen Platz stehen.',
+    q: [['6.3.1', 'komma', 'Hafenmeister Komma', { coat: '#1a365d', hat: 'muetze', hatC: '#1a365d', beard: '#d9d4cc' }, 'Der Wasserstand', 'Ahoi! Meine Anzeigen für den Wasserstand spinnen. Hilfst du mir mit Stellenwerten und Zählschritten?', 'Alle Anzeigen stimmen wieder! Hier, diese Muschel bringt Glück.'],
+      ['6.3.2', 'flossi', 'Fischerin Flossi', { coat: '#2c7a7b', hatC: '#f6e05e', hair: '#c05621' }, 'Netze und Brüche', 'Die Händler schreiben Brüche, die Fischer Dezimalzahlen. Jetzt versteht keiner mehr den anderen! Kannst du übersetzen?', 'Jetzt verstehen sich alle wieder. Diese Muschel war in meinem Netz.'],
+      ['6.3.3', 'ordnig', 'Lagerist Ordnig', { coat: '#975a16', hatC: '#4a5568', apron: '#c8743a' }, 'Die Kistenordnung', 'Im Lagerhaus ist alles durcheinander. Die Kisten müssen nach Gewicht geordnet werden. Was ist grösser, was kleiner?', 'Endlich Ordnung! Zwischen den Kisten lag diese Muschel.']] },
+  '6.4': { boss: 'Waagengeist', bc: '#f6c870', item: ['🪙', 'Goldmünze', 'Goldmünzen'], tree: 'laub', grass: [.22, .42, .3], sky: '#f1e3c4', lm: 'strasse', lmName: 'der grossen Waage', seed: 3.3, amp: .9,
+    intro: 'Die Händlerstrasse! Hier wird gekauft und verkauft. Wer gerecht handeln will, muss proportional denken.',
+    q: [['6.4.1', 'waage', 'Händlerin Waage', { coat: '#b7791f', hatC: '#9b2c2c', apron: '#f6e7c8', hair: '#2d3748' }, 'Faire Preise', 'Meine Preistafel ist verwischt. Wenn 3 kg so viel kosten, was kosten dann 5 kg? Hilf mir rechnen!', 'Jetzt stimmen alle Preise! Diese Goldmünze ist für dich.'],
+      ['6.4.2', 'roesseler', 'Fuhrmann Rösseler', { coat: '#553c9a', hatC: '#3a2a18', beard: '#975a16' }, 'Mehr Pferde, weniger Tage', 'Mehr Pferde fressen den Vorrat schneller weg, mehr Helfer bauen schneller auf. Rechnest du umgekehrt proportional mit mir?', 'Gut gerechnet! Die Pferde danken es dir. Hier, eine Goldmünze.'],
+      ['6.4.3', 'tabelli', 'Schreiber Tabelli', { coat: '#2d3748', hat: 'zylinder', hatC: '#1a202c', glasses: true, hair: '#a0aec0' }, 'Die Preistabelle', 'Meine Tabellen haben Löcher bekommen! Ist das proportional, umgekehrt oder keines von beiden?', 'Die Tabellen sind wieder ganz. Diese Goldmünze lag im Tintenfass.']] },
+  '6.6': { boss: 'Felsgeist', bc: '#c3b6ff', item: ['💎', 'Kristall', 'Kristalle'], tree: 'tanne', grass: [.17, .2, .4], sky: '#dcd8ec', lm: 'formen', lmName: 'dem Dreiecksbogen', seed: 4.4, amp: 2.2, rocks: 90,
+    intro: 'Der Formenfels! Die Felsen hier sind Dreiecke, Vierecke und Prismen. Wer ihre Eigenschaften kennt, findet die Kristalle.',
+    q: [['6.6.1', 'kante', 'Steinmetzin Kante', { coat: '#718096', hatC: '#c05621', apron: '#a0aec0', hair: '#2d3748' }, 'Formen im Fels', 'Ich meissle Formen in den Fels. Aber welche hat vier gleich lange Seiten und keinen rechten Winkel? Und wie gross ist der letzte Winkel?', 'Du kennst deine Formen! Dieser Kristall steckte im Fels.'],
+      ['6.6.2', 'bogen', 'Zirkelmeister Bogen', { coat: '#2c5282', hat: 'zylinder', hatC: '#2a4365', beard: '#e2e8f0', glasses: true }, 'Die Konstruktion', 'Mit Zirkel und Geodreieck baue ich exakte Figuren. Hilfst du mir bei der Mittelsenkrechten und beim Zwölfeck?', 'Genau konstruiert! Dafür bekommst du diesen Kristall.']] },
+  '6.7': { boss: 'Baugeist', bc: '#ffb07a', item: ['🧱', 'Goldziegel', 'Goldziegel'], tree: 'laub', grass: [.24, .45, .3], sky: '#e6e3d4', lm: 'bau', lmName: 'dem Baukran', seed: 5.2, amp: 1,
+    intro: 'Das Baumeisterdorf! Hier wird gemessen, geplant und gebaut. Flächen und Volumen müssen genau stimmen.',
+    q: [['6.7.1', 'beet', 'Gärtnerin Beet', { coat: '#38a169', hatC: '#f6e05e', apron: '#975a16', hair: '#744210' }, 'Der neue Garten', 'Ich plane neue Gartenbeete. Wie gross ist die Fläche, wie lang der Zaun? Und wie viele cm² sind ein m²?', 'Der Garten ist geplant! Dieser Goldziegel gehört dir.'],
+      ['6.7.2', 'klotz', 'Maurer Klotz', { coat: '#c05621', hat: 'muetze', hatC: '#f6e05e', beard: '#4a5568', pants: '#2d3748' }, 'Kisten und Becken', 'Wie viel passt in diese Kiste? Wie viele Liter in das Becken? Volumen rechnen ist mein Handwerk, aber heute brauche ich Hilfe.', 'Alles passt genau hinein! Hier, ein Goldziegel.'],
+      ['6.7.3', 'plan', 'Bauleiterin Plan', { coat: '#2b6cb0', hatC: '#f6ad55', hat: 'muetze', glasses: true, hair: '#1a202c' }, 'Knifflige Baupläne', 'Auf der Baustelle gibt es viele Textaufgaben. Was ist gegeben, was ist gesucht? Rechnest du mit mir?', 'Klar gelöst, mit Antwort und Einheit! Dieser Goldziegel ist für dich.']] },
+  '6.8': { boss: 'Marktgeist', bc: '#ffd36e', item: ['🏷️', 'Glücksmarke', 'Glücksmarken'], tree: 'laub', grass: [.23, .48, .3], sky: '#f4e6cf', lm: 'markt', lmName: 'dem Brunnen', seed: 6.1, amp: .7,
+    intro: 'Der Marktplatz! Kirschen, Käse und Rabatte: Hier geht es um Anteile, Brüche und Prozente.',
+    q: [['6.8.1', 'chriesi', 'Bäuerin Chriesi', { coat: '#c53030', hatC: '#f6e05e', apron: '#fff5f5', hair: '#744210' }, 'Ein Teil vom Ganzen', 'Ich habe einen Teil meiner Kirschen verkauft. Wie viel ist das? Und wie viel war es am Anfang?', 'Genau ausgerechnet! Diese Glücksmarke ist für dich.'],
+      ['6.8.2', 'bruchli', 'Käser Bruchli', { coat: '#f6e7c8', hat: 'baecker', apron: '#ffffff', beard: '#975a16' }, 'Käse in Stücken', 'Ich schneide Käselaibe in Brüche. Zusammenzählen, abziehen, malnehmen, teilen: Hilfst du mir?', 'Der Käse ist gerecht verteilt! Hier, eine Glücksmarke.'],
+      ['6.8.3', 'prozenta', 'Ausruferin Prozenta', { coat: '#d53f8c', hat: 'zylinder', hatC: '#702459', hair: '#1a202c' }, 'Rabatt-Tag', 'Heute ist Rabatt-Tag! 25 Prozent hier, 10 Prozent da. Wie viel spart man wirklich?', 'Du bist ein Prozent-Profi! Diese Glücksmarke ist für dich.'],
+      ['6.8.4', 'primus', 'Gelehrter Primus', { coat: '#44337a', hatC: '#d69e2e', beard: '#e2e8f0', glasses: true }, 'Riesige Zahlen', 'Ich zähle die Sterne über dem Markt und zerlege Zahlen in Primfaktoren. Kannst du mit grossen Zahlen umgehen?', 'Grossartig! Diese Glücksmarke hat die Nummer einer Primzahl.']] },
+  '6.9': { boss: 'Brückengeist', bc: '#a0e7a8', item: ['🪨', 'Brückenstein', 'Brückensteine'], tree: 'tanne', grass: [.28, .4, .28], sky: '#d0e3e9', lm: 'raetsel', lmName: 'der Rätselbrücke', seed: 7.7, amp: 1.4, water: 'schlucht',
+    intro: 'Die Rätselbrücke! Über die Schlucht kommt nur, wer Terme und Gleichungen lösen kann.',
+    q: [['6.9.1', 'klammer', 'Brückenwärterin Klammer', { coat: '#2f855a', hatC: '#22543d', hair: '#975a16' }, 'Reihenfolge zählt', 'Zuerst Klammern, dann Punkt, dann Strich! Wer das vergisst, landet in der Schlucht. Zeigst du es mir?', 'Richtig gerechnet! Dieser Brückenstein trägt dich.'],
+      ['6.9.2', 'ix', 'Rätselmeister Ix', { coat: '#1a202c', hat: 'zylinder', hatC: '#553c9a', beard: '#a0aec0', glasses: true }, 'Das Unbekannte x', 'Ich denke mir eine Zahl … Findest du heraus, welche? Mit Umkehraufgaben gelingt es dir!', 'Du hast mein x gefunden! Hier, ein Brückenstein.'],
+      ['6.9.3', 'saeuli', 'Bibliothekar Säuli', { coat: '#744210', hatC: '#2d3748', glasses: true, hair: '#cbd5e0' }, 'Bücherstatistik', 'Ich zähle, wie viele Bücher jeden Tag gelesen werden. Was zeigen die Säulen wirklich, und was ist nur geraten?', 'Genau gelesen! Dieser Brückenstein lag zwischen den Büchern.']] },
+  '6.10': { boss: 'Würfelgeist', bc: '#ffa3c4', item: ['🎲', 'Goldwürfel', 'Goldwürfel'], tree: 'laub', grass: [.26, .42, .3], sky: '#e9dcd2', lm: 'wuerfel', lmName: 'dem Riesenwürfel', seed: 8.3, amp: 1.1,
+    intro: 'Die Würfelwerkstatt! Hier wird gekippt, gedreht, gefaltet und gebaut.',
+    q: [['6.10.1', 'wuerfeli', 'Schreinerin Würfeli', { coat: '#9c4221', hatC: '#2c7a7b', apron: '#f6e7c8', hair: '#1a202c' }, 'Der rollende Würfel', 'Mein Holzwürfel rollt über den Tisch. Welche Zahl ist danach oben? Und welche Flächen liegen sich im Netz gegenüber?', 'Du siehst Würfel im Kopf! Dieser Goldwürfel ist für dich.'],
+      ['6.10.2', 'kloetzli', 'Architekt Klötzli', { coat: '#2a4365', hat: 'zylinder', hatC: '#1a202c', beard: '#718096', glasses: true }, 'Türme aus Würfeln', 'Ich baue Türme nach Bauplänen. Wie viele Würfel sind es, und wie sieht das Gebäude von vorne aus?', 'Perfekte Baupläne! Hier, ein Goldwürfel.']] },
+  '6.11': { boss: 'Glücksgeist', bc: '#ff9fdc', item: ['🎟️', 'Goldlos', 'Goldlose'], tree: 'laub', grass: [.27, .55, .32], sky: '#f6dde8', lm: 'jahrmarkt', lmName: 'dem Riesenrad', seed: 9.9, amp: .8,
+    intro: 'Der Glücksjahrmarkt! Riesenrad, Karussell und Glücksrad. Ist alles nur Glück, oder kann man rechnen?',
+    q: [['6.11.1', 'kombi', 'Losverkäufer Kombi', { coat: '#dd6b20', hat: 'zylinder', hatC: '#9b2c2c', beard: '#2d3748' }, 'Codes und Kombis', 'Wie viele Zahlencodes gibt es? Wie viele Glace-Kombinationen? Zähl mit mir alle Möglichkeiten!', 'Keine Möglichkeit vergessen! Dieses Goldlos ist für dich.'],
+      ['6.11.2', 'torte', 'Ansagerin Torte', { coat: '#805ad5', hatC: '#f6e05e', hair: '#c05621' }, 'Die Umfrage', 'Ich habe gefragt, welche Bahn die Kinder am liebsten mögen. Kannst du mein Kreisdiagramm lesen?', 'Du liest Diagramme wie ein Profi! Hier, ein Goldlos.'],
+      ['6.11.3', 'zufalla', 'Wahrsagerin Zufalla', { coat: '#553c9a', hat: 'muetze', hatC: '#d53f8c', hair: '#1a202c', glasses: true }, 'Glück oder Rechnung?', 'Ich sage die Zukunft voraus … oder rechne ich nur Wahrscheinlichkeiten? Hilf mir, es herauszufinden!', 'Du weisst jetzt: Der Würfel hat kein Gedächtnis! Dieses Goldlos gehört dir.']] }
+};
+const SPOTS = [[-13, 4], [13, 4], [-15, -11], [15, -11]];
+for (const ch in REGIONS) { const R = REGIONS[ch]; if (!R.q) continue; R.leader = R.q[0][1];
+  R.q.forEach(([unit, npc, name, o, title, hello, done], i) => {
+    const core = Object.keys(SK).filter(k => SK[k].unit === unit && !SK[k].ext), all = Object.keys(SK).filter(k => SK[k].unit === unit);
+    QUESTS.push({ id: 'q' + unit, unit, ch, npc, name, o, spot: SPOTS[i], title, hello, done, skills: () => { const s = Z.shuffle(core); return [s[0], s[1 % s.length], Z.pick(all)]; } });
+  });
+}
+const qOf = ch => QUESTS.filter(q => q.ch === ch);
+const items = ch => qOf(ch).filter(q => store.q[q.id]).length;
+const allItems = () => QUESTS.filter(q => store.q[q.id]).length;
+const bossCount = () => Object.keys(store.bossDone).length;
+const chOpen = ch => CHAPTERS.find(c => c.id === ch).units.some(u => isUnl(u.id));
+const bossReady = ch => !store.bossDone[ch] && qOf(ch).every(q => isUnl(q.unit) && store.q[q.id]);
 
 /* =================== 3D-Welt =================== */
-const W = { scene: null, cam: null, ren: null, sun: null };
+const W = { scene: null, cam: null, ren: null, sun: null, world: null, fog: [], portals: [] };
 let SPAR = store.spar == null ? (COARSE && Math.min(screen.width, screen.height) < 500) : store.spar;
 const RIVER = z => 13 + 4 * Math.sin(z * .06);
 const CEN = { x: 0, z: -5 };
-function H(x, z) {
+function Hval(x, z) {
   const r = Math.hypot(x - CEN.x, z - CEN.z);
   let h = .6 * Math.sin(x * .09) * Math.cos(z * .08) + .35 * Math.sin(x * .21 + 1) * Math.sin(z * .17);
   const ch = Math.hypot(x, z + 42); h += 5.5 * smooth(0, 1, 1 - ch / 17);
@@ -144,15 +213,20 @@ function H(x, z) {
   const rd = Math.abs(x - RIVER(z)); if (rd < 5.5) h -= Math.pow(1 - rd / 5.5, 1.4) * 2.4 * (1 - m);
   return h;
 }
+let REG = null; // aktuelles Gebiet
+function H(x, z) { return REG.H(x, z); }
 const WATER_Y = -.75;
-const BRIDGE = { z: 10, x0: RIVER(10) - 5.5, x1: RIVER(10) + 5.5, y: .55, w: 1.7 };
-const onBridge = (x, z) => Math.abs(z - BRIDGE.z) < BRIDGE.w && x > BRIDGE.x0 - .5 && x < BRIDGE.x1 + .5;
-const groundY = (x, z) => onBridge(x, z) ? Math.max(H(x, z), BRIDGE.y + .12 * Math.sin(Math.PI * clamp((x - BRIDGE.x0) / (BRIDGE.x1 - BRIDGE.x0), 0, 1)) * 4) : H(x, z);
-const PATHS = [[[0, 24], [-3, 12]], [[-3, 12], [-18, 3]], [[-18, 3], [-26, -6]], [[-3, 12], [2, -10]], [[2, -10], [0, -32]], [[-3, 12], [BRIDGE.x0, 10]], [[BRIDGE.x1, 10], [38, 6]], [[-18, 3], [-46, 4]], [[0, 24], [2, 46]]];
+const BRIDGE = { axis: 'x', c: 10, a0: RIVER(10) - 5.5, a1: RIVER(10) + 5.5, y: .55, w: 1.7 };
+function onBridge(x, z) { const B = REG && REG.bridge; if (!B) return false; const a = B.axis === 'x' ? x : z, c = B.axis === 'x' ? z : x; return Math.abs(c - B.c) < B.w && a > B.a0 - .5 && a < B.a1 + .5; }
+function groundY(x, z) { if (onBridge(x, z)) { const B = REG.bridge, a = B.axis === 'x' ? x : z; return Math.max(H(x, z), B.y + .12 * Math.sin(Math.PI * clamp((a - B.a0) / (B.a1 - B.a0), 0, 1)) * 4); } return H(x, z); }
+const VALLEY_PATHS = [[[0, 24], [-3, 12]], [[-3, 12], [-18, 3]], [[-18, 3], [-26, -6]], [[-3, 12], [2, -10]], [[2, -10], [0, -32]], [[-3, 12], [BRIDGE.a0, 10]], [[BRIDGE.a1, 10], [38, 6]], [[-18, 3], [-46, 4]], [[0, 24], [2, 46]]];
+let PATHS = VALLEY_PATHS;
 function pathDist(x, z) { let d = 1e9; for (const [[ax, az], [bx, bz]] of PATHS) { const vx = bx - ax, vz = bz - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz), 0, 1); d = Math.min(d, Math.hypot(x - ax - vx * t, z - az - vz * t)); } return d; }
 const colliders = [];
 const MILL = { x: RIVER(-10) - 6.2, z: -10 };
 const TOWER = { x: 0, z: -42 };
+const VALLEY = { id: '6.5', H: Hval, bridge: BRIDGE, rad: 49, home: CEN, lm: TOWER, bossPos: { x: RIVER(-15) + .5, z: -15 },
+  blocked: (x, z) => Math.hypot(x - CEN.x, z - CEN.z) > 49 || (Math.abs(x - RIVER(z)) < 3.4 && !onBridge(x, z)) };
 
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
 const glowTex = canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.4, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
@@ -166,8 +240,10 @@ function markerSprite(ch, bg) {
 }
 const MAT = {}; const mat = (c, o) => { const k = c + JSON.stringify(o || {}); return MAT[k] || (MAT[k] = new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}))); };
 function mesh(geo, color, x, y, z, o) { const m = new THREE.Mesh(geo, typeof color === 'string' || typeof color === 'number' ? mat(color, o) : color); m.position.set(x || 0, y || 0, z || 0); m.castShadow = !SPAR; m.receiveShadow = !SPAR; return m; }
+const stripeTex = (a, b, n) => { const t = canvasTex(128, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect(i * w / 8, 0, w / 8, h); } }); t.wrapS = THREE.RepeatWrapping; t.repeat.set(n || 1, 1); return t; };
+const texMat = t => new THREE.MeshLambertMaterial({ map: t });
 
-function initWorld() {
+function initRenderer() {
   const ren = new THREE.WebGLRenderer({ antialias: !SPAR, powerPreference: 'high-performance' });
   ren.setPixelRatio(SPAR ? 1 : Math.min(2, devicePixelRatio || 1)); ren.setSize(innerWidth, innerHeight);
   ren.shadowMap.enabled = !SPAR; ren.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -179,104 +255,120 @@ function initWorld() {
   const sun = new THREE.DirectionalLight('#fff0d2', .95); sun.position.set(-30, 50, 25); sun.castShadow = !SPAR;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 }); sun.shadow.bias = -.0006;
   scene.add(sun); scene.add(sun.target); W.sun = sun;
-
-  // Himmel
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: {}, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){float h=normalize(p).y;vec3 a=vec3(.97,.89,.74),b=vec3(.45,.72,.93);gl_FragColor=vec4(mix(a,b,smoothstep(-.05,.45,h)),1.);}' }));
+  W.skyU = { a: { value: new THREE.Color(.97, .89, .74) }, b: { value: new THREE.Color(.45, .72, .93) } };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: W.skyU, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 a;uniform vec3 b;varying vec3 p;void main(){float h=normalize(p).y;gl_FragColor=vec4(mix(a,b,smoothstep(-.05,.45,h)),1.);}' }));
   scene.add(sky);
-
-  // Boden
-  const N = SPAR ? 110 : 170, G = new THREE.PlaneGeometry(260, 260, N, N); G.rotateX(-Math.PI / 2);
+  W.clouds = [];
+  for (let i = 0; i < 9; i++) { const g = new THREE.Group(); for (let j = 0; j < 5; j++) { const s = 4 + Math.random() * 5; const m = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 8), mat('#ffffff', { emissive: '#7d8a96' })); m.position.set(j * 5 - 10, Math.random() * 2, Math.random() * 4); m.scale.y = .55; g.add(m); } g.position.set((Math.random() - .5) * 300, 55 + Math.random() * 20, (Math.random() - .5) * 300); scene.add(g); W.clouds.push(g); }
+  W.mark = new THREE.Mesh(new THREE.ConeGeometry(.45, .9, 4), new THREE.MeshLambertMaterial({ color: '#f2b632', emissive: '#7a4f00' })); W.mark.rotation.x = Math.PI; scene.add(W.mark);
+  W.world = new THREE.Group(); scene.add(W.world);
+  const f = el('div', { id: 'fade' }); document.body.appendChild(f);
+}
+function clearWorld() {
+  W.scene.remove(W.world); W.world.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  W.world = new THREE.Group(); W.scene.add(W.world);
+  colliders.length = 0; for (const k in NPC) delete NPC[k]; wisps.length = 0; boss = null;
+  W.fog = []; W.portals = []; W.mill = null; W.tower = null; W.lmAnim = null; W.water = null; W.signs = [];
+}
+function setSky(top, bottom, fog) { W.skyU.b.value.set(top); W.skyU.a.value.set(bottom); W.scene.background.set(top); W.scene.fog.color.set(fog); }
+function makeGround(size, N, colorAt) {
+  const G = new THREE.PlaneGeometry(size, size, N, N); G.rotateX(-Math.PI / 2);
   const pos = G.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), y = H(x, z); pos.setY(i, y);
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), y = H(x, z); pos.setY(i, y); colorAt(c, x, y, z); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  G.setAttribute('color', new THREE.BufferAttribute(col, 3)); G.computeVertexNormals();
+  const ground = new THREE.Mesh(G, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.receiveShadow = !SPAR; W.world.add(ground);
+}
+const PATHC = new THREE.Color('#b99464'), SANDC = new THREE.Color('#d8c48f'), ROCKC = new THREE.Color('#7d7f78'), SNOWC = new THREE.Color('#f4f7fb');
+function bridgeMesh(B) {
+  const br = new THREE.Group(); const len = B.a1 - B.a0;
+  for (let i = 0; i < 12; i++) { const t = (i + .5) / 12, x = -len / 2 + len * t; const pl = mesh(new THREE.BoxGeometry(len / 12 + .05, .18, B.w * 2), '#8b5e34', x, B.y + Math.sin(Math.PI * t) * .48, 0); pl.rotation.z = Math.cos(Math.PI * t) * .12; br.add(pl); }
+  for (const s of [-1, 1]) for (let i = 0; i <= 6; i++) { const t = i / 6, x = -len / 2 + len * t; br.add(mesh(new THREE.BoxGeometry(.16, 1.1, .16), '#6b4423', x, B.y + Math.sin(Math.PI * t) * .48 + .55, s * (B.w - .1))); }
+  for (const s of [-1, 1]) br.add(mesh(new THREE.BoxGeometry(len, .12, .12), '#6b4423', 0, B.y + 1.25, s * (B.w - .1)));
+  const mid = (B.a0 + B.a1) / 2; if (B.axis === 'x') br.position.set(mid, 0, B.c); else { br.position.set(B.c, 0, mid); br.rotation.y = -Math.PI / 2; }
+  W.world.add(br);
+}
+function gate(col, text) {
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) { g.add(mesh(new THREE.BoxGeometry(.7, 4.2, .7), '#8f918a', s * 1.9, 2.1, 0)); g.add(mesh(new THREE.SphereGeometry(.45, 8, 6), col, s * 1.9, 4.9, 0, { emissive: col })); }
+  g.add(mesh(new THREE.BoxGeometry(4.6, .6, .9), '#7d7f78', 0, 4.35, 0));
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.9), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false })); glow.position.y = 2.05; g.add(glow);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, opacity: .7, depthWrite: false })); sp.position.y = 2.1; sp.scale.set(5.5, 5.5, 1); g.add(sp);
+  const lb = label(text, '#ffe39a', 1.05); lb.position.y = 5.9; g.add(lb);
+  return { g, glow, sp };
+}
+function treesMeshes(trees, type, cols) {
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const parts = type === 'palme' ? [[new THREE.CylinderGeometry(.18, .28, 4.4, 6), '#8b6a43', 2.2], [new THREE.ConeGeometry(2.3, .9, 7), cols[0], 4.5], [new THREE.ConeGeometry(1.5, .9, 7), cols[1], 4.9]]
+    : type === 'laub' ? [[new THREE.CylinderGeometry(.22, .32, 2, 6), '#6b4628', 1], [new THREE.IcosahedronGeometry(1.7, 0), cols[0], 2.9], [new THREE.IcosahedronGeometry(1.2, 0), cols[1], 3.9]]
+    : [[new THREE.CylinderGeometry(.22, .3, 1.6, 6), '#6b4628', .8], [new THREE.ConeGeometry(1.7, 3.2, 7), cols[0], 2.8], [new THREE.ConeGeometry(1.25, 2.6, 7), cols[1], 4.3]];
+  const ims = parts.map(([geo, c]) => new THREE.InstancedMesh(geo, mat(c), trees.length));
+  trees.forEach(([x, y, z, s], i) => { Q.setFromAxisAngle(up, Math.random() * 6); parts.forEach(([, , yy], k) => { M4.compose(V.set(x, y + yy * s, z), Q, new THREE.Vector3(s, s, s)); ims[k].setMatrixAt(i, M4); }); });
+  for (const im of ims) { im.castShadow = !SPAR; im.receiveShadow = false; W.world.add(im); }
+}
+
+function buildValley() {
+  clearWorld(); REG = VALLEY; PATHS = VALLEY_PATHS; setSky('#73b8ed', '#f7e3bd', '#d4e8ee');
+  const scene = W.world;
+  makeGround(260, SPAR ? 110 : 170, (c, x, y, z) => {
     const n = Math.sin(x * .7) * Math.cos(z * .6) * .5 + Math.sin(x * 2.1 + z * 1.3) * .5;
     c.setHSL(.26 + n * .02, .48, .27 + n * .035);
-    const pd = pathDist(x, z); if (pd < 1.6) c.lerp(new THREE.Color('#b99464'), smooth(1.6, .8, pd));
+    const pd = pathDist(x, z); if (pd < 1.6) c.lerp(PATHC, smooth(1.6, .8, pd));
     const rd = Math.abs(x - RIVER(z)); if (rd < 4.5 && y < .2) c.lerp(new THREE.Color('#9c8e72'), .6);
-    if (y > 6) c.lerp(new THREE.Color('#7d7f78'), smooth(6, 14, y));
-    if (y > 22) c.lerp(new THREE.Color('#f4f7fb'), smooth(22, 28, y + n * 3));
-    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-  }
-  G.setAttribute('color', new THREE.BufferAttribute(col, 3)); G.computeVertexNormals();
-  const ground = new THREE.Mesh(G, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.receiveShadow = !SPAR; scene.add(ground);
-
+    if (y > 6) c.lerp(ROCKC, smooth(6, 14, y));
+    if (y > 22) c.lerp(SNOWC, smooth(22, 28, y + n * 3));
+  });
   // Fluss
   const wp = [], wi = []; let k = 0;
   for (let z = -75; z <= 75; z += 2) { const x = RIVER(z); wp.push(x - 4.2, WATER_Y, z, x + 4.2, WATER_Y, z); if (k) wi.push(k * 2 - 2, k * 2, k * 2 - 1, k * 2 - 1, k * 2, k * 2 + 1); k++; }
   const WG = new THREE.BufferGeometry(); WG.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); WG.setIndex(wi); WG.computeVertexNormals();
   W.water = new THREE.Mesh(WG, new THREE.MeshLambertMaterial({ color: '#4aa6dc', transparent: true, opacity: .86, emissive: '#0d3550' })); scene.add(W.water);
-
-  // Brücke
-  const br = new THREE.Group(); const len = BRIDGE.x1 - BRIDGE.x0;
-  for (let i = 0; i < 12; i++) { const t = (i + .5) / 12, x = BRIDGE.x0 + len * t; const pl = mesh(new THREE.BoxGeometry(len / 12 + .05, .18, BRIDGE.w * 2), '#8b5e34', x, BRIDGE.y + Math.sin(Math.PI * t) * .48, BRIDGE.z); pl.rotation.z = Math.cos(Math.PI * t) * .12; br.add(pl); }
-  for (const s of [-1, 1]) for (let i = 0; i <= 6; i++) { const t = i / 6, x = BRIDGE.x0 + len * t; br.add(mesh(new THREE.BoxGeometry(.16, 1.1, .16), '#6b4423', x, BRIDGE.y + Math.sin(Math.PI * t) * .48 + .55, BRIDGE.z + s * (BRIDGE.w - .1))); }
-  for (const s of [-1, 1]) { const rl = mesh(new THREE.BoxGeometry(len, .12, .12), '#6b4423', BRIDGE.x0 + len / 2, BRIDGE.y + 1.25, BRIDGE.z + s * (BRIDGE.w - .1)); br.add(rl); }
-  scene.add(br);
-
+  bridgeMesh(BRIDGE);
   // Gebäude
   W.mill = buildMill(); scene.add(W.mill.g);
   const HOUSES = [[-15, -9, .3], [-25, -3, .9], [-21, 9, 2.4, 'Bäckerei'], [-31, 9, 1.6], [-11, 3, -.6], [-30, -15, .4], [-8, -19, .2], [-36, -3, 1.4], [26, -16, -1.2], [28, 22, -2.2]];
   W.houses = HOUSES.map(([x, z, r, sign]) => { const h = chalet(x, z, r, sign); scene.add(h); colliders.push({ x, z, r: 4.1 }); return h; });
-  W.bakery = { x: -21, z: 9 };
   W.tower = buildTower(); scene.add(W.tower.g); colliders.push({ x: TOWER.x, z: TOWER.z, r: 3.6 });
   colliders.push({ x: MILL.x, z: MILL.z, r: 4.6 });
   buildWorkshop();
-
+  // Tore in die anderen Gebiete
+  const others = CHAPTERS.filter(ch => ch.id !== '6.5'); const ANG = [];
+  for (let a = 0; a < 360; a += 360 / 14) { const r = a * Math.PI / 180, x = CEN.x + Math.sin(r) * 47, z = CEN.z + Math.cos(r) * 47; if (Math.abs(x - RIVER(z)) < 9 || Math.hypot(x - TOWER.x, z - TOWER.z) < 12) continue; ANG.push(r); }
+  const fogMat = new THREE.SpriteMaterial({ map: glowTex, color: '#f3f6f8', transparent: true, opacity: .62, depthWrite: false, fog: false });
+  others.forEach((ch, i) => {
+    const r = ANG[Math.round(i * ANG.length / others.length) % ANG.length]; const x = CEN.x + Math.sin(r) * 46, z = CEN.z + Math.cos(r) * 46; const y = H(x, z);
+    const g = new THREE.Group(); g.position.set(x, y, z); g.lookAt(CEN.x, y, CEN.z); scene.add(g);
+    const gt = gate(REGIONS[ch.id].bc, ch.gebiet); gt.g.position.z = -.3; g.add(gt.g);
+    const sg = new THREE.Group(); sg.position.set(3.4, 0, 1.2); g.add(sg);
+    sg.add(mesh(new THREE.CylinderGeometry(.12, .14, 2.6, 6), '#6b4628', 0, 1.3, 0));
+    const tex = canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#8b5e34'; c.fillRect(0, 0, w, h); c.strokeStyle = '#5d3a1c'; c.lineWidth = 14; c.strokeRect(7, 7, w - 14, h - 14); c.fillStyle = '#fff3d6'; c.textAlign = 'center'; c.font = '700 60px Fredoka, sans-serif'; c.fillText(ch.gebiet, w / 2, 100); c.font = '700 36px Nunito, sans-serif'; c.fillText('Kapitel ' + ch.id, w / 2, 160); c.font = '700 30px Nunito, sans-serif'; c.fillStyle = '#ffd98a'; c.fillText(ch.name.length > 24 ? ch.name.slice(0, 23) + '…' : ch.name, w / 2, 214); });
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, .12), [mat('#8b5e34'), mat('#8b5e34'), mat('#8b5e34'), mat('#8b5e34'), new THREE.MeshLambertMaterial({ map: tex }), new THREE.MeshLambertMaterial({ map: tex })]);
+    board.position.y = 2.3; sg.add(board);
+    const fogs = []; for (let j = 0; j < (SPAR ? 4 : 7); j++) { const s = new THREE.Sprite(fogMat); const d = .5 + j * 1.6, sp = (Math.random() - .5) * 6; s.position.set(x + Math.sin(r) * d + Math.cos(r) * sp, y + 1.6 + Math.random() * 3, z + Math.cos(r) * d - Math.sin(r) * sp); s.scale.set(9, 7, 1); scene.add(s); const f = { s, b: s.position.clone(), p: Math.random() * 6 }; W.fog.push(f); fogs.push(s); }
+    W.portals.push({ x: x - Math.sin(r) * 1.5, z: z - Math.cos(r) * 1.5, ch: ch.id, gate: gt, fogs, out: { x: x - Math.sin(r) * 15, z: z - Math.cos(r) * 15 } });
+  });
+  for (let a = 0; a < 360; a += SPAR ? 14 : 8) { const r = a * Math.PI / 180, R = 58 + Math.random() * 6, x = CEN.x + Math.sin(r) * R, z = CEN.z + Math.cos(r) * R; const s = new THREE.Sprite(fogMat); s.position.set(x, H(x, z) * .5 + 3 + Math.random() * 4, z); s.scale.set(22, 12, 1); scene.add(s); W.fog.push({ s, b: s.position.clone(), p: Math.random() * 6 }); }
+  refreshPortals();
   // Bäume
   const trees = []; let tries = 0;
   while (trees.length < (SPAR ? 160 : 320) && tries++ < 8000) {
     const x = (Math.random() - .5) * 230, z = (Math.random() - .5) * 230, r = Math.hypot(x - CEN.x, z - CEN.z);
     if (r < 20 || pathDist(x, z) < 5 || Math.hypot(x, z - 24) < 12 || Math.abs(x - RIVER(z)) < 6.5) continue;
     if (colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 2.5)) continue;
+    if (W.portals.some(p => Math.hypot(p.x - x, p.z - z) < 8)) continue;
     if (Math.hypot(x - TOWER.x, z - TOWER.z) < 9) continue;
     const y = H(x, z); if (y > 24) continue;
     if (r < 46 && Math.random() < .35) continue;
     trees.push([x, y, z, .7 + Math.random() * .8]);
   }
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .3, 1.6, 6), mat('#6b4628'), trees.length);
-  const crown1 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.7, 3.2, 7), mat('#2f6b3d'), trees.length);
-  const crown2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.25, 2.6, 7), mat('#3a7d47'), trees.length);
-  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3();
-  trees.forEach(([x, y, z, s], i) => {
-    Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6);
-    M4.compose(V.set(x, y + .8 * s, z), Q, new THREE.Vector3(s, s, s)); trunk.setMatrixAt(i, M4);
-    M4.compose(V.set(x, y + 2.8 * s, z), Q, new THREE.Vector3(s, s, s)); crown1.setMatrixAt(i, M4);
-    M4.compose(V.set(x, y + 4.3 * s, z), Q, new THREE.Vector3(s, s, s)); crown2.setMatrixAt(i, M4);
-    if (Math.hypot(x - CEN.x, z - CEN.z) < 52) colliders.push({ x, z, r: .55 * s });
-  });
-  for (const im of [trunk, crown1, crown2]) { im.castShadow = !SPAR; im.receiveShadow = false; scene.add(im); }
-
+  trees.forEach(([x, , z, s]) => { if (Math.hypot(x - CEN.x, z - CEN.z) < 52) colliders.push({ x, z, r: .55 * s }); });
+  treesMeshes(trees, 'tanne', ['#2f6b3d', '#3a7d47']);
   // Steine
-  for (let i = 0; i < (SPAR ? 25 : 60); i++) { const a = Math.random() * 6.28, r = 24 + Math.random() * 30, x = CEN.x + Math.cos(a) * r, z = CEN.z + Math.sin(a) * r; if (Math.abs(x - RIVER(z)) < 5 || pathDist(x, z) < 2.5) continue; const s = .4 + Math.random() * 1.1; const m = mesh(new THREE.DodecahedronGeometry(s, 0), '#8f918a', x, H(x, z) + s * .3, z); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); scene.add(m); }
+  for (let i = 0; i < (SPAR ? 25 : 60); i++) { const a = Math.random() * 6.28, r = 24 + Math.random() * 30, x = CEN.x + Math.cos(a) * r, z = CEN.z + Math.sin(a) * r; if (Math.abs(x - RIVER(z)) < 5 || pathDist(x, z) < 2.5 || W.portals.some(p => Math.hypot(p.x - x, p.z - z) < 5)) continue; const s = .4 + Math.random() * 1.1; const m = mesh(new THREE.DodecahedronGeometry(s, 0), '#8f918a', x, H(x, z) + s * .3, z); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); scene.add(m); }
   // Blumen
-  if (!SPAR) { const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 5, 4), new THREE.MeshLambertMaterial({ color: '#ffffff' }), 500); let n = 0; const cc = ['#ffd84d', '#ff7aa8', '#ffffff', '#b28dff', '#ff9f43'].map(x => new THREE.Color(x)); for (let i = 0; i < 1500 && n < 500; i++) { const x = (Math.random() - .5) * 100, z = (Math.random() - .5) * 100; if (Math.hypot(x - CEN.x, z - CEN.z) > 48 || Math.abs(x - RIVER(z)) < 5 || pathDist(x, z) < 1.4 || colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r)) continue; M4.makeTranslation(x, H(x, z) + .12, z); fl.setMatrixAt(n, M4); fl.setColorAt(n, cc[n % 5]); n++; } fl.count = n; scene.add(fl); }
-
-  // Wolken
-  W.clouds = [];
-  for (let i = 0; i < 9; i++) { const g = new THREE.Group(); for (let j = 0; j < 5; j++) { const s = 4 + Math.random() * 5; const m = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 8), mat('#ffffff', { emissive: '#7d8a96' })); m.position.set(j * 5 - 10, Math.random() * 2, Math.random() * 4); m.scale.y = .55; g.add(m); } g.position.set((Math.random() - .5) * 300, 55 + Math.random() * 20, (Math.random() - .5) * 300); scene.add(g); W.clouds.push(g); }
-
-  // Nebelrand und Wegschilder der anderen Kapitel
-  W.fog = []; W.signs = [];
-  const fogMat = new THREE.SpriteMaterial({ map: glowTex, color: '#f3f6f8', transparent: true, opacity: .62, depthWrite: false, fog: false });
-  const others = CHAPTERS.filter(ch => ch.id !== '6.5');
-  let gi = 0; const ANG = [];
-  for (let a = 0; a < 360; a += 360 / 14) { const r = a * Math.PI / 180, x = CEN.x + Math.sin(r) * 47, z = CEN.z + Math.cos(r) * 47; if (Math.abs(x - RIVER(z)) < 9 || Math.hypot(x - TOWER.x, z - TOWER.z) < 12) continue; ANG.push(r); }
-  others.forEach((ch, i) => {
-    const r = ANG[Math.round(i * ANG.length / others.length) % ANG.length]; const x = CEN.x + Math.sin(r) * 46, z = CEN.z + Math.cos(r) * 46;
-    const g = new THREE.Group(); const y = H(x, z);
-    g.add(mesh(new THREE.CylinderGeometry(.12, .14, 2.6, 6), '#6b4628', 0, 1.3, 0));
-    const tex = canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#8b5e34'; c.fillRect(0, 0, w, h); c.strokeStyle = '#5d3a1c'; c.lineWidth = 14; c.strokeRect(7, 7, w - 14, h - 14); c.fillStyle = '#fff3d6'; c.textAlign = 'center'; c.font = '700 64px Fredoka, sans-serif'; c.fillText(ch.gebiet, w / 2, 105); c.font = '700 40px Nunito, sans-serif'; c.fillText('Kapitel ' + ch.id, w / 2, 170); c.font = '700 32px Nunito, sans-serif'; c.fillStyle = '#ffd98a'; c.fillText('im Nebel', w / 2, 220); });
-    const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, .12), [mat('#8b5e34'), mat('#8b5e34'), mat('#8b5e34'), mat('#8b5e34'), new THREE.MeshLambertMaterial({ map: tex }), new THREE.MeshLambertMaterial({ map: tex })]);
-    board.position.y = 2.3; g.add(board); g.position.set(x, y, z); g.lookAt(CEN.x, y, CEN.z);
-    W.scene.add(g); W.signs.push({ x, z, ch, g });
-    for (let j = 0; j < (SPAR ? 3 : 6); j++) { const s = new THREE.Sprite(fogMat); const d = 4 + j * 2.2, sp = (Math.random() - .5) * 8; s.position.set(x + Math.sin(r) * d + Math.cos(r) * sp, y + 2 + Math.random() * 3, z + Math.cos(r) * d - Math.sin(r) * sp); s.scale.set(10, 7, 1); W.scene.add(s); W.fog.push({ s, b: s.position.clone(), p: Math.random() * 6 }); }
-    gi++;
-  });
-  for (let a = 0; a < 360; a += SPAR ? 14 : 8) { const r = a * Math.PI / 180, R = 58 + Math.random() * 6, x = CEN.x + Math.sin(r) * R, z = CEN.z + Math.cos(r) * R; const s = new THREE.Sprite(fogMat); s.position.set(x, H(x, z) * .5 + 3 + Math.random() * 4, z); s.scale.set(22, 12, 1); W.scene.add(s); W.fog.push({ s, b: s.position.clone(), p: Math.random() * 6 }); }
-
-  // Zielmarke
-  W.mark = new THREE.Mesh(new THREE.ConeGeometry(.45, .9, 4), new THREE.MeshLambertMaterial({ color: '#f2b632', emissive: '#7a4f00' })); W.mark.rotation.x = Math.PI; scene.add(W.mark);
+  if (!SPAR) { const M4 = new THREE.Matrix4(); const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 5, 4), new THREE.MeshLambertMaterial({ color: '#ffffff' }), 500); let n = 0; const cc = ['#ffd84d', '#ff7aa8', '#ffffff', '#b28dff', '#ff9f43'].map(x => new THREE.Color(x)); for (let i = 0; i < 1500 && n < 500; i++) { const x = (Math.random() - .5) * 100, z = (Math.random() - .5) * 100; if (Math.hypot(x - CEN.x, z - CEN.z) > 48 || Math.abs(x - RIVER(z)) < 5 || pathDist(x, z) < 1.4 || colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r)) continue; M4.makeTranslation(x, H(x, z) + .12, z); fl.setMatrixAt(n, M4); fl.setColorAt(n, cc[n % 5]); n++; } fl.count = n; scene.add(fl); }
+  makeNPCs();
 }
+function refreshPortals() { for (const p of W.portals) { if (p.home) continue; const o = chOpen(p.ch); p.gate.g.visible = o; p.fogs.forEach(s => { s.visible = !o; }); } }
 
 function roofGeo(w, d, h) { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.lineTo(-w / 2, 0); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return g; }
 function chalet(x, z, rot, sign) {
@@ -334,8 +426,183 @@ function buildWorkshop() {
   g.add(mesh(new THREE.CylinderGeometry(.22, .22, .1, 12), '#c8743a', .3, 1.12, .2));
   const um = new THREE.Group(); for (let i = 0; i < 2; i++) { um.add(mesh(new THREE.CylinderGeometry(.04, .04, 2.6, 5), '#4d3320', 0, 1.3, 0)); }
   const can = mesh(new THREE.ConeGeometry(1.6, .8, 8), '#c0392b', 0, 2.7, 0); um.add(can); um.position.set(1.2, 0, -.6); g.add(um);
-  g.position.set(x, y, z); g.rotation.y = .4; W.scene.add(g); colliders.push({ x, z, r: 1.4 });
+  g.position.set(x, y, z); g.rotation.y = .4; W.world.add(g); colliders.push({ x, z, r: 1.4 });
 }
+
+/* =================== Gebiete der anderen Kapitel =================== */
+function regH(R) {
+  const sd = R.seed, amp = R.amp;
+  return (x, z) => {
+    const r = Math.hypot(x, z);
+    let h = amp * (.7 * Math.sin(x * .09 + sd) * Math.cos(z * .08 + sd * .7) + .4 * Math.sin(x * .21 + 1 + sd) * Math.sin(z * .17 - sd));
+    h *= smooth(7, 16, Math.hypot(x, z + 20)) * (.35 + .65 * smooth(2, 8, Math.abs(x)));
+    const m = smooth(42, 82, r); h += m * m * 38 + m * (6 * Math.sin(x * .13 + sd) + 5 * Math.cos(z * .11 - sd));
+    if (R.water) h += .6;
+    if (R.water === 'meer') h -= 3.6 * smooth(15, 23, x) * (1 - m);
+    if (R.water === 'schlucht') h -= 3.4 * smooth(4.6, 2.2, Math.abs(z + 3.5)) * (1 - m * .8);
+    return h;
+  };
+}
+function dieTex(n) {
+  const P = { 1: [[2, 2]], 2: [[1, 1], [3, 3]], 3: [[1, 1], [2, 2], [3, 3]], 4: [[1, 1], [3, 1], [1, 3], [3, 3]], 5: [[1, 1], [3, 1], [2, 2], [1, 3], [3, 3]], 6: [[1, 1], [3, 1], [1, 2], [3, 2], [1, 3], [3, 3]] }[n];
+  return canvasTex(128, 128, (g, w) => { g.fillStyle = '#fff8e8'; g.fillRect(0, 0, w, w); g.strokeStyle = '#c9b79c'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, w - 6); g.fillStyle = n === 1 ? '#c0392b' : '#2a1a05'; for (const [a, b] of P) { g.beginPath(); g.arc(a * 32, b * 32, n === 1 ? 16 : 11, 0, 7); g.fill(); } });
+}
+let DIE_MATS = null;
+const dieMats = () => DIE_MATS || (DIE_MATS = [3, 4, 1, 6, 2, 5].map(n => texMat(dieTex(n))));
+function signTex(t, bg, fg, w) { return canvasTex(w || 256, 128, (g, W2, h) => { g.fillStyle = bg; g.fillRect(0, 0, W2, h); g.fillStyle = fg; g.font = '700 84px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, W2 / 2, h / 2 + 4); }); }
+function stall(x, z, rot, c1, c2) {
+  const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(3, .9, 1.4), '#8b5e34', 0, .45, 0));
+  for (const sx of [-1.4, 1.4]) for (const sz of [-.6, .6]) g.add(mesh(new THREE.BoxGeometry(.12, 2.6, .12), '#6b4423', sx, 1.3, sz));
+  const aw = new THREE.Mesh(new THREE.BoxGeometry(3.4, .15, 1.9), texMat(stripeTex(c1, c2, 2))); aw.position.y = 2.65; aw.rotation.x = -.12; aw.castShadow = !SPAR; g.add(aw);
+  for (let i = 0; i < 5; i++) g.add(mesh(new THREE.SphereGeometry(.17, 6, 5), Z.pick(['#e53e3e', '#f6e05e', '#68d391', '#f6ad55', '#9f7aea']), -1.1 + i * .55, 1.05, .2));
+  g.position.set(x, H(x, z), z); g.rotation.y = rot; W.world.add(g); colliders.push({ x, z, r: 1.8 });
+}
+function tent(x, z, c1, c2) { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.ConeGeometry(3, 4.5, 16, 1, true), new THREE.MeshLambertMaterial({ map: stripeTex(c1, c2, 3), side: THREE.DoubleSide })); c.position.y = 2.25; c.castShadow = !SPAR; g.add(c); g.add(mesh(new THREE.SphereGeometry(.25, 8, 6), '#f6e05e', 0, 4.6, 0)); g.position.set(x, H(x, z), z); W.world.add(g); colliders.push({ x, z, r: 2.8 }); }
+/* Wahrzeichen: werden am Platz (0, -22) gebaut und bekommen eine Animation */
+const LM = {
+  stumpf(g) {
+    g.add(mesh(new THREE.CylinderGeometry(4.2, 4.8, 2.4, 24), '#7a5230', 0, 1.2, 0));
+    const top = new THREE.Group(); top.position.y = 2.4; g.add(top); const cols = ['#f2b632', '#e8833a', '#c0392b', '#8e44ad', '#2980b9', '#27ae60', '#f1c40f', '#d35400'];
+    for (let i = 0; i < 8; i++) top.add(mesh(new THREE.CylinderGeometry(4, 4, .35, 10, 1, false, i * Math.PI / 4 + .03, Math.PI / 4 - .06), cols[i], 0, .18, 0));
+    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; const r = mesh(new THREE.BoxGeometry(2.6, .6, .8), '#6b4628', Math.cos(a) * 4.8, .25, Math.sin(a) * 4.8); r.rotation.y = -a; g.add(r); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.3 + .4; g.add(mesh(new THREE.SphereGeometry(.5, 8, 6), '#c0392b', Math.cos(a) * 6.5, .3, Math.sin(a) * 6.5 + 2)); }
+    colliders.push({ x: 0, z: -22, r: 5.4 });
+    return (dt, T, done) => top.children.forEach((s, i) => { s.position.y = .18 + (done ? Math.max(0, Math.sin(T * 2 + i * .8)) * .6 : 0); });
+  },
+  karte(g) {
+    g.add(mesh(new THREE.BoxGeometry(5.5, 3, 5.5), '#a39c8e', 0, 1.5, 0)); g.add(mesh(new THREE.BoxGeometry(4.2, 12, 4.2), '#d9cbb0', 0, 9, 0));
+    g.add(mesh(new THREE.BoxGeometry(5.2, .5, 5.2), '#a39c8e', 0, 15.2, 0)); const rf = mesh(new THREE.ConeGeometry(3.7, 5, 4), '#2b6cb0', 0, 17.9, 0); rf.rotation.y = Math.PI / 4; g.add(rf);
+    g.add(mesh(new THREE.CylinderGeometry(.06, .06, 3, 5), '#4a5568', 0, 21.5, 0)); const flag = mesh(new THREE.BoxGeometry(1.6, 1, .05), '#f2b632', .8, 22.4, 0); g.add(flag);
+    for (let i = 0; i < 4; i++) { const w = mesh(new THREE.BoxGeometry(.9, 1.4, .1), '#3a5068', Math.sin(i * Math.PI / 2) * 2.12, 11, Math.cos(i * Math.PI / 2) * 2.12); w.rotation.y = i * Math.PI / 2; g.add(w); }
+    const gt = canvasTex(512, 512, (c, w) => { c.fillStyle = '#efe2c4'; c.fillRect(0, 0, w, w); c.strokeStyle = 'rgba(90,61,7,.35)'; c.lineWidth = 3; for (let i = 0; i <= 10; i++) { c.beginPath(); c.moveTo(40 + i * 44, 20); c.lineTo(40 + i * 44, 480); c.stroke(); c.beginPath(); c.moveTo(40, 480 - i * 44 - 20 + 20); c.lineTo(480, 480 - i * 44); c.stroke(); } c.strokeStyle = '#5a3d07'; c.lineWidth = 7; c.beginPath(); c.moveTo(40, 10); c.lineTo(40, 480); c.lineTo(500, 480); c.stroke(); c.fillStyle = '#5a3d07'; c.font = '700 26px Fredoka,sans-serif'; c.textAlign = 'center'; for (let i = 0; i <= 10; i += 2) { c.fillText(i, 40 + i * 44, 506); if (i) c.fillText(i, 20, 488 - i * 44); } c.fillStyle = '#c0392b'; c.beginPath(); c.arc(40 + 6 * 44, 480 - 4 * 44, 12, 0, 7); c.fill(); c.fillText('P(6|4)', 40 + 6 * 44 + 50, 480 - 4 * 44 - 18); });
+    const plaza = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), texMat(gt)); plaza.rotation.x = -Math.PI / 2; plaza.position.set(0, .06, 10); plaza.receiveShadow = true; g.add(plaza);
+    colliders.push({ x: 0, z: -22, r: 3.8 });
+    return (dt, T, done) => { flag.rotation.y = Math.sin(T * 3) * .3; rf.material = done ? mat('#f2b632', { emissive: '#5a3d07' }) : mat('#2b6cb0'); };
+  },
+  hafen(g) {
+    g.add(mesh(new THREE.BoxGeometry(9, 4, 6), '#a0522d', 0, 2, 0)); const rf = mesh(roofGeo(10, 7, 2.6), '#6e3b24', 0, 4, 0); g.add(rf);
+    g.add(mesh(new THREE.BoxGeometry(2.4, 2.8, .2), '#5b3520', 0, 1.4, 3.05)); const sg = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), texMat(signTex('Lagerhaus', '#fff3d6', '#5d3a1c', 512))); sg.position.set(0, 3.4, 3.06); g.add(sg);
+    for (let i = 0; i < 6; i++) g.add(mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), i % 2 ? '#b7791f' : '#975a16', 5.5 + (i % 3) * 1.25, .6 + Math.floor(i / 3) * 1.2, 1.5));
+    colliders.push({ x: 0, z: -22, r: 5.5 }, { x: 6.8, z: -20.5, r: 2 });
+    const lx = 21, lz = -15, ly = REG.waterY; const lh = new THREE.Group(); lh.position.set(lx, ly, lz); W.world.add(lh);
+    lh.add(mesh(new THREE.CylinderGeometry(3, 3.4, 1.6, 16), '#8f918a', 0, .8, 0));
+    for (let i = 0; i < 5; i++) lh.add(mesh(new THREE.CylinderGeometry(1.5 - i * .12, 1.6 - i * .12, 2, 16), i % 2 ? '#c0392b' : '#fff8e8', 0, 2.6 + i * 2, 0));
+    const lamp = mesh(new THREE.SphereGeometry(.8, 12, 10), '#fff3a0', 0, 12.6, 0, { emissive: '#5a4a10' }); lh.add(lamp); lh.add(mesh(new THREE.ConeGeometry(1.3, 1.4, 12), '#2d3748', 0, 13.9, 0));
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.4, 12, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide })); beam.rotation.z = Math.PI / 2; beam.position.x = 6; const bg = new THREE.Group(); bg.position.y = 12.6; bg.add(beam); lh.add(bg);
+    const pier = new THREE.Group(); pier.position.set(0, REG.waterY + .9, 3); W.world.add(pier);
+    for (let i = 0; i < 14; i++) pier.add(mesh(new THREE.BoxGeometry(1, .15, 2.4), '#8b5e34', 14 + i, 0, 0)); for (let i = 0; i < 8; i++) for (const s of [-1, 1]) pier.add(mesh(new THREE.CylinderGeometry(.12, .12, 2.4, 6), '#6b4423', 14 + i * 2, -.9, s * 1.1));
+    const boats = [[25, 7, .3, '#c0392b'], [27, -3, -.4, '#2b6cb0'], [30, 12, 1, '#f2b632']].map(([x, z, r, c]) => { const b = new THREE.Group(); b.add(mesh(new THREE.BoxGeometry(3.6, .8, 1.5), c, 0, 0, 0)); b.add(mesh(new THREE.BoxGeometry(3.4, .2, 1.3), '#8b5e34', 0, .35, 0)); b.add(mesh(new THREE.CylinderGeometry(.06, .06, 3, 5), '#6b4423', 0, 1.8, 0)); const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2), mat('#fff8e8', { side: THREE.DoubleSide })); sail.position.set(.65, 2, 0); b.add(sail); b.position.set(x, REG.waterY + .25, z); b.rotation.y = r; W.world.add(b); return b; });
+    return (dt, T, done) => { boats.forEach((b, i) => { b.position.y = REG.waterY + .25 + Math.sin(T * 1.5 + i) * .12; b.rotation.z = Math.sin(T + i) * .06; }); bg.visible = done; if (done) bg.rotation.y = T * .8; lamp.material = done ? mat('#fff3a0', { emissive: '#e6c200' }) : mat('#fff3a0', { emissive: '#5a4a10' }); };
+  },
+  strasse(g) {
+    [[-15, 0, 0], [-9, 0, 0], [-3.2, 0, 0], [3.2, 0, 0], [9, 0, 0], [15, 0, 0]].forEach(([x, z], i) => stall(x, -22 + z + (i % 2) * 1.5, 0, ['#c0392b', '#2b6cb0', '#2f855a', '#d69e2e', '#805ad5', '#dd6b20'][i], '#fff8e8'));
+    const sc = new THREE.Group(); sc.position.set(0, 0, 9); g.add(sc);
+    sc.add(mesh(new THREE.CylinderGeometry(.9, 1.2, .5, 12), '#7d7f78', 0, .25, 0)); sc.add(mesh(new THREE.CylinderGeometry(.18, .22, 4, 8), '#b7791f', 0, 2.2, 0));
+    const beam = new THREE.Group(); beam.position.y = 4.2; sc.add(beam); beam.add(mesh(new THREE.BoxGeometry(5.6, .22, .22), '#d69e2e', 0, 0, 0));
+    const pans = [-1, 1].map(s => { const p = new THREE.Group(); p.position.x = s * 2.7; beam.add(p); for (const a of [0, 2.1, 4.2]) { const c = mesh(new THREE.CylinderGeometry(.02, .02, 1.6, 4), '#4a5568', Math.cos(a) * .35, -.8, Math.sin(a) * .35); p.add(c); } p.add(mesh(new THREE.CylinderGeometry(.75, .5, .2, 14), '#d69e2e', 0, -1.6, 0)); p.add(mesh(new THREE.BoxGeometry(.5, .4, .5), s < 0 ? '#c0392b' : '#f2b632', 0, -1.3, 0)); return p; });
+    colliders.push({ x: 0, z: -13, r: 1.4 });
+    return (dt, T, done) => { beam.rotation.z = done ? 0 : Math.sin(T * .9) * .22; pans.forEach(p => { p.rotation.z = -beam.rotation.z; }); };
+  },
+  formen(g) {
+    const arch = mesh(roofGeo(9, 1.8, 8), '#9aa0a6', 0, 0, 0); g.add(arch); const hole = mesh(roofGeo(4.5, 1.9, 4), '#4a5568', 0, 0, .05); g.add(hole);
+    const shapes = [[new THREE.ConeGeometry(2.6, 4, 4), -9, 2, '#a0a4ab'], [new THREE.BoxGeometry(3, 3, 3), 9, 1.5, '#8f939a'], [new THREE.CylinderGeometry(1.4, 1.4, 4.5, 6), -12, 2.25, '#b1b5bb'], [new THREE.OctahedronGeometry(1.8, 0), 12, 2.6, '#9aa0a6'], [new THREE.DodecahedronGeometry(1.6, 0), 5, 1.4, '#8f939a']];
+    shapes.forEach(([geo, x, y, c]) => { const m = mesh(geo, c, x, y, 3); m.rotation.y = Math.random() * 3; g.add(m); colliders.push({ x, z: -19, r: 2.4 }); });
+    const crys = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const c = mesh(new THREE.OctahedronGeometry(.6, 0), '#b28dff', Math.cos(a) * 15, 1.2, Math.sin(a) * 6 + 6, { emissive: '#3c1e78' }); c.scale.y = 1.8; g.add(c); crys.push(c); }
+    colliders.push({ x: -3.2, z: -22, r: 1.6 }, { x: 3.2, z: -22, r: 1.6 });
+    return (dt, T, done) => crys.forEach((c, i) => { c.rotation.y = T * (done ? 2 : .4) + i; c.position.y = 1.2 + (done ? Math.sin(T * 2 + i) * .4 : 0); });
+  },
+  bau(g) {
+    const crane = new THREE.Group(); crane.position.set(7, 0, -2); g.add(crane);
+    crane.add(mesh(new THREE.BoxGeometry(2, .6, 2), '#4a5568', 0, .3, 0)); for (let i = 0; i < 7; i++) crane.add(mesh(new THREE.BoxGeometry(.7, 2, .7), '#f6ad55', 0, 1.6 + i * 2, 0));
+    const jib = new THREE.Group(); jib.position.y = 15; crane.add(jib); jib.add(mesh(new THREE.BoxGeometry(14, .5, .5), '#f6ad55', 3, 0, 0)); jib.add(mesh(new THREE.BoxGeometry(2, 1.2, 1.2), '#4a5568', -3.5, -.3, 0));
+    const hook = new THREE.Group(); hook.position.x = 8; jib.add(hook); const rope = mesh(new THREE.CylinderGeometry(.03, .03, 6, 4), '#2d3748', 0, -3, 0); hook.add(rope); hook.add(mesh(new THREE.BoxGeometry(1.4, 1, 1.4), '#c0392b', 0, -6.4, 0));
+    const blocks = [['#c0392b', 3, 1, 2], ['#2b6cb0', 2, 2, 2], ['#2f855a', 2, 1, 3], ['#d69e2e', 1, 3, 1]]; let bx = -10;
+    blocks.forEach(([c, w, h2, d]) => { g.add(mesh(new THREE.BoxGeometry(w, h2, d), c, bx, h2 / 2, 4)); bx += w + 1; });
+    const fr = new THREE.Group(); fr.position.set(-5, 0, -3); g.add(fr); fr.add(mesh(new THREE.BoxGeometry(6, 2.4, 4.5), '#d9cbb0', 0, 1.2, 0));
+    for (const sx of [-3, 3]) for (const sz of [-2.2, 2.2]) fr.add(mesh(new THREE.BoxGeometry(.15, 5.5, .15), '#8b5e34', sx, 2.75, sz)); for (const yy of [2.6, 4.5]) fr.add(mesh(new THREE.BoxGeometry(6.3, .12, 4.6), '#8b5e34', 0, yy, 0));
+    colliders.push({ x: 7, z: -24, r: 1.6 }, { x: -5, z: -25, r: 3.6 }, { x: -7, z: -18, r: 2 }, { x: -3, z: -18, r: 1.6 });
+    return (dt, T, done) => { jib.rotation.y = T * (done ? .5 : .12); hook.position.y = Math.sin(T * .8) * .8; };
+  },
+  markt(g) {
+    const f = new THREE.Group(); f.position.z = 8; g.add(f);
+    f.add(mesh(new THREE.CylinderGeometry(3.2, 3.4, .8, 24), '#a39c8e', 0, .4, 0)); const wat = mesh(new THREE.CylinderGeometry(2.9, 2.9, .1, 24), '#4aa6dc', 0, .75, 0, { emissive: '#0d3550' }); f.add(wat);
+    f.add(mesh(new THREE.CylinderGeometry(.35, .5, 2.6, 10), '#a39c8e', 0, 1.6, 0)); f.add(mesh(new THREE.CylinderGeometry(1.2, .5, .45, 14), '#a39c8e', 0, 2.9, 0));
+    const jet = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#9fdcff', transparent: true, opacity: .8, depthWrite: false })); jet.position.y = 3.6; jet.scale.set(2, 2.4, 1); f.add(jet);
+    [[-12, -2, .4, '#c53030'], [12, -2, -.4, '#2f855a'], [-15, 6, 1.2, '#d69e2e'], [15, 6, -1.2, '#805ad5'], [-6, -4, 0, '#2b6cb0'], [6, -4, 0, '#dd6b20']].forEach(([x, z, r, c]) => stall(x, -22 + z, r, c, '#fff8e8'));
+    const flags = []; for (const sx of [-4, 4]) { g.add(mesh(new THREE.CylinderGeometry(.08, .08, 6, 5), '#4a5568', sx, 3, 8)); const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.2), new THREE.MeshLambertMaterial({ map: signTex('%', '#f2b632', '#5d3a1c'), side: THREE.DoubleSide })); fl.position.set(sx + .9, 5.3, 8); g.add(fl); flags.push(fl); colliders.push({ x: sx, z: -14, r: .4 }); }
+    colliders.push({ x: 0, z: -14, r: 3.5 });
+    return (dt, T, done) => { jet.scale.y = 2.4 + Math.sin(T * 6) * .3 + (done ? 1.6 : 0); jet.position.y = 3.6 + (done ? .8 : 0); flags.forEach((fl, i) => { fl.rotation.y = Math.sin(T * 2 + i) * .3; }); };
+  },
+  raetsel(g) {
+    g.add(mesh(new THREE.CylinderGeometry(3.2, 3.6, 10, 12), '#c9b79c', 0, 5, 0)); g.add(mesh(new THREE.ConeGeometry(4, 4, 12), '#553c9a', 0, 12, 0));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; const w = mesh(new THREE.BoxGeometry(.9, 1.4, .1), '#3a5068', Math.sin(a) * 3.25, 6.5, Math.cos(a) * 3.25); w.rotation.y = a; g.add(w); }
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), texMat(signTex('Bibliothek', '#fff3d6', '#553c9a', 512))); sg.position.set(0, 3, 3.62); g.add(sg); g.add(mesh(new THREE.BoxGeometry(1.6, 2.4, .2), '#5b3520', 0, 1.2, 3.55));
+    const plates = []; [['+', -2.6, 3.3], ['−', 2.6, 3.3], ['·', -2.6, -10.5], [':', 2.6, -10.5]].forEach(([t, x, z]) => { const p = new THREE.Group(); p.position.set(x, H(x, z), z); p.add(mesh(new THREE.CylinderGeometry(.12, .12, 2.2, 6), '#6b4423', 0, 1.1, 0)); const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, .12), [mat('#8b5e34'), mat('#8b5e34'), mat('#8b5e34'), mat('#8b5e34'), texMat(signTex(t, '#fff3d6', '#553c9a', 128)), texMat(signTex(t, '#fff3d6', '#553c9a', 128))]); b.position.y = 2.6; p.add(b); W.world.add(p); plates.push(b); colliders.push({ x, z, r: .4 }); });
+    colliders.push({ x: 0, z: -22, r: 3.8 });
+    return (dt, T, done) => plates.forEach((b, i) => { b.rotation.y = done ? T * 2 + i : Math.sin(T + i) * .3; });
+  },
+  wuerfel(g) {
+    const big = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 5), dieMats()); big.castShadow = !SPAR; big.position.y = 2.5; g.add(big);
+    const small = []; [[-8, 3, 1.4], [8, 2, 1.8], [-11, -4, 1.2], [11, -5, 1.6], [4, 7, 1]].forEach(([x, z, s]) => { const d = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), dieMats()); d.position.set(x, s / 2, z); d.rotation.y = Math.random() * 3; d.castShadow = !SPAR; g.add(d); small.push(d); colliders.push({ x, z: -22 + z, r: s * .8 }); });
+    const plan = [[3, 1, 2], [2, 0, 1], [1, 2, 1]]; const tw = new THREE.Group(); tw.position.set(-7, 0, 9); g.add(tw);
+    plan.forEach((row, r) => row.forEach((n, c) => { for (let k = 0; k < n; k++) tw.add(mesh(new THREE.BoxGeometry(.95, .95, .95), ['#f2b632', '#5fc9ff', '#ff7aa8'][(r + c + k) % 3], c * 1, .5 + k, r * 1 - 1)); }));
+    colliders.push({ x: -6, z: -13, r: 2.2 }, { x: 0, z: -22, r: 3.8 });
+    const sh = new THREE.Group(); sh.position.set(8, 0, 9); g.add(sh); sh.add(mesh(new THREE.BoxGeometry(5, 3, 4), '#c9a26b', 0, 1.5, 0)); const rf = mesh(roofGeo(5.6, 4.6, 1.6), '#9c4221', 0, 3, 0); rf.rotation.y = Math.PI / 2; sh.add(rf); colliders.push({ x: 8, z: -13, r: 3 });
+    return (dt, T, done) => { big.rotation.y = T * (done ? .9 : .15); big.position.y = 2.5 + (done ? Math.abs(Math.sin(T * 2)) * .8 : 0); };
+  },
+  jahrmarkt(g) {
+    for (const s of [-1, 1]) { const l = mesh(new THREE.BoxGeometry(.4, 9.5, .4), '#4a5568', 0, 4.6, s * 1.4); l.rotation.x = s * .12; g.add(l); }
+    const wheel = new THREE.Group(); wheel.position.y = 9; g.add(wheel); wheel.add(mesh(new THREE.TorusGeometry(6.5, .18, 6, 40), '#e53e3e', 0, 0, 0)); wheel.add(mesh(new THREE.TorusGeometry(2, .15, 6, 20), '#f6e05e', 0, 0, 0));
+    const gond = []; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; const sp = mesh(new THREE.BoxGeometry(6.5, .1, .1), '#cbd5e0', Math.cos(a) * 3.25, Math.sin(a) * 3.25, 0); sp.rotation.z = a; wheel.add(sp); const gd = new THREE.Group(); gd.position.set(Math.cos(a) * 6.5, Math.sin(a) * 6.5, 0); gd.add(mesh(new THREE.BoxGeometry(1.1, 1, 1.1), ['#f2b632', '#5fc9ff', '#ff7aa8', '#6ee08f', '#b28dff'][i % 5], 0, -.7, 0)); wheel.add(gd); gond.push(gd); }
+    const car = new THREE.Group(); car.position.set(12, 0, 6); g.add(car); car.add(mesh(new THREE.CylinderGeometry(4, 4, .5, 24), '#c53030', 0, .25, 0)); car.add(mesh(new THREE.CylinderGeometry(.3, .3, 4, 8), '#f6e05e', 0, 2.3, 0));
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2, 24), texMat(stripeTex('#c53030', '#fff8e8', 6))); roof.position.y = 5; car.add(roof);
+    const rot = new THREE.Group(); car.add(rot); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; rot.add(mesh(new THREE.CylinderGeometry(.05, .05, 3.8, 4), '#f6e05e', Math.cos(a) * 3, 2.3, Math.sin(a) * 3)); rot.add(mesh(new THREE.BoxGeometry(.4, .6, 1.2), ['#fff8e8', '#2b6cb0', '#f6ad55'][i % 3], Math.cos(a) * 3, 1.6, Math.sin(a) * 3).rotateY(-a)); }
+    tent(-12, -16, '#805ad5', '#fff8e8'); tent(-17, -24, '#2f855a', '#f6e05e');
+    colliders.push({ x: 0, z: -22, r: 2.4 }, { x: 12, z: -16, r: 4.3 });
+    return (dt, T, done) => { wheel.rotation.z += dt * (done ? .5 : .12); gond.forEach(gd => { gd.rotation.z = -wheel.rotation.z; }); rot.rotation.y += dt * (done ? 1.4 : .4); roof.rotation.y = rot.rotation.y; };
+  }
+};
+function buildRegion(ch) {
+  clearWorld(); const R = REGIONS[ch];
+  REG = { id: ch, R, H: regH(R), rad: 41, home: { x: 0, z: 0 }, lm: { x: 0, z: -22 }, bossPos: { x: 0, z: -10 }, waterY: R.water ? -1.4 : null,
+    bridge: R.water === 'schlucht' ? { axis: 'z', c: 0, a0: -9, a1: 2, y: .45, w: 1.7 } : null };
+  REG.blocked = (x, z) => (Math.hypot(x, z) > 41.5 && !(Math.abs(x) < 2.5 && z > 0 && z < 41)) || (REG.waterY != null && H(x, z) < REG.waterY + .25 && !onBridge(x, z));
+  PATHS = [[[0, 37], [0, 0]], [[0, 0], [0, -15]], ...qOf(ch).map(q => [[0, 0], q.spot]), [[0, 26], [5, 22]]];
+  const sky = new THREE.Color(R.sky); setSky(new THREE.Color(R.sky).lerp(new THREE.Color('#5aa9e6'), .55).getStyle(), R.sky, R.sky);
+  const [gh, gs, gl] = R.grass;
+  makeGround(220, SPAR ? 110 : 160, (c, x, y, z) => {
+    const n = Math.sin(x * .7 + R.seed) * Math.cos(z * .6) * .5 + Math.sin(x * 2.1 + z * 1.3) * .5;
+    c.setHSL(gh + n * .02, gs, gl + n * .035);
+    const pd = pathDist(x, z); if (pd < 1.7) c.lerp(PATHC, smooth(1.7, .8, pd));
+    if (REG.waterY != null && y < REG.waterY + 1.1) c.lerp(SANDC, smooth(REG.waterY + 1.1, REG.waterY + .4, y));
+    if (y > 6) c.lerp(ROCKC, smooth(6, 14, y));
+    if (y > 22) c.lerp(SNOWC, smooth(22, 28, y + n * 3));
+  });
+  if (REG.waterY != null) { W.water = new THREE.Mesh(new THREE.PlaneGeometry(220, 220).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#3d9bd6', transparent: true, opacity: .85, emissive: '#0d3550' })); W.water.position.y = REG.waterY; W.world.add(W.water); }
+  if (REG.bridge) bridgeMesh(REG.bridge);
+  // Wahrzeichen
+  const lg = new THREE.Group(); lg.position.set(0, H(0, -22) - .1, -22); W.world.add(lg); W.lmAnim = LM[R.lm](lg);
+  // Tor zurück ins Tal
+  const hg = gate('#f2b632', 'Zurück ins Tal'); hg.g.position.set(0, H(0, 40), 40); W.world.add(hg.g);
+  W.portals.push({ x: 0, z: 39, ch: '6.5', home: true, gate: hg, fogs: [] });
+  // Bäume
+  const trees = []; let tries = 0; const want = SPAR ? 130 : 260;
+  while (trees.length < want && tries++ < 9000) {
+    const x = (Math.random() - .5) * 200, z = (Math.random() - .5) * 200, r = Math.hypot(x, z);
+    if (r < 24 && Math.random() < .85) continue; if (r < 17 || pathDist(x, z) < 4.5 || Math.hypot(x, z + 22) < 14 || Math.hypot(x, z - 38) < 7) continue;
+    const y = H(x, z); if (y > 22 || (REG.waterY != null && y < REG.waterY + (R.tree === 'palme' ? .7 : 1.4))) continue;
+    if (colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 2)) continue;
+    if (R.tree === 'palme' && REG.waterY != null && y > REG.waterY + 3.5 && Math.random() < .6) continue;
+    trees.push([x, y, z, .7 + Math.random() * .8]);
+  }
+  trees.forEach(([x, , z, s]) => { if (Math.hypot(x, z) < 44) colliders.push({ x, z, r: .55 * s }); });
+  const TC = { '6.1': ['#c46a2b', '#d9a22b'], '6.11': ['#3fae5a', '#6cc070'], '6.4': ['#4b8a3a', '#6aa84f'] }[ch] || (R.tree === 'palme' ? ['#3c9a4a', '#58b35e'] : R.tree === 'laub' ? ['#3f8a46', '#5aa152'] : ['#2f6b3d', '#3a7d47']);
+  treesMeshes(trees, R.tree, TC);
+  // Steine
+  for (let i = 0; i < (SPAR ? 25 : (R.rocks || 45)); i++) { const a = Math.random() * 6.28, r = 18 + Math.random() * 24, x = Math.cos(a) * r, z = Math.sin(a) * r; if (pathDist(x, z) < 2.5 || Math.hypot(x, z + 22) < 9 || Math.hypot(x, z - 38) < 5 || (REG.waterY != null && H(x, z) < REG.waterY + .6)) continue; const s = .4 + Math.random() * (R.rocks ? 1.6 : 1.1); const m = mesh(R.rocks && i % 3 === 0 ? new THREE.ConeGeometry(s, s * 2, 4) : new THREE.DodecahedronGeometry(s, 0), '#8f918a', x, H(x, z) + s * .3, z); m.rotation.set(Math.random() * .4, Math.random() * 3, 0); W.world.add(m); if (s > 1) colliders.push({ x, z, r: s * .8 }); }
+  makeNPCs();
+}
+function buildRegionFor(ch) { if (ch === '6.5') buildValley(); else buildRegion(ch); }
 
 /* =================== Figuren =================== */
 const LOOKS = [['#2b6cb0', '#c8743a'], ['#2f855a', '#f2b632'], ['#9b2c2c', '#2b6cb0'], ['#6b46c1', '#f6ad55'], ['#d53f8c', '#2c7a7b'], ['#1a202c', '#e53e3e'], ['#dd6b20', '#2f855a'], ['#319795', '#9b2c2c']];
@@ -370,15 +637,19 @@ function makePlayer() {
   if (player) W.scene.remove(player.g);
   player = figure({ coat: L[0], hatC: L[1], pack: '#8b5e34', hair: '#5a3a22' }); W.scene.add(player.g);
 }
+const TIKKA = { coat: '#6b46c1', hatC: '#3a2a18', hat: 'zylinder', glasses: true, hair: '#d9d4cc', apron: '#c8743a' };
 function makeNPCs() {
-  const defs = {
-    tikka: { name: 'Meisterin Tikka', x: -4.6, z: 13.3, o: { coat: '#6b46c1', hatC: '#3a2a18', hat: 'zylinder', glasses: true, hair: '#d9d4cc', apron: '#c8743a' } },
+  let defs;
+  if (REG.id === '6.5') defs = {
+    tikka: { name: 'Meisterin Tikka', x: -4.6, z: 13.3, o: TIKKA },
     mahlstein: { name: 'Müller Mahlstein', x: MILL.x - 5.2, z: MILL.z + 1.5, o: { coat: '#e8e2d4', hatC: '#9a8b6e', beard: '#f0ece4', pants: '#7a5a3a' } },
     broesmeli: { name: 'Bäckerin Brösmeli', x: -19.2, z: 13.7, o: { coat: '#f6e7c8', hat: 'baecker', apron: '#ffffff', hair: '#8a3b12', pants: '#c0392b' } },
     schaetzli: { name: 'Brückenwart Schätzli', x: RIVER(10), z: 10.9, o: { coat: '#2c7a7b', hat: 'muetze', hatC: '#c0392b', beard: '#7a5a3a' } }
   };
+  else { defs = { tikka: { name: 'Meisterin Tikka', x: 5, z: 22, o: TIKKA } }; for (const q of qOf(REG.id)) defs[q.npc] = { name: q.name, x: q.spot[0], z: q.spot[1], o: q.o }; }
   for (const id in defs) {
-    const d = defs[id]; const f = figure(d.o); f.g.position.set(d.x, groundY(d.x, d.z), d.z); W.scene.add(f.g);
+    const d = defs[id]; const f = figure(d.o); f.g.position.set(d.x, groundY(d.x, d.z), d.z); W.world.add(f.g);
+    if (REG.id !== '6.5') { f.g.rotation.y = Math.atan2(-d.x, -d.z + 6); f.g.userData.r0 = f.g.rotation.y; }
     const lb = label(d.name, '#ffe39a', .85); lb.position.y = 3.15; f.g.add(lb);
     const mk = markerSprite('!', '#f2b632'); mk.position.y = 3.9; f.g.add(mk);
     NPC[id] = { id, name: d.name, x: d.x, z: d.z, f, mk, lb };
@@ -389,12 +660,13 @@ function makeNPCs() {
 const wisps = []; let wispTimer = 0;
 const WCOL = ['#ff7aa8', '#ffd84d', '#6ee08f', '#5fc9ff', '#b28dff', '#ff9f43'];
 function wispSpot() {
+  const C = REG.home;
   for (let i = 0; i < 200; i++) {
-    const a = Math.random() * 6.28, r = 10 + Math.random() * 34, x = CEN.x + Math.cos(a) * r, z = CEN.z + Math.sin(a) * r;
-    if (Math.abs(x - RIVER(z)) < 6 || colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 2) || Math.hypot(x - P.x, z - P.z) < 12) continue;
+    const a = Math.random() * 6.28, r = 10 + Math.random() * (REG.id === '6.5' ? 34 : 30), x = C.x + Math.cos(a) * r, z = C.z + Math.sin(a) * r;
+    if (REG.blocked(x, z) || (REG.id === '6.5' && Math.abs(x - RIVER(z)) < 6) || colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 2) || Math.hypot(x - P.x, z - P.z) < 12) continue;
     if (Object.values(NPC).some(n => Math.hypot(n.x - x, n.z - z) < 7)) continue; return { x, z };
   }
-  return { x: 30, z: 0 };
+  return { x: C.x + 8, z: C.z };
 }
 function makeWisp(boss) {
   const g = new THREE.Group(); const sc = boss ? 2.3 : 1;
@@ -404,9 +676,9 @@ function makeWisp(boss) {
   const mouth = new THREE.Mesh(new THREE.TorusGeometry(.12, .03, 5, 10, Math.PI), mat('#1d2430')); mouth.position.set(0, -.12, .64); mouth.rotation.z = boss ? 0 : Math.PI; g.add(mouth);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#cfd6db', transparent: true, opacity: .75, depthWrite: false })); halo.scale.set(3.4, 3.4, 1); g.add(halo);
   g.scale.setScalar(sc);
-  const sp = boss ? { x: RIVER(-15) + .5, z: -15 } : wispSpot();
+  const sp = boss ? REG.bossPos : wispSpot();
   const w = { g, core, halo, mouth, x: sp.x, z: sp.z, hx: sp.x, hz: sp.z, tx: sp.x, tz: sp.z, t: Math.random() * 6, boss: !!boss, free: 0, dir: Math.random() * 6 };
-  g.position.set(w.x, groundY(w.x, w.z) + 1.4 * sc, w.z); W.scene.add(g); return w;
+  g.position.set(w.x, groundY(w.x, w.z) + 1.4 * sc, w.z); W.world.add(g); return w;
 }
 function freeWisp(w) {
   w.free = .001; const c = new THREE.Color(Z.pick(WCOL)); w.core.material = w.core.material.clone(); w.core.material.color = c; w.core.material.emissive = c.clone().multiplyScalar(.6); w.halo.material = w.halo.material.clone(); w.halo.material.color = c; w.mouth.rotation.z = 0;
@@ -451,8 +723,7 @@ function bindPointer() {
   addEventListener('resize', () => { W.cam.aspect = innerWidth / innerHeight; W.cam.updateProjectionMatrix(); W.ren.setSize(innerWidth, innerHeight); });
 }
 function blocked(x, z) {
-  if (Math.hypot(x - CEN.x, z - CEN.z) > 49) return true;
-  if (Math.abs(x - RIVER(z)) < 3.4 && !onBridge(x, z)) return true;
+  if (REG.blocked(x, z)) return true;
   for (const c of colliders) if (Math.hypot(c.x - x, c.z - z) < c.r + .45) return true;
   return false;
 }
@@ -463,26 +734,37 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('o
 function hudStats() {
   $('#hName').textContent = store.name || 'Wanderer'; const s = stufe(store.xp), a = stufeXp(s), b = stufeXp(s + 1);
   $('#hLvl').textContent = 'Stufe ' + s + ' · ' + store.xp + ' EP'; $('#hXp').style.width = Math.round((store.xp - a) / (b - a) * 100) + '%';
-  $('#hGears').textContent = gears() + '/3'; $('#hWisp').textContent = store.wisps;
+  const rc = REG ? REG.id : '6.5'; $('#hItemI').textContent = REGIONS[rc].item[0]; $('#hGears').textContent = items(rc) + '/' + qOf(rc).length + (store.bossDone[rc] ? ' ✓' : ''); $('#hWisp').textContent = store.wisps;
 }
 let target = null;
+/* Wohin führt der Weg? Liegt das Ziel in einem anderen Gebiet, zeigt die Marke auf das Tor. */
+function portalTo(ch) { if (REG.id === ch) return null; if (REG.id === '6.5') return W.portals.find(p => p.ch === ch) || null; return W.portals.find(p => p.home) || null; }
+function via(ch, obj) { return REG.id === ch ? obj : portalTo(ch); }
+function gebiet(ch) { return CHAPTERS.find(c => c.id === ch).gebiet; }
 function updateQuest() {
-  const cu = curUnit(); let t1 = '', t2 = '', tg = null;
+  const cu = curUnit(); let t1 = '', t2 = '', tg = null; const here = REG.id;
   const open = QUESTS.filter(q => isUnl(q.unit) && !store.q[q.id]);
   const curQ = open.find(q => q.unit === cu.id);
-  if (!store.intro) { t1 = 'Sprich mit <b>Meisterin Tikka</b>'; tg = NPC.tikka; }
-  else if (store.news && store.news.length) { t1 = '<b>Neues Kapitel!</b> Meisterin Tikka hat Neuigkeiten'; tg = NPC.tikka; }
-  else if (curQ || open.length) { const q = curQ || open[0]; t1 = (q.unit === cu.id ? '<b>Neu ' + q.unit + ':</b> ' : '<b>' + q.unit + ':</b> ') + q.title + ' · ' + NPC[q.npc].name; tg = NPC[q.npc]; }
-  else if (!store.boss && gears() === 3) { t1 = '<b>Bossrätsel:</b> Fordere den Mühlengeist heraus'; tg = boss ? { x: boss.x, z: boss.z } : NPC.mahlstein; }
-  else if (!store.boss) { const nxt = QUESTS.find(q => !isUnl(q.unit)); t1 = 'Befreie Nebelwesen ✨'; t2 = nxt ? 'Kapitel ' + nxt.unit + ' öffnet deine Lehrperson bald.' : ''; tg = nearestWisp(); }
-  else { t1 = '<b>Kapitel 6.5 geschafft!</b> Befreie weitere Nebelwesen'; t2 = 'Neue Gebiete öffnen sich mit den nächsten Kapiteln.'; tg = nearestWisp(); }
-  const sup = supSkills(); if (store.intro && sup.length) t2 = 'Meisterin Tikka übt mit dir: ' + SK[sup[0]].name;
+  const readyB = Object.keys(REGIONS).filter(ch => bossReady(ch));
+  const tikka = NPC.tikka || portalTo('6.5');
+  if (!store.intro) { t1 = 'Sprich mit <b>Meisterin Tikka</b>'; tg = tikka; }
+  else if (store.news && store.news.length) { t1 = '<b>Neues Kapitel!</b> Meisterin Tikka hat Neuigkeiten'; tg = tikka; }
+  else if (curQ || open.length) {
+    const q = curQ || open.find(q => q.ch === here) || open[0];
+    t1 = (q.unit === cu.id ? '<b>Neu ' + q.unit + ':</b> ' : '<b>' + q.unit + ':</b> ') + q.title + ' · ' + (q.name || ({ mahlstein: 'Müller Mahlstein', broesmeli: 'Bäckerin Brösmeli', schaetzli: 'Brückenwart Schätzli' })[q.npc]);
+    if (q.ch !== here) t2 = 'Der Weg führt ' + (here === '6.5' ? 'durch das Tor zum ' + gebiet(q.ch) : 'zurück ins Tal und dann zum ' + gebiet(q.ch)) + '.';
+    tg = via(q.ch, NPC[q.npc]);
+  }
+  else if (readyB.length) { const ch = readyB.includes(here) ? here : readyB.includes(chOf(cu.id)) ? chOf(cu.id) : readyB[0]; t1 = '<b>Meisterprüfung:</b> Fordere den ' + REGIONS[ch].boss + ' heraus'; if (ch !== here) t2 = 'Er wartet im Gebiet ' + gebiet(ch) + '.'; tg = via(ch, boss ? { x: boss.x, z: boss.z, isBoss: true } : NPC[REGIONS[ch].leader]); }
+  else { const nxt = UNITS.find(u => !isUnl(u.id) && chOf(u.id) === chOf(cu.id)); t1 = 'Befreie Nebelwesen ✨'; t2 = nxt ? 'Teil ' + nxt.id + ' öffnet deine Lehrperson bald.' : (store.bossDone[chOf(cu.id)] ? 'Kapitel ' + chOf(cu.id) + ' geschafft! Neue Wege öffnen sich mit den nächsten Kapiteln.' : ''); tg = nearestWisp(); }
+  const sup = supSkills(); if (store.intro && sup.length && !t2) t2 = 'Meisterin Tikka übt mit dir: ' + SK[sup[0]].name;
   $('#qT').innerHTML = t1; $('#qT2').textContent = t2; target = tg;
   for (const id in NPC) { const n = NPC[id]; let show = false, ch = '!';
     if (id === 'tikka') { show = !store.intro || (store.news && store.news.length) || sup.length > 0; ch = sup.length && store.intro && !(store.news && store.news.length) ? '?' : '!'; }
-    else { const q = QUESTS.find(q => q.npc === id); show = q && isUnl(q.unit) && !store.q[q.id]; if (id === 'mahlstein' && gears() === 3 && !store.boss) show = true; }
+    else { const q = QUESTS.find(q => q.npc === id); show = q && isUnl(q.unit) && !store.q[q.id]; if (id === REGIONS[here].leader && bossReady(here)) show = true; }
     n.mk.visible = !!show; if (show && n.mk.userData.ch !== ch) { n.f.g.remove(n.mk); n.mk = markerSprite(ch, ch === '?' ? '#8fd3ff' : '#f2b632'); n.mk.position.y = 3.9; n.mk.userData.ch = ch; n.f.g.add(n.mk); }
   }
+  hudStats();
 }
 function nearestWisp() { let b = null, d = 1e9; for (const w of wisps) { if (w.free) continue; const dd = Math.hypot(w.x - P.x, w.z - P.z); if (dd < d) { d = dd; b = w; } } return b; }
 
@@ -491,8 +773,8 @@ let near = null, UI = null;
 function findNear() {
   let best = null, bd = 3.3;
   for (const id in NPC) { const n = NPC[id], d = Math.hypot(n.x - P.x, n.z - P.z); if (d < bd) { bd = d; best = { kind: 'npc', n, label: 'Sprechen mit ' + n.name.split(' ').pop() }; } }
-  if (boss && !store.boss) { const d = Math.hypot(boss.x - P.x, boss.z - P.z); if (d < 6) best = { kind: 'boss', label: 'Mühlengeist herausfordern' }; }
-  for (const s of W.signs) { const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < 4 && (!best || d < bd)) { bd = d; best = { kind: 'sign', s, label: 'Schild lesen' }; } }
+  if (boss && !boss.free && !store.bossDone[REG.id]) { const d = Math.hypot(boss.x - P.x, boss.z - P.z); if (d < 6) best = { kind: 'boss', label: REGIONS[REG.id].boss + ' herausfordern' }; }
+  for (const p of W.portals) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 4 && (!best || d < bd)) { bd = d; const o = p.home || chOpen(p.ch); best = { kind: 'portal', p, label: o ? (p.home ? 'Zurück ins Tal' : 'Reise: ' + gebiet(p.ch)) : 'Schild lesen' }; } }
   near = best; const a = $('#act'); if (best && UI === null) { a.textContent = best.label; a.classList.add('on'); } else a.classList.remove('on');
 }
 $('#act').onclick = () => doAct();
@@ -500,8 +782,27 @@ function doAct() {
   if (!near || UI !== null) return; sClick();
   if (near.kind === 'npc') talk(near.n.id);
   else if (near.kind === 'boss') bossIntro();
-  else if (near.kind === 'sign') { const ch = near.s.ch; say('Wegweiser', `<b>${ch.gebiet}</b> (Kapitel ${ch.id}: ${ch.name})<br>Dieser Weg liegt noch im Nebel. Er öffnet sich, wenn deine Lehrperson das Kapitel freischaltet und das Gebiet fertig gebaut ist.`, [['Okay']]); }
+  else if (near.kind === 'portal') { const p = near.p, ch = CHAPTERS.find(c => c.id === p.ch);
+    if (p.home) return travel('6.5');
+    if (!chOpen(p.ch)) return say('Wegweiser', `<b>${ch.gebiet}</b> (Kapitel ${ch.id}: ${ch.name})<br>Dieser Weg liegt noch im Nebel. Er öffnet sich, wenn deine Lehrperson das Kapitel freischaltet.`, [['Okay']]);
+    travel(p.ch); }
 }
+/* Reisen zwischen den Gebieten */
+let traveling = false;
+function travel(ch) {
+  if (traveling) return; traveling = true; UI = 'travel'; $('#act').classList.remove('on');
+  const f = $('#fade'); f.textContent = ch === '6.5' ? 'Rechenmühle' : gebiet(ch); f.classList.add('on');
+  setTimeout(() => {
+    const from = REG.id; buildRegionFor(ch); store.reg = ch;
+    if (ch === '6.5') { const p = W.portals.find(q => q.ch === from); if (p) { P.x = p.out.x; P.z = p.out.z; } else { P.x = 0; P.z = 24; } yaw = Math.atan2(p ? p.x - P.x : 0, p ? p.z - P.z : 1); }
+    else { P.x = 0; P.z = 25; yaw = 0; }
+    P.rot = yaw + Math.PI; P.y = groundY(P.x, P.z); camPos.set(P.x + Math.sin(yaw) * 9, P.y + 5, P.z + Math.cos(yaw) * 9); camLook.set(P.x, P.y + 1.8, P.z);
+    store.pos = [P.x, P.z]; save(); spawnWisps(); updateQuest();
+    setTimeout(() => { f.classList.remove('on'); traveling = false; UI = null; cooldown = 2;
+      if (ch !== '6.5' && !(store.seenReg || {})[ch]) { store.seenReg = Object.assign(store.seenReg || {}, { [ch]: 1 }); save(); say('Meisterin Tikka', REGIONS[ch].intro + ' Ich warte hier beim Eingang, falls du Hilfe brauchst.'); } }, 250);
+  }, 380);
+}
+function spawnWisps() { for (let i = 0; i < 7; i++) wisps.push(makeWisp(false)); ensureBoss(); }
 
 /* =================== Dialoge =================== */
 function showScr(id, on) { document.getElementById(id).classList.toggle('on', on); }
@@ -513,10 +814,11 @@ function say(who, html, btns, cb) {
 function chain(who, parts, end) { const [first, ...rest] = parts; say(who, first, [[rest.length ? 'Weiter' : 'Los!', () => rest.length ? chain(who, rest, end) : end && end()]]); }
 function talk(id) {
   if (id === 'tikka') return talkTikka();
-  if (id === 'mahlstein' && gears() === 3 && !store.boss) return say('Müller Mahlstein', 'Du hast alle drei Zahnräder! Ich setze sie gleich ein … Aber schau ins Mühlrad: Dort sitzt der grosse <b>Mühlengeist</b>. Er lässt das Rad erst los, wenn du seine Meisterprüfung bestehst. Acht Aufgaben aus allem, was du hier gelernt hast.', [['Zum Mühlengeist', () => { }], ['Später', null, 'sec']]);
-  const q = QUESTS.find(q => q.npc === id); const n = NPC[id];
-  if (store.boss && store.q[q.id]) return say(n.name, Z.pick(['Die Mühle dreht sich wieder, herrlich! Danke dir.', 'Seit die Rechenuhr ein Stück weitergetickt hat, ist das ganze Dorf fröhlich.', 'Komm bald wieder, die Nebelwesen freuen sich über jede Rechnung.']));
-  if (!isUnl(q.unit)) return say(n.name, `Bei mir geht es um <b>Kapitel ${q.unit}</b>. Das habt ihr in der Schule noch nicht begonnen. Komm wieder, wenn deine Lehrperson es freischaltet!`);
+  const q = QUESTS.find(q => q.npc === id); const n = NPC[id], ch = q.ch, RG = REGIONS[ch];
+  if (id === RG.leader && bossReady(ch)) return say(n.name, ch === '6.5' ? 'Du hast alle drei Zahnräder! Ich setze sie gleich ein … Aber schau ins Mühlrad: Dort sitzt der grosse <b>Mühlengeist</b>. Er lässt das Rad erst los, wenn du seine Meisterprüfung bestehst. Acht Aufgaben aus allem, was du hier gelernt hast.'
+    : `Du hast alle ${RG.item[2]} beisammen! ${RG.item[0]} Jetzt wartet nur noch der <b>${RG.boss}</b> bei ${RG.lmName}. Er will dich in einer Meisterprüfung testen: acht Aufgaben aus Kapitel ${ch}.`, [['Zum ' + RG.boss, () => { }], ['Später', null, 'sec']]);
+  if (store.bossDone[ch] && store.q[q.id]) return say(n.name, Z.pick(ch === '6.5' ? ['Die Mühle dreht sich wieder, herrlich! Danke dir.', 'Seit die Rechenuhr ein Stück weitergetickt hat, ist das ganze Dorf fröhlich.', 'Komm bald wieder, die Nebelwesen freuen sich über jede Rechnung.'] : ['Seit der ' + RG.boss + ' fort ist, scheint hier wieder die Sonne. Danke!', 'Die Rechenuhr im Tal hat deinetwegen weitergetickt!', 'Komm bald wieder, die Nebelwesen freuen sich über jede Rechnung.']));
+  if (!isUnl(q.unit)) return say(n.name, `Bei mir geht es um <b>${q.unit} ${esc(UNITS.find(u => u.id === q.unit).name)}</b>. Das habt ihr in der Schule noch nicht begonnen. Komm wieder, wenn deine Lehrperson es freischaltet!`);
   if (store.q[q.id]) return say(n.name, 'Danke nochmals für deine Hilfe! Die Nebelwesen draussen freuen sich auch über deine Rechnungen.');
   say(n.name, q.hello, [['Ich helfe dir', () => startDuel({ kind: 'quest', who: n.name, quest: q, list: q.skills(), sach: true })], ['Später', null, 'sec']]);
 }
@@ -529,19 +831,20 @@ function talkTikka() {
   ], () => { store.intro = true; save(); updateQuest(); });
   if (store.news && store.news.length) {
     const names = store.news.map(id => { const u = UNITS.find(x => x.id === id); return `<b>${u.id} ${u.name}</b>`; }).join(', ');
-    const q = QUESTS.find(q => store.news.includes(q.unit));
-    store.news = []; save(); updateQuest();
-    return say('Meisterin Tikka', `Hörst du das? Der Nebel hat sich ein Stück gelichtet! Neu offen: ${names}.` + (q ? ` Geh zu <b>${NPC[q.npc].name}</b>, dort geht die Geschichte weiter.` : ''));
+    const q = QUESTS.find(q => store.news.includes(q.unit) && !store.q[q.id]);
+    store.news = []; save(); refreshPortals(); updateQuest();
+    return say('Meisterin Tikka', `Hörst du das? Der Nebel hat sich ein Stück gelichtet! Neu offen: ${names}.` + (q ? ` Geh zu <b>${q.name || NPC[q.npc].name}</b>` + (q.ch !== REG.id ? ` im Gebiet <b>${gebiet(q.ch)}</b>. Folge der goldenen Spitze zum Tor.` : ', dort geht die Geschichte weiter.') : ''));
   }
   const sup = supSkills();
   if (sup.length) { const id = sup[0]; return say('Meisterin Tikka', `Ich habe gesehen, dass <b>${SK[id].name}</b> noch knifflig ist. Komm, wir schauen es zusammen an: zuerst erkläre ich es, dann rechnen wir gemeinsam, dann probierst du allein.`, [['Ja, zeig es mir', () => startLernweg(id)], ['Später', null, 'sec']]); }
   say('Meisterin Tikka', Z.pick(['Du machst das prima! Jede gelöste Rechnung bringt etwas Licht zurück.', 'Im Logbuch siehst du, welche Lernziele du schon sicher kannst.', 'Wusstest du? Ein Überschlag zeigt dir sofort, ob der Punkt am richtigen Ort ist.']));
 }
 function bossIntro() {
-  say('Mühlengeist', 'Huuuu … Ich bin der Mühlengeist. Ich halte das Rad fest, bis jemand mir zeigt, dass er wirklich rechnen kann. <b>Acht Aufgaben</b>, keine Hilfe. Löst du mindestens <b>sechs</b>, lasse ich los.', [['Ich bin bereit', () => startDuel({ kind: 'boss', who: 'Mühlengeist', list: bossList() })], ['Noch üben', null, 'sec']]);
+  const RG = REGIONS[REG.id];
+  say(RG.boss, `Huuuu … Ich bin der ${RG.boss}. Ich halte diesen Ort im Nebel, bis jemand mir zeigt, dass er wirklich rechnen kann. <b>Acht Aufgaben</b> aus Kapitel ${REG.id}, keine Hilfe. Löst du mindestens <b>sechs</b>, lasse ich los.`, [['Ich bin bereit', () => startDuel({ kind: 'boss', who: RG.boss, ch: REG.id, list: bossList(REG.id) })], ['Noch üben', null, 'sec']]);
 }
-function bossList() {
-  const core = availSkills().filter(id => !SK[id].ext); const l = Z.shuffle(core).slice(0, 8);
+function bossList(ch) {
+  const core = availSkills().filter(id => !SK[id].ext && chOf(SK[id].unit) === ch); const l = Z.shuffle(core).slice(0, 8);
   while (l.length < 8) l.push(Z.pick(core.slice().sort((a, b) => S(a).m - S(b).m).slice(0, 3)));
   return Z.shuffle(l);
 }
@@ -566,24 +869,26 @@ function render() {
   $('#dLz').textContent = sk.unit + ' · ' + sk.name;
   const st = $('#dStory'); if (t.story && D.stage !== 'guided') { st.style.display = ''; st.textContent = t.story; } else st.style.display = 'none';
   $('#dFb').textContent = ''; $('#dFb').className = 'fb'; $('#dHelp').innerHTML = ''; $('#dBtns').innerHTML = '';
+  const pc = $('#dPic'); if (t.pic && D.stage !== 'explain') { pc.style.display = ''; pc.innerHTML = t.pic; } else { pc.style.display = 'none'; pc.innerHTML = ''; }
   if (D.stage === 'explain') return renderExplain();
   if (D.stage === 'guided') return renderGuided();
-  $('#dQ').textContent = t.q;
+  setQ(t.q);
   if (D.stage === 'solo') $('#dHelp').innerHTML = '<div class="hint">Jetzt du allein, du schaffst das!</div>';
   if (D.stage === 'ask2') $('#dHelp').innerHTML = `<div class="hint">💡 ${esc(t.hint)}</div>`;
   answerArea(t.kind, t.opts, v => submit(v));
   if (D.kind !== 'boss' && D.stage === 'ask') { const hb = el('button', { className: 'sec' }, '💡 Tipp'); hb.onclick = () => { D.helped = true; D.stage = 'ask2'; render(); }; $('#dBtns').appendChild(hb); }
 }
+function setQ(q) { const e = $('#dQ'); e.textContent = q; e.classList.toggle('long', q.length > 34); }
 function answerArea(kind, opts, cb) {
   const box = $('#dAns'); box.innerHTML = '';
   if (kind === 'choice') {
     const g = el('div', { className: 'choices' }); opts.forEach((o, i) => { const b = el('button', null, esc(o)); b.onclick = () => cb(i, b); g.appendChild(b); }); box.appendChild(g); return;
   }
-  const row = el('div', { className: 'ansrow' }); const inp = el('input', { id: 'dIn', inputMode: 'decimal', autocomplete: 'off', placeholder: '?' }); if (COARSE) inp.readOnly = true;
+  const row = el('div', { className: 'ansrow' }); const inp = el('input', { id: 'dIn', inputMode: kind === 'frac' ? 'text' : 'decimal', autocomplete: 'off', placeholder: kind === 'frac' ? 'z. B. 3/4' : '?' }); if (COARSE) inp.readOnly = true;
   const ok = el('button', null, 'OK'); ok.onclick = () => { if (inp.value.trim()) cb(inp.value); };
   inp.onkeydown = e => { if (e.key === 'Enter' && inp.value.trim()) { e.preventDefault(); cb(inp.value); } };
   row.append(inp, ok); box.appendChild(row);
-  if (COARSE) { const pad = el('div', { className: 'pad' }); ['7', '8', '9', '⌫', '4', '5', '6', '.', '1', '2', '3', '0'].forEach(k => { const b = el('button', null, k); b.onclick = () => { sClick(); inp.value = k === '⌫' ? inp.value.slice(0, -1) : (inp.value + k).slice(0, 14); }; pad.appendChild(b); }); box.appendChild(pad); }
+  if (COARSE) { const pad = el('div', { className: 'pad' }); ['7', '8', '9', '⌫', '4', '5', '6', kind === 'frac' ? '/' : '.', '1', '2', '3', '0'].forEach(k => { const b = el('button', null, k); b.onclick = () => { sClick(); inp.value = k === '⌫' ? inp.value.slice(0, -1) : (inp.value + k).slice(0, 14); }; pad.appendChild(b); }); box.appendChild(pad); }
   else setTimeout(() => inp.focus(), 30);
 }
 function fb(ok, txt) { const f = $('#dFb'); f.className = 'fb ' + (ok ? 'ok' : 'bad'); f.textContent = txt; }
@@ -596,7 +901,7 @@ function submit(v) {
   if (t.kind === 'choice') markChoice(v);
   if (D.stage === 'exam') {
     lockAnswers(); D.res[D.idx] = ok; record(t.skill, ok ? 'exam' : 'examBad');
-    if (ok) { sOk(); fb(true, praise()); } else { sBad(); fb(false, 'Nicht ganz. Lösung: ' + (t.kind === 'choice' ? t.opts[t.ok] : Z.fmtNum(t.a))); $('#dHelp').innerHTML = `<div class="hint">${esc(t.sol)}</div>`; }
+    if (ok) { sOk(); fb(true, praise()); } else { sBad(); fb(false, 'Nicht ganz. Lösung: ' + Z.ansText(t)); $('#dHelp').innerHTML = `<div class="hint">${esc(t.sol)}</div>`; }
     dots(); return nextBtn('Weiter', () => { D.idx++; nextTask(); });
   }
   if (ok) {
@@ -610,7 +915,7 @@ function submit(v) {
   sBad(); D.tries++;
   if (D.stage === 'solo') {
     record(t.skill, 'soloFail'); lockAnswers(); D.res[D.idx] = false; dots();
-    fb(false, 'Noch nicht. Die Lösung: ' + (t.kind === 'choice' ? t.opts[t.ok] : Z.fmtNum(t.a)));
+    fb(false, 'Noch nicht. Die Lösung: ' + Z.ansText(t));
     $('#dHelp').innerHTML = `<div class="tikka"><h4>Meisterin Tikka</h4>${esc(t.sol)}<br>Das üben wir bald nochmals zusammen. Fehler gehören zum Lernen!</div>`;
     return nextBtn('Weiter', () => { D.idx++; nextTask(); });
   }
@@ -621,19 +926,19 @@ function submit(v) {
 }
 function renderExplain() {
   const t = D.t, sk = SK[t.skill], ex = Z.example(t.skill, t.L);
-  $('#dQ').textContent = D.kind === 'lernweg' ? sk.name : t.q; $('#dAns').innerHTML = '';
+  setQ(D.kind === 'lernweg' ? sk.name : t.q); $('#dAns').innerHTML = '';
   $('#dHelp').innerHTML = `<div class="tikka"><h4>🕰️ Meisterin Tikka erklärt</h4>${D.kind === 'lernweg' ? '' : 'Kein Problem, wir schauen es zusammen an.'}<ul>${sk.merk.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>
-    <div class="ex"><b>Beispiel:</b> ${esc(ex.q)}<br>${ex.steps.map((s, i) => (i + 1) + '. ' + esc(s)).join('<br>')}</div></div>`;
+    <div class="ex"><b>Beispiel:</b> ${ex.pic ? '<div class="picw">' + ex.pic + '</div>' : ''}${esc(ex.q)}<br>${ex.steps.map((s, i) => (i + 1) + '. ' + esc(s)).join('<br>')}</div></div>`;
   nextBtn('Gemeinsam lösen', () => { D.stage = 'guided'; D.si = 0; D.stries = 0; render(); });
 }
 function renderGuided() {
   const t = D.t, steps = t.steps;
   if (D.si >= steps.length) {
     record(t.skill, 'guided');
-    if (t.kind === 'choice') { $('#dQ').textContent = t.q; $('#dHelp').innerHTML = stepList(); answerArea('choice', t.opts, (i) => { markChoice(i); lockAnswers(); if (i === t.ok) { sOk(); fb(true, 'Genau! Gemeinsam geschafft. +3 EP'); } else fb(false, 'Die richtige Wahl ist grün markiert.'); afterGuided(); }); return; }
-    $('#dQ').textContent = t.q.replace('?', Z.fmtNum(t.a)); $('#dAns').innerHTML = ''; fb(true, 'Gemeinsam geschafft! +3 EP'); $('#dHelp').innerHTML = stepList() + `<div class="hint">${esc(t.sol)}</div>`; return afterGuided();
+    if (t.kind === 'choice') { setQ(t.q); $('#dHelp').innerHTML = stepList(); answerArea('choice', t.opts, (i) => { markChoice(i); lockAnswers(); if (i === t.ok) { sOk(); fb(true, 'Genau! Gemeinsam geschafft. +3 EP'); } else fb(false, 'Die richtige Wahl ist grün markiert.'); afterGuided(); }); return; }
+    setQ(t.q.includes('?') ? t.q.replace('?', Z.ansText(t)) : t.q + ' → ' + Z.ansText(t)); $('#dAns').innerHTML = ''; fb(true, 'Gemeinsam geschafft! +3 EP'); $('#dHelp').innerHTML = stepList() + `<div class="hint">${esc(t.sol)}</div>`; return afterGuided();
   }
-  const s = steps[D.si]; $('#dQ').textContent = s.q.length > 60 ? 'Schritt ' + (D.si + 1) + ' von ' + steps.length : s.q;
+  const s = steps[D.si]; setQ(s.q.length > 60 ? 'Schritt ' + (D.si + 1) + ' von ' + steps.length : s.q);
   $('#dHelp').innerHTML = stepList();
   answerArea('num', null, v => {
     if (Z.checkStep(s, v)) { sOk(); D.si++; D.stries = 0; render(); return; }
@@ -649,16 +954,19 @@ function afterGuided() {
 function endDuel() {
   const ok = D.res.filter(x => x).length, d = D; D = null; showScr('duel', false); UI = null;
   if (d.kind === 'wisp') { freeWisp(d.wisp); sWin(); toast('✨ Das Nebelwesen ist wieder fröhlich!'); }
-  if (d.kind === 'quest') { store.q[d.quest.id] = 1; save(); sWin(); hudStats(); updateQuest(); say(NPC[d.quest.npc].name, d.quest.done + `<br><br>⚙️ <b>Zahnrad ${gears()} von 3</b>`, [['Danke!']], () => { if (gears() === 3) ensureBoss(); updateQuest(); }); }
-  if (d.kind === 'boss') {
-    if (ok >= 6) { store.boss = true; save(); sWin(); setTimeout(sWin, 500); hudStats(); updateQuest(); if (boss) freeWisp(boss);
-      chain('Meisterin Tikka', [`Du hast ${ok} von 8 Aufgaben gelöst! Der Mühlengeist lässt los, und hörst du das? Die Mühle dreht sich wieder!`, 'Und oben auf dem Hügel hat die <b>Rechenuhr</b> ein Stück weitergetickt. Kapitel 6.5 ist geschafft. 🎉', 'Sobald deine Lehrperson das nächste Kapitel freischaltet, öffnet sich ein neuer Weg aus dem Tal. Bis dahin kannst du weiter Nebelwesen befreien und im Logbuch deine Lernziele anschauen.']); }
-    else { say('Mühlengeist', `Huuu … ${ok} von 8. Das reicht noch nicht. Übe mit Meisterin Tikka die Lernziele, die noch wackeln, dann komm wieder!`); updateQuest(); }
+  if (d.kind === 'quest') { const q = d.quest, RG = REGIONS[q.ch]; store.q[q.id] = 1; save(); sWin(); hudStats(); updateQuest(); const n = items(q.ch), all = qOf(q.ch).length;
+    say(NPC[q.npc].name, q.done + `<br><br>${RG.item[0]} <b>${RG.item[1]} ${n} von ${all}</b>` + (n === all ? `<br>Alle ${RG.item[2]} gefunden! Jetzt wartet der <b>${RG.boss}</b>.` : ''), [['Danke!']], () => { ensureBoss(); updateQuest(); }); }
+  if (d.kind === 'boss') { const ch = d.ch, RG = REGIONS[ch];
+    if (ok >= 6) { store.bossDone[ch] = 1; save(); sWin(); setTimeout(sWin, 500); hudStats(); updateQuest(); if (boss) freeWisp(boss); const nb = bossCount();
+      const last = nb >= Object.keys(REGIONS).length ? ' Alle Kapitel sind geschafft, die Rechenuhr läuft wieder ganz! Du bist eine echte Rechenmeisterin oder ein echter Rechenmeister. 🏆' : '';
+      chain('Meisterin Tikka', ch === '6.5' ? [`Du hast ${ok} von 8 Aufgaben gelöst! Der Mühlengeist lässt los, und hörst du das? Die Mühle dreht sich wieder!`, `Und oben auf dem Hügel hat die <b>Rechenuhr</b> ein Stück weitergetickt (${nb} von 11). Kapitel 6.5 ist geschafft. 🎉` + last, 'Durch die Tore am Rand des Tals kommst du in die Gebiete der anderen Kapitel, sobald deine Lehrperson sie freischaltet. Bis dahin kannst du weiter Nebelwesen befreien.']
+        : [`Du hast ${ok} von 8 Aufgaben gelöst! Der ${RG.boss} löst sich in buntes Licht auf. Das ${gebiet(ch)} ist frei! 🎉`, `Im Tal hat die <b>Rechenuhr</b> ein Stück weitergetickt: ${nb} von 11 Kapiteln.` + last]); }
+    else { say(RG.boss, `Huuu … ${ok} von 8. Das reicht noch nicht. Übe mit Meisterin Tikka die Lernziele, die noch wackeln, dann komm wieder!`); updateQuest(); }
   }
   if (d.kind === 'lernweg') { toast(ok >= 2 ? '🕰️ Gut geübt!' : 'Wir üben das bald nochmals.'); updateQuest(); }
   hudStats(); updateQuest(); cooldown = 2.5;
 }
-function ensureBoss() { if (!boss && !store.boss && gears() === 3) { boss = makeWisp(true); } }
+function ensureBoss() { if (!boss && REG && bossReady(REG.id)) { boss = makeWisp(true); if (REG.R) boss.halo.material = new THREE.SpriteMaterial({ map: glowTex, color: REG.R.bc, transparent: true, opacity: .8, depthWrite: false }); } }
 
 /* =================== Logbuch =================== */
 let bookTab = 'lz';
@@ -670,9 +978,11 @@ function openBook(tab) {
   $('#bTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === tab)); const B = $('#bBody'); B.innerHTML = '';
   if (tab === 'lz') {
     B.appendChild(el('p', { className: 'mut sm' }, 'Hier siehst du jedes Lernziel. Bei «Üben» rechnet Meisterin Tikka Schritt für Schritt mit dir.'));
-    const ch = CHAPTERS.find(c => c.id === '6.5');
+    CHAPTERS.forEach(ch => {
+    if (!ch.ready) { B.appendChild(el('div', { className: 'unitH soon' }, `${ch.id} ${esc(ch.name)} · ${esc(ch.gebiet)} <span class="sm">öffnet sich später</span>`)); return; }
+    B.appendChild(el('div', { className: 'unitH' }, `${ch.id} ${esc(ch.name)} · ${esc(ch.gebiet)}`));
     ch.units.forEach(u => {
-      const on = isUnl(u.id); B.appendChild(el('div', { className: 'unitH' }, `${u.id} ${esc(u.name)}${on ? (u.id === curUnit().id ? ' · aktuell' : '') : ' · noch im Nebel'}`));
+      const on = isUnl(u.id); B.appendChild(el('div', { className: 'unitS' }, `${u.id} ${esc(u.name)}${on ? (u.id === curUnit().id ? ' · aktuell' : '') : ' · noch im Nebel'}`));
       Object.keys(SK).filter(id => SK[id].unit === u.id).forEach(id => {
         const st = STAT[status(id)]; const r = el('div', { className: 'lzrow' });
         r.innerHTML = `<div><b>${esc(SK[id].name)}</b>${SK[id].ext ? ' <span class="mut sm">(erweitert)</span>' : ''}<div class="sm mut">${esc(SK[id].lz)}</div><div class="sm merk" style="display:none;margin-top:4px">${SK[id].merk.map(esc).join('<br>')}</div></div>`;
@@ -681,8 +991,7 @@ function openBook(tab) {
         r.appendChild(right); if (!on) r.style.opacity = .5; B.appendChild(r);
       });
     });
-    B.appendChild(el('div', { className: 'unitH' }, 'Weitere Gebiete'));
-    B.appendChild(el('p', { className: 'sm mut' }, CHAPTERS.filter(c => c.id !== '6.5').map(c => c.id + ' ' + c.gebiet).join(' · ') + ' (öffnen sich später)'));
+    });
   }
   if (tab === 'save') {
     const c = makePoints();
@@ -709,7 +1018,7 @@ function looksRow(box, max, cb) { box.innerHTML = ''; LOOKS.forEach((L, i) => { 
 function codeFrom(t) { const m = String(t).match(/[?&#]k=([^&#\s]+)/) || String(t).match(/#(zt-[0-9a-z]+-[0-9a-z]+-[0-9a-z])/i); return m ? decodeURIComponent(m[1]) : t; }
 function redeem(code, fbEl) {
   const u = readUnl(codeFrom(code)); if (!u) { fbEl.className = 'fb bad'; fbEl.textContent = 'Dieser Code stimmt nicht. Prüfe ihn nochmals.'; return false; }
-  const neu = applyUnl(u); fbEl.className = 'fb ok'; fbEl.textContent = neu.length ? '✓ Neu offen: ' + neu.join(', ') : '✓ Code übernommen. Aktuell: ' + curUnit().id; if (inGame) updateQuest(); titleInfo(); return true;
+  const neu = applyUnl(u); fbEl.className = 'fb ok'; fbEl.textContent = neu.length ? '✓ Neu offen: ' + neu.join(', ') : '✓ Code übernommen. Aktuell: ' + curUnit().id; refreshPortals(); if (inGame) updateQuest(); titleInfo(); return true;
 }
 function copy(t, fbEl) { const done = () => { fbEl.className = 'fb ok'; fbEl.textContent = '✓ Kopiert'; }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, () => { fbEl.textContent = 'Bitte von Hand markieren und kopieren.'; }); else fbEl.textContent = 'Bitte von Hand markieren und kopieren.'; }
 
@@ -718,7 +1027,7 @@ function b64e(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '
 function b64d(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
 function makePoints() {
   const s = {}; for (const id in store.sk) { const k = store.sk[id]; if (k.n) s[id] = [Math.round(k.m * 100), k.sup ? 1 : 0, k.ok, k.n]; }
-  const o = { n: store.name, x: store.xp, w: store.wisps, g: gears(), b: store.boss ? 1 : 0, s, d: Math.floor(Date.now() / 864e5) };
+  const o = { n: store.name, x: store.xp, w: store.wisps, g: allItems(), b: bossCount(), bd: Object.keys(store.bossDone), s, d: Math.floor(Date.now() / 864e5) };
   const p = b64e(JSON.stringify(o)); return 'ZP1.' + p + '.' + chk(p);
 }
 function readPoints(t) {
@@ -726,7 +1035,7 @@ function readPoints(t) {
 }
 
 /* =================== Lehrer-Ansicht =================== */
-let tTab = 'unl', tSel = null;
+let tTab = 'unl', tSel = null, tCh = chOf(UNITS[store.unl.cur].id);
 $('#bTeacher').onclick = () => LehrerCode.pruefen(() => { showScr('title', false); showScr('sTeacher', true); openTeacher('unl'); });
 $('#tBack').onclick = () => { showScr('sTeacher', false); showScr('title', true); titleInfo(); };
 $('#tTabs').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) openTeacher(t); };
@@ -739,8 +1048,12 @@ function openTeacher(tab) {
     <div class="col" style="flex:1;min-width:260px;position:sticky;top:0"><div class="unitH">Freischalt-Code</div><div class="code" id="tCode"></div><div class="qr" id="tQr"></div><div class="code sm" id="tLink" style="font-size:13px"></div>
     <div class="row"><button id="tCopyL">Link kopieren</button><button class="sec" id="tCopyC">Code kopieren</button></div><button class="sec" id="tHere">Auf diesem Gerät übernehmen</button><div class="fb" id="tFb"></div></div></div>`;
     const U = $('#tUnits');
-    CHAPTERS.filter(ch => ch.ready).forEach(ch => {
-      U.appendChild(el('div', { className: 'unitH' }, `${ch.id} ${esc(ch.name)} · ${esc(ch.gebiet)}`));
+    const allRow = el('div', { className: 'row', style: 'gap:8px;margin-bottom:6px' }); const bA = el('button', { className: 'sec', style: 'min-height:36px;padding:4px 12px;font-size:14px' }, 'Alle anhaken'); const bN = el('button', { className: 'sec', style: 'min-height:36px;padding:4px 12px;font-size:14px' }, 'Keine');
+    bA.onclick = () => { tSel.mask = UNITS.reduce((m, u) => m | (1 << u.i), 0); openTeacher('unl'); }; bN.onclick = () => { tSel.mask = 1 << tSel.cur; openTeacher('unl'); }; allRow.append(bA, bN); U.appendChild(allRow);
+    CHAPTERS.forEach(ch => {
+      const h = el('div', { className: 'unitH', style: 'display:flex;align-items:center;gap:8px' }, `<span style="flex:1">${ch.id} ${esc(ch.name)} · ${esc(ch.gebiet)}</span>`);
+      const on = ch.units.every(u => tSel.mask & (1 << u.i)); const tb = el('button', { className: 'sec', style: 'min-height:30px;padding:2px 10px;font-size:13px' }, on ? 'keine' : 'alle');
+      tb.onclick = () => { ch.units.forEach(u => { if (on && u.i !== tSel.cur) tSel.mask &= ~(1 << u.i); else if (!on) tSel.mask |= (1 << u.i); }); openTeacher('unl'); }; h.appendChild(tb); U.appendChild(h);
       ch.units.forEach(u => {
         const r = el('label', { className: 'chk' + (u.ready ? '' : ' off') });
         const cb = el('input', { type: 'checkbox', checked: !!(tSel.mask & (1 << u.i)), disabled: !u.ready }); const rd = el('input', { type: 'radio', name: 'tcur', checked: tSel.cur === u.i, disabled: !u.ready, title: 'aktuelles Teilkapitel' });
@@ -750,30 +1063,29 @@ function openTeacher(tab) {
         U.appendChild(r);
       });
     });
-    U.appendChild(el('div', { className: 'unitH' }, 'Weitere Kapitel'));
-    U.appendChild(el('p', { className: 'sm mut' }, CHAPTERS.filter(ch => !ch.ready).map(ch => `<b>${ch.id}</b> ${esc(ch.name)} (${esc(ch.gebiet)})`).join('<br>') + '<br>Diese Gebiete baue ich nach und nach. Sobald eines fertig ist, kannst du es hier freischalten.'));
     if (!tSel.mask) { $('#tCode').textContent = 'Mindestens ein Teilkapitel anhaken.'; return; }
     const code = makeUnl(tSel.mask, tSel.cur), link = location.origin + location.pathname + '?k=' + code;
     $('#tCode').textContent = code; $('#tLink').textContent = link; $('#tQr').innerHTML = qrSvg(link);
     $('#tCopyL').onclick = () => copy(link, $('#tFb')); $('#tCopyC').onclick = () => copy(code, $('#tFb'));
-    $('#tHere').onclick = () => { applyUnl(tSel); $('#tFb').className = 'fb ok'; $('#tFb').textContent = '✓ Auf diesem Gerät übernommen.'; };
+    $('#tHere').onclick = () => { applyUnl(tSel); refreshPortals(); $('#tFb').className = 'fb ok'; $('#tFb').textContent = '✓ Auf diesem Gerät übernommen.'; };
   }
   if (tab === 'cls') {
     B.innerHTML = `<p class="mut">Die Kinder zeigen dir im Logbuch ihren <b>Punkte-Code</b>. Scanne ihn oder füge Codes ein (mehrere gehen auf einmal). Alles bleibt nur auf diesem Gerät.</p>
-    <textarea id="tIn" rows="3" placeholder="ZP1.…"></textarea><div class="row" style="margin-top:8px"><button id="tRead">Einlesen</button><button class="sec" id="tScan">Codes scannen</button><button class="sec" id="tClear">Liste leeren</button></div><div class="fb" id="tFb2"></div><div class="tscroll" id="tTable"></div>`;
+    <textarea id="tIn" rows="3" placeholder="ZP1.…"></textarea><div class="row" style="margin-top:8px;align-items:center;gap:8px"><span class="sm mut">Spalten:</span><select id="tCh" style="min-height:36px;border-radius:10px;padding:4px 8px">${['alle'].concat(CHAPTERS.map(c => c.id)).map(c => `<option value="${c}" ${c === tCh ? 'selected' : ''}>${c === 'alle' ? 'Alle Kapitel' : 'Kapitel ' + c + ' ' + esc(CHAPTERS.find(x => x.id === c).name)}</option>`).join('')}</select></div><div class="row" style="margin-top:8px"><button id="tRead">Einlesen</button><button class="sec" id="tScan">Codes scannen</button><button class="sec" id="tClear">Liste leeren</button></div><div class="fb" id="tFb2"></div><div class="tscroll" id="tTable"></div>`;
     $('#tRead').onclick = () => { const r = readPoints($('#tIn').value); r.forEach(o => { teach.codes[o.n.toLowerCase()] = o; }); saveT(); $('#tFb2').className = 'fb ' + (r.length ? 'ok' : 'bad'); $('#tFb2').textContent = r.length ? '✓ ' + r.length + ' Code(s) eingelesen' : 'Kein gültiger Punkte-Code gefunden.'; $('#tIn').value = ''; drawClass(); };
     $('#tScan').onclick = () => openScan('Punkte-Codes scannen', t => { const r = readPoints(t); if (!r.length) return /^ZT-/i.test(t) ? 'Das ist ein Freischalt-Code, kein Punkte-Code.' : 'Kein Punkte-Code erkannt.'; r.forEach(o => { teach.codes[o.n.toLowerCase()] = o; }); saveT(); return '✓ ' + r[0].n + ' eingelesen. Nächster Code …'; }, 'teacher');
     let arm = false; $('#tClear').onclick = () => { if (!arm) { arm = true; $('#tFb2').className = 'fb bad'; $('#tFb2').textContent = 'Nochmals tippen zum Leeren.'; return; } teach.codes = {}; saveT(); drawClass(); $('#tFb2').textContent = ''; };
+    $('#tCh').onchange = e => { tCh = e.target.value; drawClass(); };
     drawClass();
   }
 }
 function drawClass() {
-  const list = Object.values(teach.codes).sort((a, b) => b.x - a.x); const ids = Object.keys(SK);
+  const list = Object.values(teach.codes).sort((a, b) => b.x - a.x); const ids = Object.keys(SK).filter(id => tCh === 'alle' || chOf(SK[id].unit) === tCh);
   if (!list.length) { $('#tTable').innerHTML = '<p class="mut">Noch keine Codes eingelesen.</p>'; return; }
   const col = v => !v ? '#2f5442' : v[1] ? '#c0392b' : v[0] >= 75 ? '#2f9e57' : v[0] >= 45 ? '#d4a017' : '#c0392b';
   const units = [...new Set(ids.map(id => SK[id].unit))];
-  let h = `<table class="t"><thead><tr><th colspan="6"></th>${units.map(u => `<th colspan="${ids.filter(id => SK[id].unit === u).length}" style="text-align:center">${u}</th>`).join('')}<th></th></tr><tr><th>#</th><th>Name</th><th>Stufe</th><th>EP</th><th>⚙️</th><th>Boss</th>${ids.map(id => `<th title="${esc(SK[id].name)}">${esc(SK[id].short || SK[id].name)}</th>`).join('')}<th>Stand</th></tr></thead><tbody>`;
-  list.forEach((o, i) => { h += `<tr><td>${i + 1}</td><td><b>${esc(o.n)}</b></td><td>${stufe(o.x)}</td><td>${o.x}</td><td>${o.g}/3</td><td>${o.b ? '✓' : ''}</td>${ids.map(id => { const v = o.s && o.s[id]; return `<td title="${esc(SK[id].name)}: ${v ? v[0] + '%, ' + v[2] + '/' + v[3] + ' richtig' + (v[1] ? ', braucht Hilfe' : '') : 'noch nicht geübt'}"><span class="cell" style="background:${col(v)}"></span></td>`; }).join('')}<td class="sm mut">${new Date(o.d * 864e5).toLocaleDateString('de-CH')}</td></tr>`; });
+  let h = `<table class="t"><thead><tr><th colspan="6"></th>${units.map(u => `<th colspan="${ids.filter(id => SK[id].unit === u).length}" style="text-align:center">${u}</th>`).join('')}<th></th></tr><tr><th>#</th><th>Name</th><th>Stufe</th><th>EP</th><th title="gefundene Schätze">Schätze</th><th title="geschaffte Kapitel">Kapitel</th>${ids.map(id => `<th title="${esc(SK[id].name)}">${esc(SK[id].short || SK[id].name)}</th>`).join('')}<th>Stand</th></tr></thead><tbody>`;
+  list.forEach((o, i) => { h += `<tr><td>${i + 1}</td><td><b>${esc(o.n)}</b></td><td>${stufe(o.x)}</td><td>${o.x}</td><td>${o.g}</td><td title="${esc((o.bd || []).join(', '))}">${o.bd ? o.bd.length : (o.b ? 1 : 0)}</td>${ids.map(id => { const v = o.s && o.s[id]; return `<td title="${esc(SK[id].name)}: ${v ? v[0] + '%, ' + v[2] + '/' + v[3] + ' richtig' + (v[1] ? ', braucht Hilfe' : '') : 'noch nicht geübt'}"><span class="cell" style="background:${col(v)}"></span></td>`; }).join('')}<td class="sm mut">${new Date(o.d * 864e5).toLocaleDateString('de-CH')}</td></tr>`; });
   h += '</tbody></table><p class="sm mut">Grün: sicher · Gelb: wird sicherer · Rot: unsicher oder braucht Hilfe · Dunkel: noch nicht geübt. Fahre über ein Feld für Details.</p>';
   $('#tTable').innerHTML = h;
 }
@@ -809,7 +1121,7 @@ $('#scBack').onclick = () => { const b = scanBack; closeScan(); if (b === 'teach
 let inGame = false, cooldown = 0;
 function titleInfo() {
   const opened = UNITS.filter(u => isUnl(u.id)).map(u => u.id);
-  $('#tInfo').innerHTML = `Offen: ${opened.join(', ')} · aktuell: <b>${curUnit().id} ${esc(curUnit().name)}</b>` + (store.name ? `<br>Spielstand von <b>${esc(store.name)}</b>: Stufe ${stufe(store.xp)}, ${gears()}/3 Zahnräder` : '');
+  $('#tInfo').innerHTML = `Offen: ${opened.join(', ')} · aktuell: <b>${curUnit().id} ${esc(curUnit().name)}</b>` + (store.name ? `<br>Spielstand von <b>${esc(store.name)}</b>: Stufe ${stufe(store.xp)}, ${allItems()} Schätze, ${bossCount()} von 11 Kapiteln geschafft` : '');
   $('#bPlay').textContent = store.name ? 'Weiterspielen' : 'Spielen';
 }
 $('#bPlay').onclick = () => { sClick(); if (!store.name) { showScr('title', false); showScr('sName', true); const pickLook = i => { store.look = i; looksRow($('#looks'), 3, pickLook); }; pickLook(store.look || 0); setTimeout(() => !COARSE && $('#iName').focus(), 50); } else startGame(); };
@@ -823,10 +1135,11 @@ $('#bUnlScan').onclick = () => openScan('Freischalt-Code scannen', t => { closeS
 
 function startGame() {
   showScr('title', false); $('#hud').classList.add('on'); inGame = true;
-  makePlayer(); if (store.pos) { P.x = store.pos[0]; P.z = store.pos[1]; } P.y = groundY(P.x, P.z);
-  for (let i = 0; i < 7; i++) wisps.push(makeWisp(false));
-  ensureBoss(); if (store.boss && W.mill) W.mill.spin.userData.fast = true;
-  hudStats(); updateQuest();
+  makePlayer(); if (!REGIONS[store.reg] || !chOpen(store.reg)) { store.reg = '6.5'; store.pos = null; }
+  if (store.reg !== REG.id) buildRegionFor(store.reg);
+  if (store.pos && !blocked(store.pos[0], store.pos[1])) { P.x = store.pos[0]; P.z = store.pos[1]; } else if (store.reg !== '6.5') { P.x = 0; P.z = 25; }
+  P.y = groundY(P.x, P.z); camPos.set(P.x, P.y + 6, P.z + 10);
+  spawnWisps(); hudStats(); updateQuest();
   if (!store.intro) setTimeout(() => talkTikka(), 600);
   else if (store.news && store.news.length) setTimeout(() => toast('Neues Kapitel! Sprich mit Meisterin Tikka.'), 800);
 }
@@ -870,28 +1183,29 @@ function loop() {
     cooldown = Math.max(0, cooldown - dt);
     for (let i = wisps.length - 1; i >= 0; i--) {
       const w = wisps[i]; w.t += dt;
-      if (w.free) { w.free += dt; w.g.position.y += dt * 2.2; w.g.position.x = lerp(w.g.position.x, TOWER.x, dt * .25); w.g.position.z = lerp(w.g.position.z, TOWER.z, dt * .25); w.g.scale.setScalar(Math.max(.01, 1 - w.free / 5)); if (w.free > 5) { W.scene.remove(w.g); wisps.splice(i, 1); wispTimer = 0; } continue; }
+      if (w.free) { w.free += dt; w.g.position.y += dt * 2.2; w.g.position.x = lerp(w.g.position.x, REG.lm.x, dt * .25); w.g.position.z = lerp(w.g.position.z, REG.lm.z, dt * .25); w.g.scale.setScalar(Math.max(.01, 1 - w.free / 5)); if (w.free > 5) { W.world.remove(w.g); wisps.splice(i, 1); wispTimer = 0; } continue; }
       const dp = Math.hypot(P.x - w.x, P.z - w.z);
       if (dp < 8 && UI === null) { w.tx = P.x; w.tz = P.z; } else if (Math.hypot(w.tx - w.x, w.tz - w.z) < 1 || Math.random() < dt * .1) { const a = Math.random() * 6.28, r = Math.random() * 7; w.tx = w.hx + Math.cos(a) * r; w.tz = w.hz + Math.sin(a) * r; }
       const vx = w.tx - w.x, vz = w.tz - w.z, vl = Math.hypot(vx, vz) || 1, ws = dp < 8 ? 2.2 : 1.3;
       const nx = w.x + vx / vl * ws * dt, nz = w.z + vz / vl * ws * dt; if (!blocked(nx, nz) || dp < 8) { w.x = nx; w.z = nz; }
       w.g.position.set(w.x, groundY(w.x, w.z) + 1.3 + Math.sin(w.t * 2) * .25, w.z); w.g.lookAt(P.x, w.g.position.y, P.z);
-      if (dp < 1.9 && UI === null && cooldown <= 0) { UI = 'duel'; tone(330, .2, 'sine', .06); tone(440, .25, 'sine', .06, .12); startDuel({ kind: 'wisp', who: 'Nebelwesen', wisp: w, list: pickSkills(3) }); }
+      if (dp < 1.9 && UI === null && cooldown <= 0) { UI = 'duel'; tone(330, .2, 'sine', .06); tone(440, .25, 'sine', .06, .12); startDuel({ kind: 'wisp', who: 'Nebelwesen', wisp: w, list: pickSkills(3, REG.id), sach: Math.random() < .5 }); }
     }
     if (wisps.filter(w => !w.free).length < 7) { wispTimer += dt; if (wispTimer > 25) { wispTimer = 0; wisps.push(makeWisp(false)); } }
-    if (boss) { boss.t += dt; if (!boss.free) { boss.g.position.y = groundY(boss.x, boss.z) + 3.2 + Math.sin(boss.t * 1.4) * .4; boss.g.lookAt(P.x, boss.g.position.y, P.z); } else { boss.free += dt; boss.g.position.y += dt * 2; boss.g.scale.setScalar(Math.max(.01, 2.3 * (1 - boss.free / 5))); if (boss.free > 5) { W.scene.remove(boss.g); boss = null; } } }
+    if (boss) { boss.t += dt; if (!boss.free) { boss.g.position.y = groundY(boss.x, boss.z) + 3.2 + Math.sin(boss.t * 1.4) * .4; boss.g.lookAt(P.x, boss.g.position.y, P.z); } else { boss.free += dt; boss.g.position.y += dt * 2; boss.g.scale.setScalar(Math.max(.01, 2.3 * (1 - boss.free / 5))); if (boss.free > 5) { W.world.remove(boss.g); boss = null; } } }
     // Mühle & Uhr
-    const wheelSp = store.boss ? 2.2 : .15 + gears() * .35; W.mill.spin.rotation.z -= dt * wheelSp;
-    const prog = (store.boss ? 1 : 0) + gears() * .25; W.tower.mh.rotation.z = -(Math.PI * 2 * (.75 + prog * .1) + (store.boss ? T * .05 : 0)); W.tower.hh.rotation.z = -(Math.PI * 2 * (.3 + (store.boss ? 1 / 12 : 0)));
+    if (W.mill) { const b5 = !!store.bossDone['6.5'], nb = bossCount(); W.mill.spin.rotation.z -= dt * (b5 ? 2.2 : .15 + items('6.5') * .35);
+      W.tower.mh.rotation.z = -(Math.PI * 2 * (.75 + (b5 ? 1 : items('6.5') * .25) * .1) + (nb ? T * .05 * nb : 0)); W.tower.hh.rotation.z = -(Math.PI * 2 * (.3 + nb / 12)); }
+    if (W.lmAnim) W.lmAnim(dt, T, !!store.bossDone[REG.id]);
     // Zielmarke
-    if (target) { const tx = target.x, tz = target.z; W.mark.visible = true; const ty = (target === boss ? groundY(tx, tz) + 7 : groundY(tx, tz) + (target.mk ? 4.9 : 3.4)); W.mark.position.set(tx, ty + Math.sin(T * 3) * .25, tz); W.mark.rotation.y = T * 2;
+    if (target) { const tx = target.x, tz = target.z; W.mark.visible = true; const ty = (target.isBoss || target === boss ? groundY(tx, tz) + 7 : target.gate ? groundY(tx, tz) + 7.2 : groundY(tx, tz) + (target.mk ? 4.9 : 3.4)); W.mark.position.set(tx, ty + Math.sin(T * 3) * .25, tz); W.mark.rotation.y = T * 2;
       const dx = tx - P.x, dz = tz - P.z, f = dx * fx + dz * fz, r = dx * rx + dz * rz; $('#arrow').style.transform = `rotate(${Math.atan2(r, f) * 180 / Math.PI}deg)`; $('#arrow').style.display = Math.hypot(dx, dz) < 4 ? 'none' : 'block';
     } else { W.mark.visible = false; $('#arrow').style.display = 'none'; }
     qTimer += dt; if (qTimer > .3) { qTimer = 0; findNear(); }
     saveTimer += dt; if (saveTimer > 5) { saveTimer = 0; store.pos = [Math.round(P.x * 10) / 10, Math.round(P.z * 10) / 10]; save(); }
   } else {
     const a = T * .05; W.cam.position.set(Math.sin(a) * 40, 18, Math.cos(a) * 40 - 5); W.cam.lookAt(0, 3, -8);
-    W.mill.spin.rotation.z -= dt * .3;
+    if (W.mill) W.mill.spin.rotation.z -= dt * .3;
   }
   for (const f of W.fog) { f.s.position.x = f.b.x + Math.sin(T * .2 + f.p) * 1.5; f.s.position.y = f.b.y + Math.sin(T * .3 + f.p) * .5; }
   for (const c of W.clouds) { c.position.x += dt * 1.2; if (c.position.x > 170) c.position.x = -170; }
@@ -901,10 +1215,9 @@ function loop() {
 }
 
 /* =================== Start =================== */
-initWorld(); makeNPCs(); bindPointer(); titleInfo();
+initRenderer(); buildValley(); bindPointer(); titleInfo();
 camPos.set(0, 18, 35);
-if (store.boss) W.mill.spin.userData.fast = true;
 loop();
 // Für Tests
-window.__zt = { store, S, record, pickSkills, startDuel, P, NPC, get D() { return D; }, get camDist() { return camDist; }, makeUnl, readUnl, makePoints, readPoints, talk, updateQuest, applyUnl, wisps, openBook, openTeacher, startLernweg };
+window.__zt = { store, S, record, pickSkills, startDuel, P, NPC, get D() { return D; }, get camDist() { return camDist; }, makeUnl, readUnl, makePoints, readPoints, talk, updateQuest, applyUnl, wisps, openBook, openTeacher, startLernweg, travel, get REG() { return REG; }, get boss() { return boss; }, QUESTS, REGIONS, endDuelNow: () => endDuel() };
 })();

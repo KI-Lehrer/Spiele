@@ -24,7 +24,7 @@ const CHAPTERS = [
   { id: '6.2', name: 'Raster und Koordinaten', gebiet: 'Kartenturm' },
   { id: '6.3', name: 'Dezimalzahlen und Brüche', gebiet: 'Kommahafen' },
   { id: '6.4', name: 'Proportionalität', gebiet: 'Händlerstrasse' },
-  { id: '6.5', name: 'Rechenoperationen', gebiet: 'Rechenmühle', ready: true },
+  { id: '6.5', name: 'Rechenoperationen', gebiet: 'Rechenmühle' },
   { id: '6.6', name: 'Formen und Grundkonstruktionen', gebiet: 'Formenfels' },
   { id: '6.7', name: 'Flächen und Volumen', gebiet: 'Baumeisterdorf' },
   { id: '6.8', name: 'Anteile, Brüche, Prozente', gebiet: 'Marktplatz' },
@@ -32,6 +32,7 @@ const CHAPTERS = [
   { id: '6.10', name: 'Körper und Ansichten', gebiet: 'Würfelwerkstatt' },
   { id: '6.11', name: 'Kombinatorik und Zufall', gebiet: 'Glücksjahrmarkt' }
 ];
+CHAPTERS.forEach(c => { c.ready = true; });
 CHAPTERS.forEach(c => { c.units = UNITS.filter(u => u.id.startsWith(c.id + '.')); });
 UNITS.forEach(u => { u.chapter = CHAPTERS.find(c => u.id.startsWith(c.id + '.')); u.ready = !!u.chapter.ready; });
 
@@ -61,6 +62,17 @@ function parseAnswer(s) {
   if (!/^-?\d*\.?\d+$|^-?\d+\.$/.test(s)) return NaN; return parseFloat(s);
 }
 const same = (a, b) => Math.abs(a - b) < 1e-9;
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+const lcm = (a, b) => a / gcd(a, b) * b;
+const fr = (n, d) => { const g = gcd(n, d); return { n: n / g, d: d / g }; };
+const fs = f => f.d === 1 ? String(f.n) : f.n + '/' + f.d;
+/* Bruch lesen: «3/4», «1 1/2» (gemischt), ganze Zahl oder Dezimalzahl */
+function parseFrac(s) {
+  if (s == null) return null; s = String(s).trim().replace(/[’']/g, '').replace(',', '.').replace('−', '-').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ');
+  let m = s.match(/^(-?\d+) (\d+)\/(\d+)$/); if (m) { const w = +m[1], n = +m[2], d = +m[3]; if (!d) return null; return { n: w * d + n, d, ok: gcd(n, d) === 1 }; }
+  m = s.match(/^(-?\d+)\/(\d+)$/); if (m) { const n = +m[1], d = +m[2]; if (!d) return null; return { n, d, ok: gcd(n, d) === 1 }; }
+  const v = parseAnswer(s); if (isNaN(v)) return null; return { n: v, d: 1, ok: Number.isInteger(v) };
+}
 
 /* ---------- Lernziele (Fähigkeiten) ---------- */
 const SK = {};
@@ -268,18 +280,23 @@ skill('klammer', {
 });
 
 /* Vorgerechnetes Beispiel: neue Aufgabe der gleichen Art, mit allen Schritten gelöst */
-function example(id, L) { const t = SK[id].gen(Math.max(1, L - 1)); return { q: t.kind === 'choice' ? t.q + '  (' + t.opts.join(' / ') + ')' : t.q, steps: t.steps.map(s => s.q.replace(/\?\s*$/, '') + ' ' + fmtNum(s.a)), sol: t.sol }; }
+function example(id, L) { const t = SK[id].gen(Math.max(1, L - 1)); return { q: t.kind === 'choice' ? t.q + '  (' + t.opts.join(' / ') + ')' : t.q, pic: t.pic, steps: t.steps.map(s => s.q.replace(/\?\s*$/, '') + ' ' + fmtNum(s.a)), sol: t.sol }; }
+/* Lösung als Text */
+function ansText(t) { if (t.kind === 'choice') return t.opts[t.ok]; if (t.kind === 'frac') return fs({ n: t.fa[0], d: t.fa[1] }); return fmtNum(t.a); }
 
 function task(id, L, sachlich) {
   const t = SK[id].gen(L); t.skill = id; t.L = L; t.kind = t.kind || 'num';
+  if (t.kind === 'frac') { if (!t.fa) t.fa = [t.a, 1]; t.a = t.fa[0] / t.fa[1]; }
   if (sachlich && t.sach && t.sach.length) { t.story = pick(t.sach); }
   return t;
 }
 function check(t, input) {
   if (t.kind === 'choice') return input === t.ok;
+  if (t.kind === 'frac') { const f = parseFrac(input); if (!f) return false; if (!same(f.n / f.d, t.fa[0] / t.fa[1])) return false; return !t.lowest || f.ok; }
   const v = parseAnswer(input); return !isNaN(v) && same(v, t.a);
 }
 function checkStep(s, input) { const v = parseAnswer(input); if (isNaN(v)) return false; return same(v, s.a) || (s.alt || []).some(x => same(v, x)); }
 
-window.ZT = { UNITS, CHAPTERS, SK, task, check, checkStep, example, parseAnswer, fmtNum, ri, pick, shuffle };
+window.ZT = { UNITS, CHAPTERS, SK, task, check, checkStep, example, parseAnswer, parseFrac, fmtNum, ansText, ri, pick, shuffle,
+  H: { skill, D, norm, val, str, S, lift, add, sub, mul, dec, int, P10, same, gcd, lcm, fr, fs, ri, pick, shuffle, parseAnswer, fmtNum } };
 })();
