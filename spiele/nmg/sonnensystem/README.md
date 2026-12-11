@@ -1,0 +1,26 @@
+# Expedition Sonnensystem
+
+3D-Lernspiel zum Sonnensystem für die 5. und 6. Klasse (NMG, Zyklus 2). Läuft im Browser auf PC, Tablet und Handy.
+
+## Spielidee
+
+Die Kinder starten bei der Raumstation Polaris und fliegen mit einem kleinen Raumschiff durch das Sonnensystem. Bordroboter Kiko begleitet sie. Bei Sonne, Merkur, Venus, Erde, Mond, Mars, Jupiter, Saturn, Uranus, Neptun und Pluto lesen sie einen Steckbrief (Daten und drei Fakten) und lösen ein Quiz mit 5 Fragen. Mit 4 richtigen Antworten beim ersten Versuch gibt es einen Stern. Alles Gelesene steht danach im Logbuch.
+
+In der Raumstation warten:
+- Missionen: Planeten-Parade (Reihenfolge ab Sonne), Riesen und Zwerge (nach Grösse), Zwei Familien (Gesteins- oder Gasplanet)
+- Labor: Tag und Nacht (Erde drehen), Mondphasen (Mond auf der Bahn verschieben), Jahreszeiten (Erde um die Sonne bewegen, Tageslänge beobachten), je 3 Aufträge und 3 Fragen
+- Kometen-Quiz: 60 Sekunden gemischte Fragen
+
+Grössen und Abstände sind stark verkleinert. Das Spiel sagt das den Kindern.
+
+## Lehrperson
+
+- «Für die Lehrperson» (mit Zahlencode geschützt): Himmelskörper, Labor und Missionen freigeben, Expertenfragen ein- oder ausschalten. Daraus entstehen Link, QR-Code und Klassen-Code (`SO-…`).
+- Kinder zeigen im Menü ihren Punkte-Code (`SP1.…`). In der Klassenübersicht einfügen oder scannen: bestes Quiz je Himmelskörper, Missionen und Labor, Sterne, Kometen-Rekord und Themen mit den meisten Fehlern.
+- Kein Server, alles bleibt im Browser.
+
+## Dateien
+
+- `daten.js`: Steckbriefe und Fragen (hier lassen sich Fragen ergänzen)
+- `spiel.js`: Welt, Steuerung, Quiz, Missionen, Labor, Lehrer-Ansicht
+- `three.min.js`, `qr.js`, `jsqr.js`: Bibliotheken (MIT), `lehrer-code.js`: Code-Schutz (gleich wie in den anderen Spielen)

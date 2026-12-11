@@ -7,6 +7,7 @@ Lernspiele für die Primarschule, alle unter einem Link: **https://ki-lehrer.git
 | Die Palmhafen-Akten | Deutsch, 5./6. Klasse | https://ki-lehrer.github.io/Spiele/palmhafen/ |
 | Die Chroniken von Zahlental | Mathematik, 6. Klasse | https://ki-lehrer.github.io/Spiele/zahlental/ |
 | Die Brücken von Malmeer | Mathematik, 3./4. Klasse | https://ki-lehrer.github.io/Spiele/malmeer/ |
+| Expedition Sonnensystem | NMG, 5./6. Klasse | https://ki-lehrer.github.io/Spiele/sonnensystem/ |
 
 ## Ein neues Spiel ergänzen
 
