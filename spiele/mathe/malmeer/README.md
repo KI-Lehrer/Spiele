@@ -4,7 +4,7 @@
 
 ## Spielidee
 
-Ein Sturm hat alle Brücken im Inselreich Malmeer weggeweht. Jede Insel gehört zu einer Einmaleins-Reihe und hat ein Tier als Wächter. Jede richtige Rechnung legt ein Brett, 12 Bretter ergeben eine Brücke (1. Stern). Auf der Insel warten der Reihen-Lauf (Vielfache der Reihe nach einsammeln, 2. Stern) und die Meister-Probe (10 Aufgaben ohne Hilfe, 9 richtig, 3. Stern). Die Inseln des grossen Einmaleins liegen hinter den kleinen (13er hinter der 3er-Insel, weil 13 = 10 + 3). Im Blitz-Turm rechnen die Kinder 60 Sekunden gemischt.
+Ein Sturm hat alle Brücken im Inselreich Malmeer weggeweht. Jede Insel gehört zu einer Einmaleins-Reihe und hat ein Tier als Wächter. Jede richtige Rechnung legt ein Brett, 12 Bretter ergeben eine Brücke (1. Stern). Auf der Insel warten der Reihen-Lauf (Vielfache der Reihe nach einsammeln, 2. Stern) und die Meister-Probe (10 Aufgaben ohne Hilfe, 9 richtig, 3. Stern). Die Inseln des grossen Einmaleins liegen hinter den kleinen (13er hinter der 3er-Insel, weil 13 = 10 + 3). Im Blitz-Turm rechnen die Kinder 60 Sekunden gemischt. Mit «🎯 Üben» kreuzen sie mehrere Reihen an und üben sie gemischt (10, 20 oder 30 Rechnungen, mit Hilfe am Punktfeld).
 
 ## Lernen
 
