@@ -11,7 +11,16 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const COARSE = matchMedia('(pointer:coarse)').matches;
+/* Touch-Erkennung: Safari auf dem iPad meldet sich als Mac und mit Tastatur/Trackpad nicht als «coarse».
+   Darum mehrere Merkmale prüfen und zusätzlich bei der ersten Berührung umschalten (Laptop mit Touchscreen). */
+const mq = q => { try { return matchMedia(q).matches; } catch (e) { return false; } };
+const IPAD = navigator.maxTouchPoints > 0 && /Macintosh/.test(navigator.userAgent);
+let COARSE = IPAD || mq('(pointer:coarse)') || mq('(hover:none) and (any-pointer:coarse)') || ((navigator.maxTouchPoints > 0 || 'ontouchstart' in window) && !mq('(pointer:fine)'));
+const setTouch = on => { COARSE = !!on; document.body.classList.toggle('is-touch', COARSE); };
+setTouch(COARSE);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { if (!COARSE) setTouch(true); } else if (e.pointerType === 'mouse' && COARSE && !IPAD && !mq('(any-pointer:coarse)') && !mq('(pointer:coarse)')) setTouch(false); }, { capture: true, passive: true });
+addEventListener('touchstart', () => { if (!COARSE) setTouch(true); }, { capture: true, passive: true });
+{ const jb = document.getElementById('joyb'); if (jb) new MutationObserver(() => document.body.classList.toggle('joyOn', jb.style.display === 'block')).observe(jb, { attributes: true, attributeFilter: ['style'] }); }
 const DOT = '·';
 
 /* =================== Inseln und Wächter =================== */
@@ -970,7 +979,6 @@ function startGame() {
   const nm = $('#tName').value.trim().slice(0, 20);
   if (!nm) { $('#tName').focus(); $('#tName').placeholder = 'Bitte zuerst deinen Vornamen eintippen'; $('#tName').style.borderColor = '#ff7a59'; return; }
   store.name = nm; save(); showScr('title', false); $('#hud').classList.add('on'); inGame = true;
-  if (COARSE) { $('#touchhelp').style.display = 'block'; }
   makePlayer(); P.x = 0; P.z = 2; P.y = TOP; P.rot = Math.PI; yaw = 0; updAll();
   if (!store.intro) setTimeout(intro, 500);
 }

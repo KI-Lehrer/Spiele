@@ -2,8 +2,16 @@
 {
 const D = window.PH_DATEN, T = THREE;
 const $ = s => document.querySelector(s);
-const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-if (touch) document.body.classList.add('is-touch');
+/* Touch-Erkennung: Safari auf dem iPad meldet sich als Mac und mit Tastatur/Trackpad nicht als «coarse».
+   Darum mehrere Merkmale prüfen und zusätzlich bei der ersten Berührung umschalten (Laptop mit Touchscreen). */
+const mq = q => { try { return matchMedia(q).matches; } catch (e) { return false; } };
+const IPAD = navigator.maxTouchPoints > 0 && /Macintosh/.test(navigator.userAgent);
+let touch = IPAD || mq('(pointer:coarse)') || mq('(hover:none) and (any-pointer:coarse)') || ((navigator.maxTouchPoints > 0 || 'ontouchstart' in window) && !mq('(pointer:fine)'));
+const setTouch = on => { touch = !!on; document.body.classList.toggle('is-touch', touch); };
+setTouch(touch);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { if (!touch) setTouch(true); } else if (e.pointerType === 'mouse' && touch && !IPAD && !mq('(any-pointer:coarse)') && !mq('(pointer:coarse)')) setTouch(false); }, { capture: true, passive: true });
+addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
+{ const jb = document.getElementById('joyb'); if (jb) new MutationObserver(() => document.body.classList.toggle('joyOn', jb.style.display === 'block')).observe(jb, { attributes: true, attributeFilter: ['style'] }); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
