@@ -4,19 +4,24 @@
 
 ## Spielidee
 
-Die Kinder starten bei der Raumstation Polaris und fliegen mit einem kleinen Raumschiff durch das Sonnensystem. Bordroboter Kiko begleitet sie. Bei Sonne, Merkur, Venus, Erde, Mond, Mars, Jupiter, Saturn, Uranus, Neptun und Pluto lesen sie einen Steckbrief (Daten und drei Fakten) und lösen ein Quiz mit 5 Fragen. Mit 4 richtigen Antworten beim ersten Versuch gibt es einen Stern. Alles Gelesene steht danach im Logbuch.
+Die Kinder starten bei der Raumstation Polaris und fliegen mit einem kleinen Raumschiff durch das Sonnensystem. Bordroboter Kiko begleitet sie. Bei Sonne, Merkur, Venus, Erde, Mond, Mars, Jupiter, Saturn, Uranus, Neptun und Pluto lesen sie einen Steckbrief (Daten wie im Planeten-Reisepass und Fakten) und lösen ein Quiz mit 5 Fragen. Mit 4 richtigen Antworten beim ersten Versuch gibt es einen Stern. Alles Gelesene steht danach im Logbuch.
 
 In der Raumstation warten:
-- Missionen: Planeten-Parade (Reihenfolge ab Sonne), Riesen und Zwerge (nach Grösse), Zwei Familien (Gesteins- oder Gasplanet)
+- Missionen: Planeten-Parade (Reihenfolge ab Sonne), Riesen und Zwerge (nach Grösse), Drei Familien (Gesteinsplanet, Gasriese oder Eisriese)
 - Labor: Tag und Nacht (Erde drehen), Mondphasen (Mond auf der Bahn verschieben), Jahreszeiten (Erde um die Sonne bewegen, Tageslänge beobachten), je 3 Aufträge und 3 Fragen
+- Forscherposten (Infokarte und Quiz): Leben im All, Finsternisse und Gezeiten, Raumfahrt, Lichtjahre und Galaxie
 - Kometen-Quiz: 60 Sekunden gemischte Fragen
 
 Grössen und Abstände sind stark verkleinert. Das Spiel sagt das den Kindern.
 
+## Unterrichtsmaterial
+
+Die Inhalte folgen dem Forscherheft «Unser Sonnensystem» (Level 1 bis 5), dem Begleitdossier (Level 6 Raumfahrt, Station E) und dem Planeten-Reisepass. Die Steckbriefe enthalten die Werte aus den Lösungen des Reisepasses, die Planeten sind wie im Heft in Gesteinsplaneten, Gasriesen und Eisriesen eingeteilt.
+
 ## Lehrperson
 
-- «Für die Lehrperson» (mit Zahlencode geschützt): Himmelskörper, Labor und Missionen freigeben, Expertenfragen ein- oder ausschalten. Daraus entstehen Link, QR-Code und Klassen-Code (`SO-…`).
-- Kinder zeigen im Menü ihren Punkte-Code (`SP1.…`). In der Klassenübersicht einfügen oder scannen: bestes Quiz je Himmelskörper, Missionen und Labor, Sterne, Kometen-Rekord und Themen mit den meisten Fehlern.
+- «Für die Lehrperson» (mit Zahlencode geschützt): Himmelskörper, Labor, Missionen und Forscherposten freigeben, Expertenfragen ein- oder ausschalten. Daraus entstehen Link, QR-Code und Klassen-Code (`SO-…`).
+- Kinder zeigen im Menü ihren Punkte-Code (`SP1.…`). In der Klassenübersicht einfügen oder scannen: bestes Quiz je Himmelskörper, Missionen, Labor und Forscherposten, Sterne, Kometen-Rekord und Themen mit den meisten Fehlern.
 - Kein Server, alles bleibt im Browser.
 
 ## Dateien
