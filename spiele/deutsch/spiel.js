@@ -197,9 +197,12 @@ function soundUpdate(dt, d) {
 }
 
 /* ---------------- Renderer & Szene ---------------- */
-const R = new T.WebGLRenderer({ antialias: !touch, powerPreference: 'high-performance' });
-R.setPixelRatio(store.low ? 1 : Math.min(devicePixelRatio || 1, touch ? 1.5 : 2));
-R.shadowMap.enabled = !store.low; R.shadowMap.type = T.PCFSoftShadowMap;
+/* Grafik-Qualität (grafik-plus.js): «Grafik: einfach» bleibt wie bisher, sonst wählt das Spiel nach Gerät (Tablet/Handy = mittel, Computer = hoch) */
+const GP = window.GRAFIK_PLUS;
+const GQ = GP.einstellungen(store.low ? 'einfach' : GP.waehle(store.gq || 'auto', touch));
+if (!store.low && !store.gq && store.gqDown) { if (store.gqDown >= 1) GQ.pr = 1; if (store.gqDown >= 2) GQ.schatten = Math.min(GQ.schatten, 1024); }
+const R = new T.WebGLRenderer({ antialias: GQ.aa && !touch, powerPreference: 'high-performance' });
+GP.renderer(R, GQ, false); // ohne Filmkurve: die warmen Abendfarben bleiben kräftig
 $('#game').appendChild(R.domElement);
 const scene = new T.Scene();
 scene.fog = new T.Fog(0xff9f86, store.low ? 70 : 90, store.low ? 230 : 330);
@@ -208,7 +211,7 @@ const SUN = new T.Vector3(.12, .1, 1).normalize();
 
 const hemi = new T.HemisphereLight(0xffd9f2, 0x6b4a86, .78); scene.add(hemi);
 const sun = new T.DirectionalLight(0xffc08a, 1.05);
-sun.castShadow = true; sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
+sun.castShadow = true; sun.shadow.mapSize.set(GQ.schatten || 1024, GQ.schatten || 1024); sun.shadow.normalBias = .03;
 Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 260 });
 sun.shadow.bias = -.0008; scene.add(sun, sun.target);
 
@@ -419,7 +422,7 @@ const waterGeo = new T.PlaneGeometry(2400, 2000, 72, 60); waterGeo.rotateX(-Math
   }
   waterGeo.setAttribute('color', new T.BufferAttribute(col, 3));
 }
-const water = new T.Mesh(waterGeo, new T.MeshPhongMaterial({ vertexColors: true, specular: 0xffd0a0, shininess: 60, flatShading: true, transparent: true, opacity: .95 }));
+const water = new T.Mesh(waterGeo, GQ.wasser ? GP.wasser({ vertexFarben: true, vertexWellen: 0, wellen: .7, alpha: .95, sonne: SUN, spiegel: .3 }) : new T.MeshPhongMaterial({ vertexColors: true, specular: 0xffd0a0, shininess: 60, flatShading: true, transparent: true, opacity: .95 }));
 water.position.set(0, -.35, -300); scene.add(water);
 const wBase = Float32Array.from(waterGeo.attributes.position.array);
 
@@ -2712,7 +2715,7 @@ const rain = (() => {
   const N = touch || store.low ? 700 : 1500, pos = new Float32Array(N * 6), tip = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) { const x = Math.random() * 60, y = Math.random() * 30, z = Math.random() * 60; pos.set([x, y, z, x, y, z], i * 6); tip[i * 2 + 1] = 1; }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('tip', new T.BufferAttribute(tip, 1));
-  const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, c: { value: new T.Vector3() }, col: { value: new T.Color(0xc8d4f0) } },
+  const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, c: { value: new T.Vector3() }, col: { value: new T.Color(0xc8d4f0).convertLinearToSRGB() } },
     vertexShader: 'attribute float tip;uniform float t;uniform vec3 c;varying float a;void main(){vec3 p=position;p.x=c.x+mod(p.x-c.x,60.)-30.;p.z=c.z+mod(p.z-c.z,60.)-30.;p.y=c.y-12.+mod(p.y-t*24.,30.);p.y-=tip*1.1;p.x+=tip*.18;a=1.-tip*.8;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
     fragmentShader: 'uniform vec3 col;varying float a;void main(){gl_FragColor=vec4(col,.7*a);}' });
   const r = new T.LineSegments(g, m); r.frustumCulled = false; r.visible = false; r.renderOrder = 5; scene.add(r); return r;
@@ -3158,6 +3161,19 @@ function arrowHud() {
   a.style.display = 'block'; a.style.left = cx + Math.cos(ang) * k + 'px'; a.style.top = cy + Math.sin(ang) * k + 'px'; a.style.transform = 'rotate(' + (ang + Math.PI / 2) + 'rad)';
 }
 let frameN = 0, lastSea = .5;
+/* Wasser folgt Sonne, Mond, Wetter und Nebelfarbe */
+function wasserTick() {
+  const m = water.material; if (!m.userData.update) return; m.userData.update(time);
+  const u = m.uniforms; u.dir.value.copy(SUN); u.sonne.value.copy(sun.color).multiplyScalar(Math.min(1.2, sun.intensity)); u.himmel.value.copy(scene.fog.color);
+  u.licht.value = Math.min(1, sun.intensity / 1.05); u.hell.value = Math.max(.25, Math.min(1.15, hemi.intensity / .78));
+}
+/* Ruckelt es: zuerst weniger Bildpunkte, dann kleinere Schatten (wird gespeichert) */
+const gfxWatch = GP.waechter(() => {
+  if (store.low || store.gq) return false;
+  if (R.getPixelRatio() > 1) { R.setPixelRatio(1); resize(); store.gqDown = 1; save(); return true; }
+  if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } store.gqDown = 2; save(); return true; }
+  return false;
+});
 function frame(now) {
   frameN++;
   requestAnimationFrame(frame);
@@ -3165,6 +3181,7 @@ function frame(now) {
   if (ST.mode === 'play' && !ST.paused) { update(dt); lessonTick(dt); }
   const life = updateLife(dt); if (ST.mode === 'play' && !ST.paused) checkRules(dt); const pol = updatePolice(dt); animateWorld(dt); animateDetails(dt); animFx(dt); ambiTick(dt); lookTick(dt); if (ST.mode === 'play') { goldTick(dt); thiefTick(dt); } placeCamera(dt);
   soundUpdate(dt, { sea: ST.mode === 'play' ? (frameN % 20 ? lastSea : (lastSea = seaNearOf(ST.px, ST.pz))) : .5, z: ST.mode === 'play' ? ST.pz : 60, veh: ST.mode === 'play' && ST.veh ? ST.veh.type : null, speed: ST.mode === 'play' && !ST.paused && ST.veh ? ST.veh.speed : 0, traffic: life.traffic, trafSp: life.trafSp, slip: ST.mode === 'play' && !ST.paused && ST.veh ? ST.veh.slip : 0, siren: ST.mode === 'play' ? pol.siren : 1e9 });
+  wasserTick(); if (ST.mode === 'play') gfxWatch(dt);
   R.render(scene, cam);
   if (ST.mode === 'play') { drawMini(); arrowHud(); }
 }

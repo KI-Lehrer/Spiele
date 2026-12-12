@@ -45,7 +45,7 @@ function einstellungen(stufe) {
 /* Renderer einrichten: richtige Ausgabe, Filmkurve (ACES), weiche Schatten */
 function renderer(ren, q, belichtung) {
   ren.outputEncoding = THREE.sRGBEncoding;
-  ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = belichtung || 1.15;
+  if (belichtung === false) ren.toneMapping = THREE.NoToneMapping; else { ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = belichtung || 1.15; }
   ren.shadowMap.enabled = !!q.schatten; ren.shadowMap.type = THREE.PCFSoftShadowMap;
   ren.setPixelRatio(Math.min(devicePixelRatio || 1, q.pr));
 }
@@ -104,20 +104,30 @@ function wasser(o) {
     t: { value: 0 }, tief: { value: new THREE.Color(o.tief || '#0e6f8f') }, flach: { value: new THREE.Color(o.flach || '#36c6d8') },
     himmel: { value: new THREE.Color(o.himmel || '#bfe9ff') }, sonne: { value: new THREE.Color(o.sonnenfarbe || '#fff6dd') },
     dir: { value: (o.sonne || new THREE.Vector3(.5, .6, .35)).clone().normalize() }, wellen: { value: o.wellen == null ? 1 : o.wellen },
-    alpha: { value: o.alpha == null ? .92 : o.alpha }
+    alpha: { value: o.alpha == null ? .92 : o.alpha }, vwellen: { value: o.vertexWellen == null ? (o.wellen == null ? 1 : o.wellen) : o.vertexWellen },
+    hell: { value: 1 }, licht: { value: 1 }, spiegel: { value: o.spiegel == null ? .65 : o.spiegel }
   }]);
   const m = new THREE.ShaderMaterial({
-    uniforms: u, transparent: u.alpha.value < 1, fog: true, depthWrite: true,
-    vertexShader: `uniform float t, wellen; varying vec3 vW; varying float vH;
+    uniforms: u, transparent: u.alpha.value < 1, fog: true, depthWrite: true, defines: o.vertexFarben ? { VFARBE: 1 } : {},
+    vertexShader: `uniform float t, vwellen; varying vec3 vW; varying float vH;
+#ifdef VFARBE
+attribute vec3 color; varying vec3 vC;
+#endif
 #include <fog_pars_vertex>
 void main(){
+  #ifdef VFARBE
+  vC = color;
+  #endif
   vec4 w = modelMatrix * vec4(position, 1.0);
-  float h = (sin(w.x * .15 + t * 1.2) * .12 + cos(w.z * .12 + t) * .1 + sin((w.x + w.z) * .4 + t * 2.0) * .03) * wellen;
+  float h = (sin(w.x * .15 + t * 1.2) * .12 + cos(w.z * .12 + t) * .1 + sin((w.x + w.z) * .4 + t * 2.0) * .03) * vwellen;
   w.y += h; vH = h; vW = w.xyz;
   vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`,
-    fragmentShader: `uniform float t, wellen, alpha; uniform vec3 tief, flach, himmel, sonne, dir; varying vec3 vW; varying float vH;
+    fragmentShader: `uniform float t, wellen, alpha, hell, licht, spiegel; uniform vec3 tief, flach, himmel, sonne, dir; varying vec3 vW; varying float vH;
+#ifdef VFARBE
+varying vec3 vC;
+#endif
 #include <fog_pars_fragment>
 float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -130,13 +140,18 @@ void main(){
   vec3 n = normalize(vec3((a - bx) * .9 * wellen, 1.0, (a - bz) * .9 * wellen));
   vec3 v = normalize(cameraPosition - vW);
   float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+  #ifdef VFARBE
+  vec3 col = vC * (.9 + (a - .9) * .25);
+  #else
   vec3 col = mix(tief, flach, clamp(.55 + vH * 2.5 + (a - .9) * .35, 0.0, 1.0));
-  col = mix(col, himmel, fr * .65);
+  #endif
+  col *= hell;
+  col = mix(col, himmel, fr * spiegel);
   vec3 r = reflect(-v, n);
   float sp = pow(max(dot(r, dir), 0.0), 220.0) * 3.5 + pow(max(dot(r, dir), 0.0), 30.0) * .25;
-  col += sonne * sp;
+  col += sonne * sp * licht;
   float glitzer = step(.985, n2(p * 9.0 + vec2(t * 1.7, -t))) * pow(max(dot(r, dir), 0.0), 8.0);
-  col += sonne * glitzer * 1.5;
+  col += sonne * glitzer * 1.5 * licht;
   gl_FragColor = vec4(col, mix(alpha, 1.0, fr));
   #include <tonemapping_fragment>
   #include <encodings_fragment>
