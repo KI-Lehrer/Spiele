@@ -28,4 +28,13 @@ Die Inhalte folgen dem Forscherheft «Unser Sonnensystem» (Level 1 bis 5), dem 
 
 - `daten.js`: Steckbriefe und Fragen (hier lassen sich Fragen ergänzen)
 - `spiel.js`: Welt, Steuerung, Quiz, Missionen, Labor, Lehrer-Ansicht
+- `grafik.js`: Grafik (Qualitätsstufen, gezeichnete Planeten-Oberflächen, Milchstrasse, Sonne, Atmosphären, Asteroiden)
+- `nachbearbeitung.js`: Leuchten (Bloom) aus three.js r128 (MIT)
 - `three.min.js`, `qr.js`, `jsqr.js`: Bibliotheken (MIT), `lehrer-code.js`: Code-Schutz (gleich wie in den anderen Spielen)
+
+## Grafik
+
+Im Menü unter Einstellungen: Automatisch (empfohlen), Hoch, Mittel, Einfach.
+- Automatisch: Computer bekommen «Hoch» (mit Leuchten), Tablets und Handys «Mittel», sehr schwache Geräte «Einfach». Ruckelt das Spiel, schaltet es zuerst das Leuchten aus, dann die Auflösung herunter, und merkt sich das.
+- Die feinen Planeten-Oberflächen und der Sternenhimmel werden nach dem Start Schritt für Schritt gezeichnet, darum ist das Spiel sofort bereit.
+- Die alte Einstellung «Einfache Grafik» wird als «Einfach» übernommen. Spielstand und Codes ändern sich nicht.
