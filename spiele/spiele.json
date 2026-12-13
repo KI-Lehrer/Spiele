@@ -42,5 +42,16 @@
     "symbol": "🪐",
     "farbe1": "#3a6fe0",
     "farbe2": "#1b1240"
+  },
+  {
+    "pfad": "mensch",
+    "ordner": "spiele/nmg/mensch",
+    "titel": "Expedition Mensch",
+    "fach": "NMG",
+    "klasse": "5./6. Klasse",
+    "text": "Fliege mit der Nano-Kapsel durch den Körper, erforsche Organe, Sinne, Skelett und Muskeln und mache Experimente im Labor.",
+    "symbol": "🫀",
+    "farbe1": "#3fe0c5",
+    "farbe2": "#0b2a45"
   }
 ]
