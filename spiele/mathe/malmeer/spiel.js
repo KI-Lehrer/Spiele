@@ -205,7 +205,12 @@ function tipText(t, v) {
 
 /* =================== 3D-Welt =================== */
 const W = { scene: null, cam: null, ren: null, isl: {}, br: {}, water: null, t: 0 };
-let SPAR = store.spar == null ? COARSE : store.spar;
+const GP = window.GRAFIK_PLUS;
+// Grafik-Qualität: «auto» wählt nach Gerät; alte Einstellung «Einfache Grafik» (store.spar) wird übernommen
+const gqPref = () => store.gq || (store.spar === true ? 'einfach' : 'auto');
+const GQ = GP.einstellungen(GP.waehle(gqPref(), COARSE, store.spar));
+if (gqPref() === 'auto' && store.gqDown) { if (store.gqDown >= 1) GQ.pr = 1; if (store.gqDown >= 2) GQ.schatten = Math.min(GQ.schatten, 512); }
+const SPAR = GQ.stufe === 'einfach', SCHATTEN = GQ.schatten > 0;
 const HUB_R = 9, R1 = 27, R2 = 47, ISL_R = 6, TOP = .55;
 function iPos(n) { const i = (n - 1) % 10, R = n <= 10 ? R1 : R2, a = -Math.PI / 2 + i * Math.PI / 5; return { x: Math.cos(a) * R, z: Math.sin(a) * R, a }; }
 function bSeg(n) {
@@ -220,34 +225,34 @@ function rr(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y
 function label(text, o) {
   o = o || {};
   const t = canvasTex(512, 160, (g, w, h) => { g.font = `700 ${o.fs || 64}px Fredoka, Nunito, sans-serif`; const tw = g.measureText(text).width; const pw = Math.min(w - 8, tw + 60); g.fillStyle = o.bg || 'rgba(9,52,66,.86)'; rr(g, (w - pw) / 2, 24, pw, 112, 50); g.fill(); g.lineWidth = 6; g.strokeStyle = o.line || '#ffc93c'; g.stroke(); g.fillStyle = o.color || '#fffaf0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 84); });
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); const sc = o.scale || 1; s.scale.set(3.6 * sc, 1.125 * sc, 1); return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); const sc = o.scale || 1; s.scale.set(3.6 * sc, 1.125 * sc, 1); return s;
 }
 function numSprite(v, bg) {
   const t = canvasTex(128, 128, g => { g.fillStyle = bg || '#fff'; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.lineWidth = 8; g.strokeStyle = '#ffffff'; g.stroke(); g.fillStyle = '#0b2a35'; g.font = `700 ${String(v).length > 2 ? 52 : 66}px Fredoka, Nunito, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(v, 64, 68); });
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(1.3, 1.3, 1); return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); s.scale.set(1.3, 1.3, 1); return s;
 }
 const MAT = {}; const mat = (c, o) => { const k = c + JSON.stringify(o || {}); return MAT[k] || (MAT[k] = new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}))); };
-function mesh(geo, color, x, y, z, o) { const m = new THREE.Mesh(geo, typeof color === 'string' || typeof color === 'number' ? mat(color, o) : color); m.position.set(x || 0, y || 0, z || 0); m.castShadow = !SPAR; m.receiveShadow = !SPAR; return m; }
+function mesh(geo, color, x, y, z, o) { const m = new THREE.Mesh(geo, typeof color === 'string' || typeof color === 'number' ? mat(color, o) : color); m.position.set(x || 0, y || 0, z || 0); m.castShadow = SCHATTEN; m.receiveShadow = SCHATTEN; return m; }
 const glowTex = canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.4, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
 
 function initWorld() {
-  const ren = new THREE.WebGLRenderer({ antialias: !SPAR, powerPreference: 'high-performance' });
-  ren.setPixelRatio(Math.min(devicePixelRatio || 1, SPAR ? 1 : 1.6)); ren.setSize(innerWidth, innerHeight);
-  ren.shadowMap.enabled = !SPAR; ren.shadowMap.type = THREE.PCFSoftShadowMap;
-  if ('outputEncoding' in ren) ren.outputEncoding = THREE.sRGBEncoding;
+  const ren = new THREE.WebGLRenderer({ antialias: GQ.aa, powerPreference: 'high-performance' });
+  GP.renderer(ren, GQ, 1); ren.setSize(innerWidth, innerHeight);
   $('#game').appendChild(ren.domElement);
   const scene = new THREE.Scene();
   scene.background = canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5ec8f2'); gr.addColorStop(.55, '#b6ecff'); gr.addColorStop(1, '#fff3d0'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
-  scene.fog = new THREE.Fog('#c9efff', 70, 150);
+  scene.fog = new THREE.Fog('#c4ebfa', 80, 175);
+  const SONNE = new THREE.Vector3(30, 50, 20).normalize();
+  W.sky = GP.himmel({ oben: '#2f8fdc', horizont: '#c4ebfa', unten: '#c4ebfa', sonne: SONNE, radius: 300 }); scene.add(W.sky);
   const cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .1, 400);
-  scene.add(new THREE.HemisphereLight('#e8f8ff', '#5a8a5a', .75));
-  const sun = new THREE.DirectionalLight('#fff4dc', .85); sun.position.set(30, 50, 20); sun.castShadow = !SPAR;
-  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 5, far: 120 });
+  scene.add(new THREE.HemisphereLight('#d8f0ff', '#6f8f4f', .8));
+  const sun = new THREE.DirectionalLight('#fff0d0', 1.45); sun.position.set(30, 50, 20); sun.castShadow = SCHATTEN;
+  sun.shadow.mapSize.set(GQ.schatten || 512, GQ.schatten || 512); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 5, far: 120 });
   scene.add(sun); scene.add(sun.target); W.sun = sun;
   Object.assign(W, { scene, cam, ren });
   // Meer
   const wg = new THREE.PlaneGeometry(420, 420, SPAR ? 1 : 70, SPAR ? 1 : 70); wg.rotateX(-Math.PI / 2);
-  const water = new THREE.Mesh(wg, new THREE.MeshPhongMaterial({ color: '#2fb3d1', shininess: 70, specular: '#bff3ff', transparent: true, opacity: .92 }));
+  const water = new THREE.Mesh(wg, GQ.wasser ? GP.wasser({ tief: '#0f7a96', flach: '#3cc9d9', himmel: '#c4ebfa', sonne: SONNE, alpha: .9 }) : new THREE.MeshPhongMaterial({ color: '#2fb3d1', shininess: 70, specular: '#bff3ff', transparent: true, opacity: .92 }));
   water.position.y = -.25; water.receiveShadow = false; scene.add(water); W.water = water; W.wbase = wg.attributes.position.array.slice();
   const deep = new THREE.Mesh(new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2), mat('#1a7f9a')); deep.position.y = -2.2; scene.add(deep);
   buildHub();
@@ -258,10 +263,15 @@ function initWorld() {
   const bm = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 14, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide }));
   bm.position.y = 7; W.beacon.add(bm); scene.add(W.beacon);
 }
+/* Gras und Sand mit feiner Musterung statt einfarbig */
+const FL = {};
+const flTex = canvasTex(256, 256, (g, w) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, w); for (let i = 0; i < 2600; i++) { const v = 200 + Math.random() * 55 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * w, Math.random() * w, 2 + Math.random() * 3, 2 + Math.random() * 3); } for (let i = 0; i < 40; i++) { const r = g.createRadialGradient(0, 0, 0, 0, 0, 30); r.addColorStop(0, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.save(); g.translate(Math.random() * w, Math.random() * w); g.fillStyle = r; g.fillRect(-30, -30, 60, 60); g.restore(); } });
+flTex.wrapS = flTex.wrapT = THREE.RepeatWrapping;
+function flaeche(c, rep) { const k = c + rep; if (FL[k]) return FL[k]; const t = flTex.clone(); t.needsUpdate = true; t.repeat.set(rep, rep); return (FL[k] = new THREE.MeshLambertMaterial({ color: c, map: t })); }
 function sandIsland(x, z, r, grass) {
   const g = new THREE.Group(); g.position.set(x, 0, z);
-  g.add(mesh(new THREE.CylinderGeometry(r + .6, r + 2.4, 3, 28), '#f1d29a', 0, -1.3, 0));
-  g.add(mesh(new THREE.CylinderGeometry(r - .5, r + .2, .55, 28), grass || '#7cc65a', 0, .28, 0));
+  g.add(mesh(new THREE.CylinderGeometry(r + .6, r + 2.4, 3, 28), SPAR ? '#f1d29a' : flaeche('#f1d29a', 6), 0, -1.3, 0));
+  g.add(mesh(new THREE.CylinderGeometry(r - .5, r + .2, .55, 28), SPAR ? (grass || '#7cc65a') : flaeche(grass || '#7cc65a', 3), 0, .28, 0));
   return g;
 }
 function palm(x, z, s) {
@@ -829,6 +839,13 @@ function tickConfetti(dt) {
 
 /* =================== Hauptschleife =================== */
 let last = performance.now(), inGame = false;
+/* Ruckelt es bei «automatisch»: zuerst weniger Bildpunkte, dann kleinere Schatten (wird gespeichert) */
+const gfxWatch = GP.waechter(() => {
+  if (gqPref() !== 'auto') return false;
+  if (W.ren.getPixelRatio() > 1) { W.ren.setPixelRatio(1); W.ren.setSize(innerWidth, innerHeight); store.gqDown = 1; save(); return true; }
+  if (W.sun.castShadow && W.sun.shadow.mapSize.x > 512) { W.sun.shadow.mapSize.set(512, 512); if (W.sun.shadow.map) { W.sun.shadow.map.dispose(); W.sun.shadow.map = null; } store.gqDown = 2; save(); return true; }
+  return false;
+});
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - last) / 1000); last = now; W.t += dt;
@@ -869,7 +886,9 @@ function loop(now) {
   W.mira.t += dt; W.mira.body.rotation.z = Math.sin(W.mira.t * 1.6) * .06;
   if (W.boat) { W.boat.position.y = -.1 + Math.sin(W.t * 1.3) * .08; W.boat.rotation.z = Math.sin(W.t) * .05; }
   if (target && inGame) { W.beacon.visible = true; W.beacon.position.set(target.x, 0, target.z); W.beacon.children[0].material.opacity = .18 + Math.sin(W.t * 3) * .08; } else W.beacon.visible = false;
-  if (!SPAR && W.water) { const pos = W.water.geometry.attributes.position, a = pos.array, b0 = W.wbase; for (let i = 0; i < a.length; i += 3) a[i + 1] = Math.sin(b0[i] * .15 + W.t * 1.2) * .12 + Math.cos(b0[i + 2] * .12 + W.t) * .1; pos.needsUpdate = true; }
+  if (W.water && W.water.material.userData.update) W.water.material.userData.update(W.t);
+  W.sky.userData.update(W.cam, W.t); gfxWatch(dt);
+  if (!SPAR && W.water && !GQ.wasser) { const pos = W.water.geometry.attributes.position, a = pos.array, b0 = W.wbase; for (let i = 0; i < a.length; i += 3) a[i + 1] = Math.sin(b0[i] * .15 + W.t * 1.2) * .12 + Math.cos(b0[i + 2] * .12 + W.t) * .1; pos.needsUpdate = true; }
   tickConfetti(dt);
   W.ren.render(W.scene, W.cam);
 }
@@ -921,7 +940,7 @@ function openMenu(tab) {
     const c = cls(); const list = []; for (let n = 1; n <= 20; n++) if (c.mask & (1 << (n - 1))) list.push(n);
     h += `<p>Im Moment offen: <b>${list.join(', ')}</b>${c.fl.includes('T') ? ' · mit Teilen' : ''}${c.fl.includes('L') ? ' · mit Lücken' : ''}${c.fl.includes('Z') ? ' · Meister-Probe mit Zeit' : ''}</p><p>Hat dir deine Lehrperson einen Klassen-Code gegeben? Tippe ihn hier ein:</p><div class="row"><input id="mCls" placeholder="EM-…" style="flex:1;min-width:160px"><button id="mClsOk">Übernehmen</button></div><div class="fb" id="mClsFb"></div>`;
   } else {
-    h += `<div class="col"><label class="chk"><input type="checkbox" id="oTon" ${store.ton ? 'checked' : ''}> Töne</label><label class="chk"><input type="checkbox" id="oSpar" ${SPAR ? 'checked' : ''}> Einfache Grafik (für langsame Geräte, lädt neu)</label><button class="co" id="oReset">Spielstand löschen und neu beginnen</button></div>`;
+    h += `<div class="col"><label class="chk"><input type="checkbox" id="oTon" ${store.ton ? 'checked' : ''}> Töne</label><label class="chk">Grafik: <select id="oGq" style="font:inherit;padding:6px 10px;border-radius:10px;margin-left:8px">${[['auto', 'Automatisch (empfohlen)'], ['hoch', 'Hoch'], ['mittel', 'Mittel (für Tablet und Handy)'], ['einfach', 'Einfach (für langsame Geräte)']].map(([v, t]) => `<option value="${v}" ${gqPref() === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><span class="sm mut">Im Moment: ${GQ.stufe}. Eine Änderung lädt das Spiel neu, dein Spielstand bleibt.</span><button class="co" id="oReset">Spielstand löschen und neu beginnen</button></div>`;
   }
   panel(h);
   $('#pCard').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openMenu(b.dataset.tab));
@@ -934,8 +953,8 @@ function openMenu(tab) {
   if (tab === 'klasse') $('#mClsOk').onclick = () => { const r = readCls($('#mCls').value); if (!r) { $('#mClsFb').className = 'fb bad'; $('#mClsFb').textContent = 'Dieser Code stimmt nicht. Prüfe ihn nochmals.'; return; } applyCls(r); $('#mClsFb').className = 'fb ok'; $('#mClsFb').textContent = 'Übernommen!'; setTimeout(() => openMenu('klasse'), 700); };
   if (tab === 'opt') {
     $('#oTon').onchange = e => { store.ton = e.target.checked; save(); };
-    $('#oSpar').onchange = e => { store.spar = e.target.checked; save(); location.reload(); };
-    $('#oReset').onclick = () => say('Neu beginnen?', '⚠️', 'Alle Bretter, Sterne und dein Lernstand werden gelöscht. Der Klassen-Code bleibt.', [['Ja, löschen', () => { const c = store.cls; localStorage.removeItem(KEY); store = { name: '', look: 0, f: {}, br: {}, st: {}, rec: 0, intro: false, cls: c, ton: true, spar: store.spar, seenBig: false }; save(); location.reload(); }, 'co'], ['Abbrechen', null, 'sec']]);
+    $('#oGq').onchange = e => { store.gq = e.target.value; store.spar = null; store.gqDown = 0; save(); location.reload(); };
+    $('#oReset').onclick = () => say('Neu beginnen?', '⚠️', 'Alle Bretter, Sterne und dein Lernstand werden gelöscht. Der Klassen-Code bleibt.', [['Ja, löschen', () => { const c = store.cls; localStorage.removeItem(KEY); store = { name: '', look: 0, f: {}, br: {}, st: {}, rec: 0, intro: false, cls: c, ton: true, spar: store.spar, gq: store.gq, seenBig: false }; save(); location.reload(); }, 'co'], ['Abbrechen', null, 'sec']]);
   }
 }
 function copy(t) { try { navigator.clipboard.writeText(t); } catch (e) { } }

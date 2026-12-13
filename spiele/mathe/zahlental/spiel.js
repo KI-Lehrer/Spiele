@@ -202,7 +202,12 @@ const bossReady = ch => !store.bossDone[ch] && qOf(ch).every(q => isUnl(q.unit) 
 
 /* =================== 3D-Welt =================== */
 const W = { scene: null, cam: null, ren: null, sun: null, world: null, fog: [], portals: [] };
-let SPAR = store.spar == null ? (COARSE && Math.min(screen.width, screen.height) < 500) : store.spar;
+const GP = window.GRAFIK_PLUS;
+// Grafik-Qualität: «auto» wählt nach Gerät (kleines Handy = einfach); alter Sparmodus (store.spar) wird übernommen
+const gqPref = () => store.gq || (store.spar === true ? 'einfach' : 'auto');
+const GQ = GP.einstellungen(gqPref() === 'auto' && COARSE && Math.min(screen.width, screen.height) < 500 ? 'einfach' : GP.waehle(gqPref(), COARSE, store.spar));
+if (gqPref() === 'auto' && store.gqDown) { if (store.gqDown >= 1) GQ.pr = 1; if (store.gqDown >= 2) GQ.schatten = Math.min(GQ.schatten, 1024); }
+const SPAR = GQ.stufe === 'einfach', SCHATTEN = GQ.schatten > 0;
 const RIVER = z => 13 + 4 * Math.sin(z * .06);
 const CEN = { x: 0, z: -5 };
 function Hval(x, z) {
@@ -232,31 +237,32 @@ function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.w
 const glowTex = canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.4, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
 function label(text, color, scale) {
   const t = canvasTex(512, 128, (g, w, h) => { g.font = '700 56px Fredoka, Nunito, sans-serif'; const tw = g.measureText(text).width; g.fillStyle = 'rgba(20,38,29,.82)'; const pw = Math.min(w - 8, tw + 50); g.beginPath(); g.roundRect ? g.roundRect((w - pw) / 2, 18, pw, 88, 40) : g.rect((w - pw) / 2, 18, pw, 88); g.fill(); g.fillStyle = color || '#fff8e8'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 64); });
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, transparent: true })); s.scale.set(4 * (scale || 1), 1 * (scale || 1), 1); return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, transparent: true, toneMapped: false })); s.scale.set(4 * (scale || 1), 1 * (scale || 1), 1); return s;
 }
 function markerSprite(ch, bg) {
   const t = canvasTex(128, 128, (g) => { g.fillStyle = bg; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); g.lineWidth = 8; g.strokeStyle = '#5a3d07'; g.stroke(); g.fillStyle = '#2a1a05'; g.font = '900 84px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 64, 70); });
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true })); s.scale.set(1.1, 1.1, 1); return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, toneMapped: false })); s.scale.set(1.1, 1.1, 1); return s;
 }
 const MAT = {}; const mat = (c, o) => { const k = c + JSON.stringify(o || {}); return MAT[k] || (MAT[k] = new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}))); };
-function mesh(geo, color, x, y, z, o) { const m = new THREE.Mesh(geo, typeof color === 'string' || typeof color === 'number' ? mat(color, o) : color); m.position.set(x || 0, y || 0, z || 0); m.castShadow = !SPAR; m.receiveShadow = !SPAR; return m; }
+function mesh(geo, color, x, y, z, o) { const m = new THREE.Mesh(geo, typeof color === 'string' || typeof color === 'number' ? mat(color, o) : color); m.position.set(x || 0, y || 0, z || 0); m.castShadow = SCHATTEN; m.receiveShadow = !SPAR; return m; }
 const stripeTex = (a, b, n) => { const t = canvasTex(128, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect(i * w / 8, 0, w / 8, h); } }); t.wrapS = THREE.RepeatWrapping; t.repeat.set(n || 1, 1); return t; };
 const texMat = t => new THREE.MeshLambertMaterial({ map: t });
 
 function initRenderer() {
-  const ren = new THREE.WebGLRenderer({ antialias: !SPAR, powerPreference: 'high-performance' });
-  ren.setPixelRatio(SPAR ? 1 : Math.min(2, devicePixelRatio || 1)); ren.setSize(innerWidth, innerHeight);
-  ren.shadowMap.enabled = !SPAR; ren.shadowMap.type = THREE.PCFSoftShadowMap;
+  const ren = new THREE.WebGLRenderer({ antialias: GQ.aa, powerPreference: 'high-performance' });
+  GP.renderer(ren, GQ, 1); ren.setSize(innerWidth, innerHeight);
   $('#game').appendChild(ren.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#bfe1f2'); scene.fog = new THREE.Fog('#d4e8ee', 70, SPAR ? 150 : 210);
   const cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .1, 500);
   W.ren = ren; W.scene = scene; W.cam = cam;
-  scene.add(new THREE.HemisphereLight('#dff1ff', '#5e7f3b', .78));
-  const sun = new THREE.DirectionalLight('#fff0d2', .95); sun.position.set(-30, 50, 25); sun.castShadow = !SPAR;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 }); sun.shadow.bias = -.0006;
+  scene.add(new THREE.HemisphereLight('#dff1ff', '#5e7f3b', .8));
+  const sun = new THREE.DirectionalLight('#fff0d2', 1.45); sun.position.set(-30, 50, 25); sun.castShadow = SCHATTEN;
+  W.sonne = new THREE.Vector3(-30, 50, 25).normalize();
+  sun.shadow.mapSize.set(GQ.schatten || 512, GQ.schatten || 512); sun.shadow.normalBias = .02; Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 }); sun.shadow.bias = -.0006;
   scene.add(sun); scene.add(sun.target); W.sun = sun;
-  W.skyU = { a: { value: new THREE.Color(.97, .89, .74) }, b: { value: new THREE.Color(.45, .72, .93) } };
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: W.skyU, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 a;uniform vec3 b;varying vec3 p;void main(){float h=normalize(p).y;gl_FragColor=vec4(mix(a,b,smoothstep(-.05,.45,h)),1.);}' }));
+  // Himmel mit Sonne und Wolkenschleiern (Farben je Gebiet über setSky)
+  const sky = W.sky = GP.himmel({ oben: '#73b8ee', horizont: '#f8e4bd', unten: '#f8e4bd', sonne: W.sonne, radius: 400, wolken: .4 });
+  W.skyU = { a: sky.material.uniforms.horiz, b: sky.material.uniforms.oben, u: sky.material.uniforms.unten };
   scene.add(sky);
   W.clouds = [];
   for (let i = 0; i < 9; i++) { const g = new THREE.Group(); for (let j = 0; j < 5; j++) { const s = 4 + Math.random() * 5; const m = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 8), mat('#ffffff', { emissive: '#7d8a96' })); m.position.set(j * 5 - 10, Math.random() * 2, Math.random() * 4); m.scale.y = .55; g.add(m); } g.position.set((Math.random() - .5) * 300, 55 + Math.random() * 20, (Math.random() - .5) * 300); scene.add(g); W.clouds.push(g); }
@@ -270,13 +276,19 @@ function clearWorld() {
   colliders.length = 0; for (const k in NPC) delete NPC[k]; wisps.length = 0; boss = null;
   W.fog = []; W.portals = []; W.mill = null; W.tower = null; W.lmAnim = null; W.water = null; W.signs = [];
 }
-function setSky(top, bottom, fog) { W.skyU.b.value.set(top); W.skyU.a.value.set(bottom); W.scene.background.set(top); W.scene.fog.color.set(fog); }
+function setSky(top, bottom, fog) { W.skyU.b.value.set(top); W.skyU.a.value.set(bottom); W.skyU.u.value.set(bottom); W.scene.background.set(top); W.scene.fog.color.set(fog); }
+/* feine Musterung für Wiese und Wege (nur ab Stufe mittel) */
+let BODEN = null;
+function bodenTex(size) {
+  if (!BODEN) BODEN = canvasTex(256, 256, (g, w) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, w); for (let i = 0; i < 3000; i++) { const v = 195 + Math.random() * 60 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * w, Math.random() * w, 1 + Math.random() * 3, 2 + Math.random() * 4); } });
+  const t = BODEN.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(size / 6, size / 6); return t;
+}
 function makeGround(size, N, colorAt) {
   const G = new THREE.PlaneGeometry(size, size, N, N); G.rotateX(-Math.PI / 2);
   const pos = G.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), y = H(x, z); pos.setY(i, y); colorAt(c, x, y, z); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
   G.setAttribute('color', new THREE.BufferAttribute(col, 3)); G.computeVertexNormals();
-  const ground = new THREE.Mesh(G, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.receiveShadow = !SPAR; W.world.add(ground);
+  const ground = new THREE.Mesh(G, new THREE.MeshLambertMaterial(SPAR ? { vertexColors: true } : { vertexColors: true, map: bodenTex(size) })); ground.receiveShadow = !SPAR; W.world.add(ground);
 }
 const PATHC = new THREE.Color('#b99464'), SANDC = new THREE.Color('#d8c48f'), ROCKC = new THREE.Color('#7d7f78'), SNOWC = new THREE.Color('#f4f7fb');
 function bridgeMesh(B) {
@@ -321,7 +333,7 @@ function buildValley() {
   const wp = [], wi = []; let k = 0;
   for (let z = -75; z <= 75; z += 2) { const x = RIVER(z); wp.push(x - 4.2, WATER_Y, z, x + 4.2, WATER_Y, z); if (k) wi.push(k * 2 - 2, k * 2, k * 2 - 1, k * 2 - 1, k * 2, k * 2 + 1); k++; }
   const WG = new THREE.BufferGeometry(); WG.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); WG.setIndex(wi); WG.computeVertexNormals();
-  W.water = new THREE.Mesh(WG, new THREE.MeshLambertMaterial({ color: '#4aa6dc', transparent: true, opacity: .86, emissive: '#0d3550' })); scene.add(W.water);
+  W.water = new THREE.Mesh(WG, GQ.wasser ? GP.wasser({ tief: '#1d6f9e', flach: '#4fb4e0', himmel: '#cfe9f5', sonne: W.sonne, wellen: .35, alpha: .88 }) : new THREE.MeshLambertMaterial({ color: '#4aa6dc', transparent: true, opacity: .86, emissive: '#0d3550' })); scene.add(W.water);
   bridgeMesh(BRIDGE);
   // Gebäude
   W.mill = buildMill(); scene.add(W.mill.g);
@@ -578,7 +590,7 @@ function buildRegion(ch) {
     if (y > 6) c.lerp(ROCKC, smooth(6, 14, y));
     if (y > 22) c.lerp(SNOWC, smooth(22, 28, y + n * 3));
   });
-  if (REG.waterY != null) { W.water = new THREE.Mesh(new THREE.PlaneGeometry(220, 220).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#3d9bd6', transparent: true, opacity: .85, emissive: '#0d3550' })); W.water.position.y = REG.waterY; W.world.add(W.water); }
+  if (REG.waterY != null) { W.water = new THREE.Mesh(new THREE.PlaneGeometry(220, 220, GQ.wasser ? 60 : 1, GQ.wasser ? 60 : 1).rotateX(-Math.PI / 2), GQ.wasser ? GP.wasser({ tief: '#1a6a98', flach: '#45a9da', himmel: '#cfe9f5', sonne: W.sonne, wellen: .6, alpha: .88 }) : new THREE.MeshLambertMaterial({ color: '#3d9bd6', transparent: true, opacity: .85, emissive: '#0d3550' })); W.water.position.y = REG.waterY; W.world.add(W.water); }
   if (REG.bridge) bridgeMesh(REG.bridge);
   // Wahrzeichen
   const lg = new THREE.Group(); lg.position.set(0, H(0, -22) - .1, -22); W.world.add(lg); W.lmAnim = LM[R.lm](lg);
@@ -1005,10 +1017,10 @@ function openBook(tab) {
     $('#bUscan').onclick = () => openScan('Freischalt-Code scannen', t => { closeScan(); openBook('code'); $('#bUnl').value = codeFrom(t); redeem($('#bUnl').value, $('#bUfb')); return ''; }, null);
   }
   if (tab === 'set') {
-    B.innerHTML = `<div class="col"><label class="chk"><input type="checkbox" id="sSpar" ${SPAR ? 'checked' : ''}> Sparmodus für ältere Geräte (lädt neu)</label><label class="chk"><input type="checkbox" id="sTon" ${store.ton ? 'checked' : ''}> Töne</label>
+    B.innerHTML = `<div class="col"><label class="chk">Grafik: <select id="sGq" style="font:inherit;padding:6px 10px;border-radius:10px;margin-left:8px">${[['auto', 'Automatisch (empfohlen)'], ['hoch', 'Hoch'], ['mittel', 'Mittel (für Tablet und Handy)'], ['einfach', 'Einfach (für ältere Geräte)']].map(([v, t]) => `<option value="${v}" ${gqPref() === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><div class="sm mut">Im Moment: ${GQ.stufe}. Eine Änderung lädt das Spiel neu, dein Spielstand bleibt.</div><label class="chk"><input type="checkbox" id="sTon" ${store.ton ? 'checked' : ''}> Töne</label>
       <div class="sm mut">Farbe von Hut und Jacke (neue Farben mit jeder Stufe)</div><div class="row" id="sLooks"></div>
       <div class="gap"></div><button class="sec" id="sReset">Spielstand auf diesem Gerät löschen</button><div class="fb" id="sFb"></div></div>`;
-    $('#sSpar').onchange = e => { store.spar = e.target.checked; save(); location.reload(); };
+    $('#sGq').onchange = e => { store.gq = e.target.value; store.spar = null; store.gqDown = 0; save(); location.reload(); };
     $('#sTon').onchange = e => { store.ton = e.target.checked; save(); };
     looksRow($('#sLooks'), stufe(store.xp), i => { store.look = i; save(); makePlayer(); openBook('set'); });
     let arm = false; $('#sReset').onclick = () => { if (!arm) { arm = true; $('#sFb').className = 'fb bad'; $('#sFb').textContent = 'Wirklich? Nochmals tippen, dann ist alles weg (Punkte-Code vorher sichern!).'; return; } localStorage.removeItem(KEY); location.reload(); };
@@ -1145,6 +1157,13 @@ function startGame() {
 }
 
 /* =================== Hauptschleife =================== */
+/* Ruckelt es bei «automatisch»: zuerst weniger Bildpunkte, dann kleinere Schatten (wird gespeichert) */
+const gfxWatch = GP.waechter(() => {
+  if (gqPref() !== 'auto') return false;
+  if (W.ren.getPixelRatio() > 1) { W.ren.setPixelRatio(1); W.ren.setSize(innerWidth, innerHeight); store.gqDown = 1; save(); return true; }
+  if (W.sun.castShadow && W.sun.shadow.mapSize.x > 1024) { W.sun.shadow.mapSize.set(1024, 1024); if (W.sun.shadow.map) { W.sun.shadow.map.dispose(); W.sun.shadow.map = null; } store.gqDown = 2; save(); return true; }
+  return false;
+});
 const clock = new THREE.Clock(); let qTimer = 0, saveTimer = 0, fpsAcc = 0, fpsN = 0, fpsCheck = 0;
 const camPos = new THREE.Vector3(0, 10, 34), camLook = new THREE.Vector3();
 function loop() {
@@ -1209,9 +1228,11 @@ function loop() {
   }
   for (const f of W.fog) { f.s.position.x = f.b.x + Math.sin(T * .2 + f.p) * 1.5; f.s.position.y = f.b.y + Math.sin(T * .3 + f.p) * .5; }
   for (const c of W.clouds) { c.position.x += dt * 1.2; if (c.position.x > 170) c.position.x = -170; }
+  W.sky.userData.update(W.cam, T); if (W.water && W.water.material.userData.update) W.water.material.userData.update(T);
   W.ren.render(W.scene, W.cam);
-  // automatischer Sparmodus
-  if (store.spar == null && !SPAR && inGame) { fpsAcc += dt; fpsN++; fpsCheck += dt; if (fpsCheck > 4) { if (fpsN / fpsAcc < 24) { store.spar = true; save(); toast('Sparmodus ist an (Logbuch › Einstellungen)'); W.ren.setPixelRatio(1); W.ren.shadowMap.enabled = false; } fpsAcc = fpsN = fpsCheck = 0; store.spar = store.spar == null ? null : store.spar; } }
+  if (inGame) gfxWatch(dt);
+  // automatischer Sparmodus (früher); ersetzt durch den Grafik-Wächter
+  if (false) { fpsAcc += dt; fpsN++; fpsCheck += dt; if (fpsCheck > 4) { if (fpsN / fpsAcc < 24) { store.spar = true; save(); toast('Sparmodus ist an (Logbuch › Einstellungen)'); W.ren.setPixelRatio(1); W.ren.shadowMap.enabled = false; } fpsAcc = fpsN = fpsCheck = 0; store.spar = store.spar == null ? null : store.spar; } }
 }
 
 /* =================== Start =================== */
