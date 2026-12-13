@@ -12,6 +12,8 @@ In der Raumstation warten:
 - Forscherposten (Infokarte und Quiz): Leben im All, Finsternisse und Gezeiten, Raumfahrt, Lichtjahre und Galaxie
 - Kometen-Quiz: 60 Sekunden gemischte Fragen
 
+Im All fliegen ausserdem die ISS, Starlink und wichtige Raumsonden (Parker, Webb, Rosetta, Juno, JUICE, Europa Clipper, Cassini, New Horizons, Voyager 1 und 2). Sie haben eine Infokarte, aber kein Quiz und zählen nicht für Sterne. Die Planeten drehen sich um die eigene Achse (Venus, Uranus und Pluto rückwärts), auch im Bild des Steckbriefs.
+
 Grössen und Abstände sind stark verkleinert. Das Spiel sagt das den Kindern.
 
 ## Unterrichtsmaterial

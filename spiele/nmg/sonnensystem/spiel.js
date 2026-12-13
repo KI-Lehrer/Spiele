@@ -28,6 +28,7 @@ addEventListener('touchstart', () => { if (!COARSE) setTouch(true); }, { capture
 /* =================== Inhalte =================== */
 const D = window.SONNE_DATEN, K = D.KOERPER, FR = D.F;
 const KB = {}; K.forEach((k, i) => { k.i = i; KB[k.id] = k; });
+const SO = D.SONDEN || [], SOB = {}; SO.forEach(o => { SOB[o.id] = o; });
 FR.forEach((q, i) => { q.i = i; });
 const PLANETEN = ['merkur', 'venus', 'erde', 'mars', 'jupiter', 'saturn', 'uranus', 'neptun'];
 const DURCHM = { merkur: 4879, venus: 12104, erde: 12756, mars: 6792, jupiter: 142984, saturn: 120536, uranus: 51118, neptun: 49528 }; // Werte wie im Planeten-Reisepass
@@ -42,6 +43,8 @@ const TB = {}; THEMEN.forEach(t => { TB[t.id] = t; });
 const ORDER = ['erde', 'mond', 'mars', 'venus', 'merkur', 'sonne', 'jupiter', 'saturn', 'uranus', 'neptun', 'pluto'];
 const SHIPS = [{ n: 'Polarlicht', c: '#4fe0d0', at: 0 }, { n: 'Sonne', c: '#ffc93c', at: 2 }, { n: 'Koralle', c: '#ff7a59', at: 4 }, { n: 'Komet', c: '#dfe6ff', at: 7 }, { n: 'Nebel', c: '#c77dff', at: 10 }, { n: 'Gold', c: '#e0a800', at: 14 }]; // Farben werden mit Sternen freigespielt
 const QN = 5, PASS = 4;
+// Eigendrehung im Spiel (rad/s). Schnell dreht, wer einen kurzen Tag hat; Venus, Uranus und Pluto drehen rückwärts.
+const SPIN = { sonne: .05, merkur: .08, venus: -.06, erde: .4, mond: .03, mars: .39, jupiter: .95, saturn: .9, uranus: -.55, neptun: .6, pluto: -.08 };
 
 /* =================== Speicher =================== */
 const KEY = 'sonnensystem_v1', TKEY = 'sonnensystem_lehrer_v1';
@@ -241,6 +244,7 @@ function initWorld() {
     }
     const ls = Math.max(.9, Math.min(2.2, k.s * .7 + .5));
     o.lab = label(k.icon + ' ' + k.n, { scale: ls, fs: 60 }); o.lab.position.y = k.s + 1.1 * ls; g.add(o.lab);
+    o.m.rotation.order = 'ZYX'; if (k.id === 'erde') o.m.rotation.z = .41; // Drehung um die eigene, geneigte Achse
     o.m.layers.enable(2); W.body[k.id] = o; // Ebene 2: verdeckt Schilder (siehe renderFrame)
   }
   // Asteroidengürtel
@@ -263,7 +267,8 @@ function initWorld() {
   st.traverse(m => { if (m.isMesh) m.layers.enable(2); });
   if (GQ.bloom) W.post = G.bloom(ren, scene, cam);
   W.depthMat = new THREE.MeshBasicMaterial({ colorWrite: false });
-  placeBodies(0);
+  buildSonden(scene);
+  placeBodies(0); placeSonden(0);
   if (GQ.std) feinTexturen();
 }
 /* Feine Oberflächen nach dem Start zeichnen: ein Körper pro Schritt, damit das Spiel sofort bereit ist und nicht hängt */
@@ -316,8 +321,64 @@ function bodyPos(id, T) {
   if (k.um) { const c = bodyPos(k.um, T); return { x: c.x + Math.cos(a) * k.r, z: c.z + Math.sin(a) * k.r }; }
   return { x: Math.cos(a) * k.r, z: Math.sin(a) * k.r };
 }
+/* =================== Raumfahrt (nur Infos) =================== */
+function sondeMesh(typ) {
+  const g = new THREE.Group(), hull = mat('#e6e9f4'), gold = mat('#e0a800', { metalness: .6, roughness: .35 }), panel = mat('#1d3a8a', { emissive: '#0a1640' }), dark = mat('#5a6280');
+  const add = (geo, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; };
+  const box = (a, b, c) => new THREE.BoxGeometry(a, b, c), cyl = (a, b, h, n) => new THREE.CylinderGeometry(a, b, h, n || 12);
+  if (typ === 'iss') {
+    add(box(1.6, .05, .05), dark);
+    for (const x of [-.65, -.4, .4, .65]) add(box(.18, .02, .5), panel, x, 0, .3), add(box(.18, .02, .5), panel, x, 0, -.3);
+    add(cyl(.07, .07, .55), hull, 0, 0, 0, Math.PI / 2); add(cyl(.06, .06, .35), hull, .12, 0, .1, 0, 0, Math.PI / 2); add(box(.12, .1, .12), hull, 0, 0, -.3);
+  } else if (typ === 'webb') {
+    const sh = new THREE.Shape(); sh.moveTo(0, .55); sh.lineTo(.4, 0); sh.lineTo(0, -.55); sh.lineTo(-.4, 0); sh.lineTo(0, .55);
+    for (let i = 0; i < 3; i++) add(new THREE.ShapeGeometry(sh), mat(['#c9a6e0', '#b48ad0', '#a070c0'][i], { side: THREE.DoubleSide }), 0, -.15 + i * .04, 0, -Math.PI / 2);
+    for (let i = 0; i < 7; i++) { const a = i / 6 * TAU, r = i ? .13 : 0; add(cyl(.07, .07, .02, 6), gold, Math.cos(a) * r, .35 + Math.sin(a) * r, .05, Math.PI / 2); }
+    add(box(.04, .35, .04), dark, 0, .1, .05);
+  } else if (typ === 'parker') {
+    add(cyl(.32, .32, .05, 20), mat('#f4f1e2'), 0, 0, .25, Math.PI / 2); add(box(.2, .2, .35), dark, 0, 0, 0); add(box(.5, .02, .12), panel, 0, 0, -.05);
+  } else if (typ === 'panels') {
+    add(box(.22, .22, .3), gold); add(cyl(.14, .14, .03, 16), hull, 0, .13, 0);
+    for (const sx of [1, -1]) add(box(.8, .02, .2), panel, sx * .52, 0, 0);
+  } else if (typ === 'starlink') {
+    add(box(.16, .03, .1), hull); add(box(.3, .01, .1), panel, .22, 0, 0);
+  } else { // Sonde mit Parabolantenne (Voyager-Art)
+    add(new THREE.SphereGeometry(.28, 16, 8, 0, TAU, 0, .9), hull, 0, 0, 0, Math.PI); add(box(.2, .12, .2), gold, 0, -.15, 0);
+    add(box(.02, .02, .9), dark, .1, -.15, -.4, 0, .6); add(cyl(.05, .05, .2), dark, -.2, -.2, .05);
+  }
+  g.traverse(m => { if (m.isMesh) m.layers.enable(2); });
+  return g;
+}
+function buildSonden(scene) {
+  for (const o of SO) {
+    const g = new THREE.Group(); scene.add(g); o.g = g; o.a0 = (o.wo.a != null ? o.wo.a : (o.id.length * 1.7) % TAU);
+    if (o.modell === 'starlink') { for (let i = 0; i < 9; i++) { const s = sondeMesh('starlink'), a = i / 9 * TAU * .55; s.position.set(Math.cos(a) * o.wo.r, Math.sin(i * 1.3) * .15, Math.sin(a) * o.wo.r); s.rotation.y = -a; g.add(s); } }
+    else { o.m = sondeMesh(o.modell); o.m.scale.setScalar(o.modell === 'iss' ? 1.1 : 1.5); g.add(o.m); }
+    o.lab = label(o.icon + ' ' + o.n, { scale: .62, fs: o.n.length > 12 ? 38 : 54, line: '#4fe0d0' }); o.lab.position.y = 1.1; if (o.modell !== 'starlink') g.add(o.lab); else { o.lab.position.set(o.wo.r, 1, 0); g.add(o.lab); }
+  }
+}
+function sondePos(o, T) {
+  const w = o.wo;
+  if (w.l2) { const c = W.body[w.l2].p || bodyPos(w.l2, T), d = Math.hypot(c.x, c.z) || 1; return { x: c.x + c.x / d * w.r, z: c.z + c.z / d * w.r }; }
+  if (w.um) { const c = w.um === 'sonne' ? { x: 0, z: 0 } : (W.body[w.um].p || bodyPos(w.um, T)); if (o.modell === 'starlink') return c; const a = o.a0 + T * TAU / w.p; return { x: c.x + Math.cos(a) * w.r, z: c.z + Math.sin(a) * w.r }; }
+  return { x: Math.cos(o.a0) * w.r, z: Math.sin(o.a0) * w.r };
+}
+function placeSonden(dt) {
+  for (const o of SO) {
+    if (!o.g) continue; const p = o.p = sondePos(o, W.T); o.g.position.set(p.x, o.wo.y || 0, p.z);
+    if (o.modell === 'starlink') { o.g.rotation.y += dt * TAU / o.wo.p; const a = -o.g.rotation.y; o.p = { x: p.x + Math.cos(a) * o.wo.r, z: p.z + Math.sin(a) * o.wo.r }; }
+    else o.m.rotation.y += dt * .25;
+  }
+}
+function openSonde(id) {
+  const o = SOB[id]; sClick(); UI = 'task'; showScr('task', true);
+  $('#tHead').textContent = `${o.icon} ${o.n} · Raumfahrt`;
+  $('#tBody').innerHTML = `<p class="mut sm" style="margin:0 0 6px">🛰️ Raumfahrt-Info: Hier gibt es kein Quiz, nur Wissen zum Staunen.</p><div class="steck"><table class="sb">${o.steck.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div>${o.fakten.map(f => `<div class="fakt">${f}</div>`).join('')}<div class="btns"><button id="soBack">Weiterfliegen</button></div>`;
+  $('#soBack').onclick = () => { sClick(); closeTask(); };
+  $('#task .card').scrollTop = 0;
+}
 function placeBodies(dt) {
-  for (const k of K) { const o = W.body[k.id], p = bodyPos(k.id, W.T); const pr = W.prev[k.id]; o.v = pr && dt > 0 ? { x: (p.x - pr.x) / dt, z: (p.z - pr.z) / dt } : { x: 0, z: 0 }; W.prev[k.id] = p; o.p = p; o.g.position.set(p.x, 0, p.z); o.m.rotation.y += dt * (k.id === 'sonne' ? .05 : k.id === 'venus' ? -.05 : .3); }
+  for (const k of K) { const o = W.body[k.id], p = bodyPos(k.id, W.T); const pr = W.prev[k.id]; o.v = pr && dt > 0 ? { x: (p.x - pr.x) / dt, z: (p.z - pr.z) / dt } : { x: 0, z: 0 }; W.prev[k.id] = p; o.p = p; o.g.position.set(p.x, 0, p.z); o.m.rotation.y += dt * (SPIN[k.id] || 0); }
 }
 function updBodies() {
   for (const k of K) { const o = W.body[k.id], a = on(k.id); o.lab.material.opacity = a ? 1 : .35; updLabel(o, (passed(k.id) ? '⭐ ' : k.icon + ' ') + k.n + (a ? '' : ' 🔒')); }
@@ -476,12 +537,14 @@ function findNear() {
     const pref = target && target.id === k.id ? 1.5 : 0;
     if (d < reach(k) - k.s && d - pref < bd) { bd = d - pref; best = { k: 'body', id: k.id, txt: `🔭 ${k.n} ${B(k.id) ? (passed(k.id) ? 'ansehen' : '· Quiz') : 'erforschen'}` }; }
   }
+  for (const o of SO) { if (!o.p) continue; const d = Math.hypot(S.x - o.p.x, S.z - o.p.z) - .4; if (d < 2.2 && d - 1.6 < bd) { bd = d - 1.6; best = { k: 'sonde', id: o.id, txt: `ℹ️ ${o.n} ansehen` }; } }
   return best;
 }
 function doAct() {
   if (UI || !near) return; sClick();
   if (near.k === 'st') openStation();
   else if (near.k === 'body') openSteck(near.id);
+  else if (near.k === 'sonde') openSonde(near.id);
 }
 $('#act').onclick = () => doAct();
 
@@ -507,19 +570,35 @@ function helpGame() {
     '<b>Erforschen:</b> Fliege nahe an einen Himmelskörper. Lies den Steckbrief und löse das Quiz. 4 von 5 richtig gibt einen ⭐. Alles, was du liest, steht danach im <b>📒 Logbuch</b>.',
     '<b>Raumstation:</b> Dort warten Missionen (Planeten ordnen) und das Labor mit Experimenten zu Tag und Nacht, Mondphasen und Jahreszeiten. Jede geschaffte Aufgabe gibt einen ⭐.',
     '<b>Karte:</b> Mit 🗺️ kannst du mit dem Autopiloten direkt zu einem Himmelskörper springen.',
+    '<b>Raumfahrt:</b> Im All fliegen auch die ISS, Starlink-Satelliten und berühmte Raumsonden wie Voyager oder das James-Webb-Teleskop. Fliege hin und tippe auf <b>ℹ️ ansehen</b>. Dort gibt es kein Quiz, nur Wissen zum Staunen.',
     '<b>Wichtig:</b> Im Spiel sind die Planeten viel näher beieinander als in Wirklichkeit. Sonst müsstest du stundenlang durch leeren Weltraum fliegen!'
   ]);
 }
 
 /* =================== Steckbrief =================== */
-function planetPic(cv, k) {
+function planetPic(cv, k, off) {
   const g = cv.getContext('2d'), w = cv.width, c = w / 2, r = w * .38;
   g.clearRect(0, 0, w, w);
   if (k.id === 'sonne') { const gr = g.createRadialGradient(c, c, r * .2, c, c, r * 1.3); gr.addColorStop(0, '#fff8c0'); gr.addColorStop(.6, '#ffb300'); gr.addColorStop(.77, '#ff6a00'); gr.addColorStop(1, 'rgba(255,106,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(c, c, r * 1.3, 0, TAU); g.fill(); return; }
   if (k.id === 'saturn' || k.id === 'uranus') { g.save(); g.translate(c, c); g.rotate(k.id === 'saturn' ? -.35 : -1.3); g.strokeStyle = k.id === 'saturn' ? 'rgba(243,226,176,.85)' : 'rgba(159,183,196,.5)'; g.lineWidth = k.id === 'saturn' ? r * .22 : r * .05; g.beginPath(); g.ellipse(0, 0, r * 1.25, r * .32, 0, Math.PI, TAU); g.stroke(); g.restore(); }
-  const tex = W.body[k.id].tex.userData.cv; g.save(); g.beginPath(); g.arc(c, c, r, 0, TAU); g.clip(); g.drawImage(tex, 0, 0, tex.width / 2, tex.height, c - r, c - r, 2 * r, 2 * r);
+  const tex = W.body[k.id].tex.userData.cv, tw = tex.width, th = tex.height, ang = k.id === 'saturn' ? -.35 : k.id === 'uranus' ? -1.3 : 0, u0 = (((off || 0) % 1) + 1) % 1;
+  g.save(); g.beginPath(); g.arc(c, c, r, 0, TAU); g.clip();
+  // Kugel: jede Spalte zeigt einen Längengrad, die Oberfläche läuft mit off weiter (Drehung)
+  g.save(); g.translate(c, c); g.rotate(ang); const R2 = r * 1.5;
+  for (let x = -r - 2; x < r; x += 2) {
+    const l0 = Math.asin(clamp(x / r, -1, 1)), l1 = Math.asin(clamp((x + 2) / r, -1, 1));
+    let sx = (((u0 + (l0 / Math.PI + .5) * .5) % 1) + 1) % 1 * tw, sw = Math.max(1, (l1 - l0) / Math.PI * .5 * tw);
+    if (sx + sw > tw) sx = tw - sw;
+    g.drawImage(tex, sx, 0, sw, th, x, -R2, 2.4, 2 * R2);
+  }
+  g.restore();
   const sh = g.createRadialGradient(c - r * .35, c - r * .35, r * .1, c, c, r * 1.05); sh.addColorStop(0, 'rgba(255,255,255,.18)'); sh.addColorStop(.6, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,10,.65)'); g.fillStyle = sh; g.fillRect(0, 0, w, w); g.restore();
   if (k.id === 'saturn') { g.save(); g.translate(c, c); g.rotate(-.35); g.strokeStyle = 'rgba(243,226,176,.9)'; g.lineWidth = r * .22; g.beginPath(); g.ellipse(0, 0, r * 1.25, r * .32, 0, 0, Math.PI); g.stroke(); g.restore(); }
+}
+function spinPic(cv, k) { // Planet im Steckbrief dreht sich langsam
+  const sp = SPIN[k.id] || 0, t0 = performance.now(); planetPic(cv, k, 0); if (!sp || k.id === 'sonne') return;
+  const step = now => { if (!cv.isConnected) return; planetPic(cv, k, (now - t0) / 1000 * Math.sign(sp) * clamp(Math.abs(sp) * .12, .02, .08)); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
 }
 function steckHtml(k) {
   return `<div class="steck"><canvas width="300" height="300" id="sPic"></canvas><table class="sb">${k.steck.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div>${k.fakten.map(f => `<div class="fakt">${f}</div>`).join('')}`;
@@ -531,7 +610,7 @@ function openSteck(id, fromLog) {
   $('#tHead').textContent = `${k.icon} ${k.n} · ${k.art}`;
   const b = B(id);
   $('#tBody').innerHTML = `${first ? '<p class="mut sm" style="margin:0 0 6px">📒 Neu im Logbuch! Lies alles gut durch. Danach kommt das Quiz.</p>' : ''}${steckHtml(k)}<div class="btns">${on(id) ? `<button id="sQuiz">${passed(id) ? '🔁 Quiz nochmals' : '🧠 Zum Quiz'}</button>` : ''}<button class="sec" id="sBack">${fromLog ? 'Zurück zum Logbuch' : 'Später'}</button></div>${b && b.best ? `<p class="sm mut" style="text-align:center">Bisher bestes Quiz: ${b.best} von ${QN}${passed(id) ? ' ⭐' : ''}</p>` : ''}`;
-  planetPic($('#sPic'), k);
+  spinPic($('#sPic'), k);
   if ($('#sQuiz')) $('#sQuiz').onclick = () => { sClick(); startQuiz({ mode: 'body', id }); };
   $('#sBack').onclick = () => { sClick(); closeTask(); if (fromLog) openLog(); };
   $('#task .card').scrollTop = 0;
@@ -933,7 +1012,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - last) / 1000); last = now; W.t += dt;
   if (!store.still || !inGame) W.T += dt;
-  placeBodies(dt);
+  placeBodies(dt); placeSonden(dt);
   if (inGame) {
     let ix = 0, iz = 0;
     if (!UI) { if (keys.KeyW || keys.ArrowUp) iz += 1; if (keys.KeyS || keys.ArrowDown) iz -= 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1; if (joy.id !== null) { ix += joy.x; iz += joy.y; } }
@@ -994,9 +1073,11 @@ function openMap() {
   sClick();
   let h = `<button class="sec x">✕</button><h2>🗺️ Sternenkarte</h2><p class="mut sm">Tippe auf ein Ziel. Der Autopilot bringt dich hin.</p><div class="row"><button class="te" id="mSt">🛰️ Zur Raumstation</button></div><div class="unitH">Himmelskörper</div><div class="grid">`;
   h += K.map(k => `<button data-g="${k.id}" class="${on(k.id) ? '' : 'off'}"><span class="n">${k.icon} ${k.n}</span><span class="sm">${bodyState(k)}</span></button>`).join('') + '</div>';
+  h += `<div class="unitH">🛰️ Raumfahrt (nur Infos)</div><div class="grid">${SO.map(o => `<button data-so="${o.id}"><span class="n">${o.icon} ${o.n}</span><span class="sm">${o.steck[0][1]}</span></button>`).join('')}</div>`;
   h += `<p class="sm mut">Achtung: Im Spiel sind Grössen und Abstände nicht echt. Wäre die Sonne ein Fussball, wäre die Erde ein Pfefferkorn 25 Meter daneben.</p>`;
   panel(h);
   $('#mSt').onclick = () => { jump(STATION.x, STATION.z + 5, STATION); };
+  $('#pCard').querySelectorAll('[data-so]').forEach(b => b.onclick = () => { const o = SOB[b.dataset.so], p = o.p || { x: 0, z: 0 }, d = Math.hypot(p.x, p.z) || 1, f = Math.min(94, d + 1.4) / d; jump(p.x * f, p.z * f, p); });
   $('#pCard').querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
     const k = KB[b.dataset.g]; if (!on(k.id)) { toast('Dieses Ziel hat deine Lehrperson noch nicht freigegeben.'); return; }
     const p = W.body[k.id].p, d = Math.hypot(p.x, p.z) || 1, off = k.s + (k.id === 'sonne' ? 7 : 2.8);
@@ -1166,5 +1247,5 @@ $('#panel').addEventListener('click', e => { if (e.target.id === 'panel') closeP
   history.replaceState(null, '', location.pathname);
 })();
 initWorld(); bindPointer(); updBodies(); titleInfo(); requestAnimationFrame(loop);
-window.SONNE = { openThema, openFamilie, normCls, openTeacher, openLog, openMap, openMenu, store: () => store, S, W, startQuiz, openSteck, openLab, openMission, openStation, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump };
+window.SONNE = { openSonde, SO, openThema, openFamilie, normCls, openTeacher, openLog, openMap, openMenu, store: () => store, S, W, startQuiz, openSteck, openLab, openMission, openStation, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump };
 })();

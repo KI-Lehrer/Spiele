@@ -52,6 +52,47 @@ window.SONNE_DATEN = (function () {
       karte: ['Ein <b>Lichtjahr</b> ist eine Strecke, keine Zeit: So weit kommt das Licht in einem Jahr, etwa 9,5 Billionen km.', 'Licht braucht vom Mond 1,3 Sekunden, von der Sonne 8 Minuten 20 Sekunden, bis Neptun etwa 4 Stunden. Der nächste Stern, <b>Proxima Centauri</b>, ist 4,2 Lichtjahre weit weg.', 'Unsere Galaxie heisst <b>Milchstrasse</b> (etwa 100 000 Lichtjahre gross). Die Andromeda-Galaxie ist 2,5 Millionen Lichtjahre entfernt.', 'Es gibt <b>88 Sternbilder</b>. Den <b>Polarstern</b> findest du, wenn du die hintere Kante des Grossen Wagens etwa 5-mal verlängerst.'] }
   ];
 
+
+  // Raumfahrt im Spiel: nur Informationen, kein Quiz. wo: um = kreist um Himmelskörper (r, p), l2 = hinter der Erde, sonst fester Ort (r, a)
+  const SONDEN = [
+    { id: 'iss', n: 'ISS', icon: '🛰️', modell: 'iss', wo: { um: 'erde', r: 1.75, p: 24, y: .5 },
+      steck: [['Was?', 'Internationale Raumstation'], ['Bewohnt seit', 'November 2000'], ['Höhe', 'etwa 400 km über der Erde'], ['Tempo', '28 000 km/h, eine Erdrunde in etwa 90 Minuten'], ['Grösse', 'etwa so gross wie ein Fussballfeld'], ['Partner', 'USA, Russland, Europa (ESA, mit der Schweiz), Japan, Kanada']],
+      fakten: ['Meist leben und forschen hier <b>7 Menschen</b>. Sie sehen jeden Tag etwa 16 Sonnenaufgänge.', 'Die Crew schwebt, weil die Station dauernd um die Erde <b>fällt</b> (Schwerelosigkeit).', 'Man kann die ISS am Abendhimmel von blossem Auge sehen: ein heller Punkt, der schnell und ohne Blinken über den Himmel zieht.'] },
+    { id: 'starlink', n: 'Starlink', icon: '📡', modell: 'starlink', wo: { um: 'erde', r: 2.35, p: 36, y: -.2 },
+      steck: [['Was?', 'Netz aus vielen kleinen Satelliten'], ['Von', 'der Firma SpaceX (USA)'], ['Seit', '2019'], ['Höhe', 'etwa 550 km'], ['Zweck', 'Internet überall auf der Erde, auch auf Schiffen und in den Bergen'], ['Anzahl', 'mehrere tausend Satelliten']],
+      fakten: ['Starlink hat mehr Satelliten im All als alle anderen Betreiber zusammen.', 'Kurz nach dem Start fliegen die Satelliten hintereinander wie eine <b>Lichterkette</b> über den Himmel.', 'Für Sternwarten ist das ein Problem: Die Satelliten hinterlassen helle <b>Streifen</b> auf Fotos des Nachthimmels.'] },
+    { id: 'webb', n: 'James-Webb-Teleskop', icon: '🔭', modell: 'webb', wo: { l2: 'erde', r: 6 },
+      steck: [['Was?', 'Weltraumteleskop'], ['Start', 'Dezember 2021'], ['Ort', '1,5 Millionen km hinter der Erde (von der Sonne aus gesehen)'], ['Spiegel', '6,5 m, aus 18 vergoldeten Sechsecken'], ['Sieht', 'Infrarotlicht (Wärmestrahlung)']],
+      fakten: ['Webb schaut so weit ins All, dass es Galaxien sieht, deren Licht über <b>13 Milliarden Jahre</b> unterwegs war.', 'Ein Sonnenschild so gross wie ein <b>Tennisplatz</b> hält das Teleskop eiskalt (etwa −230 °C).', 'Es wurde zusammengefaltet in eine Rakete gepackt und hat sich im All selbst aufgeklappt.'] },
+    { id: 'parker', n: 'Parker Solar Probe', icon: '☀️', modell: 'parker', wo: { um: 'sonne', r: 7.5, p: 60 },
+      steck: [['Was?', 'Raumsonde zur Sonne (NASA)'], ['Start', '2018'], ['Am nächsten', '6,1 Millionen km über der Sonnenoberfläche (Dezember 2024)'], ['Tempo', 'bis 690 000 km/h'], ['Schutz', 'Hitzeschild, aussen über 1000 °C heiss']],
+      fakten: ['Parker ist das <b>schnellste Objekt</b>, das Menschen je gebaut haben.', 'Sie fliegt durch die äussere Hülle der Sonne, die <b>Korona</b>, und misst den Sonnenwind.', 'Hinter dem Hitzeschild bleibt es so kühl wie in einem Zimmer.'] },
+    { id: 'rosetta', n: 'Rosetta (bis 2016)', icon: '☄️', modell: 'panels', wo: { r: 33.5, a: 2.4 },
+      steck: [['Was?', 'Raumsonde zu einem Kometen (ESA)'], ['Start', '2004'], ['Ziel', 'Komet Tschurjumow-Gerassimenko'], ['Erfolg', '2014 landete das Mini-Labor Philae auf dem Kometen'], ['Ende', '2016, sanfte Landung auf dem Kometen']],
+      fakten: ['Zum ersten Mal landete ein Gerät auf einem <b>Kometen</b>.', 'Das Messgerät ROSINA der <b>Universität Bern</b> «roch» die Gase des Kometen.', 'Die Reise zum Kometen dauerte 10 Jahre.'] },
+    { id: 'juno', n: 'Juno', icon: '🛰️', modell: 'panels', wo: { um: 'jupiter', r: 5.6, p: 45 },
+      steck: [['Was?', 'Raumsonde zum Jupiter (NASA)'], ['Start', '2011'], ['Ankunft', 'Juli 2016'], ['Strom', 'aus drei grossen Solarflügeln']],
+      fakten: ['Juno fliegt in langen Schleifen über die <b>Pole</b> des Jupiter.', 'Sie fotografierte riesige Wirbelstürme an den Polen und Polarlichter.', 'So weit weg von der Sonne hatte vorher noch keine Sonde Solarzellen als Stromquelle.'] },
+    { id: 'juice', n: 'JUICE', icon: '🧊', modell: 'panels', wo: { r: 31, a: 4.2 },
+      steck: [['Was?', 'Raumsonde zu den Eismonden des Jupiter (ESA)'], ['Start', 'April 2023'], ['Ankunft', '2031 (zurzeit unterwegs)'], ['Ziele', 'Ganymed, Europa und Kallisto']],
+      fakten: ['JUICE sucht nach <b>Ozeanen unter dem Eis</b> der Jupitermonde.', 'Sie soll als erste Sonde um einen fremden Mond kreisen: um <b>Ganymed</b>.', 'Ein Messgerät an Bord stammt von der <b>Universität Bern</b>.'] },
+    { id: 'clipper', n: 'Europa Clipper', icon: '🌊', modell: 'panels', wo: { r: 36.5, a: .9 },
+      steck: [['Was?', 'Raumsonde zum Jupitermond Europa (NASA)'], ['Start', 'Oktober 2024'], ['Ankunft', '2030 (zurzeit unterwegs)'], ['Grösse', 'Solarflügel über 30 m breit']],
+      fakten: ['Europa Clipper untersucht, ob es im <b>Ozean unter dem Eis</b> von Europa Bedingungen für Leben gibt.', 'Sie fliegt fast 50-mal nahe an Europa vorbei.', 'Es ist die grösste Planeten-Sonde, die die NASA je gebaut hat.'] },
+    { id: 'cassini', n: 'Cassini (bis 2017)', icon: '🪐', modell: 'sonde', wo: { um: 'saturn', r: 6.5, p: 55 },
+      steck: [['Was?', 'Raumsonde zum Saturn (NASA und ESA)'], ['Start', '1997'], ['Bei Saturn', '2004 bis 2017'], ['Ende', '2017 tauchte sie absichtlich in den Saturn']],
+      fakten: ['Cassini erforschte 13 Jahre lang Saturn, seine Ringe und Monde.', 'Ihr Mini-Lander <b>Huygens</b> landete 2005 auf dem Mond Titan.', 'Sie entdeckte die <b>Eisfontänen</b> auf dem Mond Enceladus.'] },
+    { id: 'newhorizons', n: 'New Horizons', icon: '💗', modell: 'sonde', wo: { r: 87, a: 5.4 },
+      steck: [['Was?', 'Raumsonde zu Pluto (NASA)'], ['Start', 'Januar 2006'], ['Bei Pluto', 'Juli 2015'], ['Danach', '2019 Vorbeiflug am Eisbrocken Arrokoth im Kuipergürtel']],
+      fakten: ['New Horizons schickte die ersten genauen Bilder von <b>Pluto</b>, mit dem grossen hellen Herz.', 'Für die Reise zu Pluto brauchte sie 9 Jahre.', 'Sie fliegt immer weiter aus dem Sonnensystem hinaus.'] },
+    { id: 'voyager2', n: 'Voyager 2', icon: '🎵', modell: 'sonde', wo: { r: 91, a: 3.6 },
+      steck: [['Was?', 'Raumsonde (NASA)'], ['Start', 'August 1977'], ['Besucht', 'Jupiter, Saturn, Uranus (1986) und Neptun (1989)'], ['Heute', 'im interstellaren Raum, über 21 Milliarden km weit weg']],
+      fakten: ['Voyager 2 ist die <b>einzige Sonde</b>, die Uranus und Neptun besucht hat.', 'An Bord ist eine goldene Schallplatte, die <b>Golden Record</b>, mit Bildern, Musik und Grüssen in 55 Sprachen.', 'Sie funkt nach fast 50 Jahren immer noch zur Erde.'] },
+    { id: 'voyager1', n: 'Voyager 1', icon: '🚀', modell: 'sonde', wo: { r: 93, a: 1.6 },
+      steck: [['Was?', 'Raumsonde (NASA)'], ['Start', 'September 1977'], ['Besucht', 'Jupiter und Saturn'], ['Heute', 'das am weitesten entfernte Objekt von Menschen, über 25 Milliarden km'], ['Funk', 'das Signal braucht fast einen ganzen Tag bis zur Erde']],
+      fakten: ['2012 verliess Voyager 1 als erstes Objekt die Blase des Sonnenwinds und flog in den <b>interstellaren Raum</b>.', 'Von ihr stammt das Foto «Blasser blauer Punkt»: die Erde als winziges Pünktchen.', 'Auch sie trägt eine <b>Golden Record</b> mit.'] }
+  ];
+
   const F = [
     // Sonne
     { b: 'sonne', q: 'Was ist die Sonne?', a: ['Ein Stern', 'Ein Planet', 'Ein Mond', 'Ein Komet'], w: 'Die Sonne ist ein Stern: eine riesige, heisse Gaskugel, die selbst leuchtet.' },
@@ -207,5 +248,5 @@ window.SONNE_DATEN = (function () {
     { b: 'all', q: 'Was ist ein Komet?', a: ['Ein Brocken aus Eis und Staub, der in Sonnennähe einen Schweif bekommt', 'Ein kleiner Stern', 'Ein Planet mit Ringen', 'Ein Mond der Sonne'], w: 'Kommt ein Komet der Sonne nahe, verdampft Eis und es entsteht ein leuchtender Schweif.', e: 1 }
   ];
 
-  return { KOERPER, THEMEN, F };
+  return { KOERPER, THEMEN, SONDEN, F };
 })();
