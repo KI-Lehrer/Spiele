@@ -1,6 +1,6 @@
 # 3D-Modelle: Quelle und Lizenz
 
-Die Organe, Knochen, Muskeln, Adern und die Haut in `koerper.glb` und `koerper-leicht.glb` stammen aus
+Die Organe, Knochen, Muskeln, Adern und die Haut in `koerper.glb`, `koerper-leicht.glb`, `koerper-detail.glb` und `koerper-detail-leicht.glb` stammen aus
 
 **BodyParts3D, © The Database Center for Life Science (DBCLS), Japan, lizenziert unter Creative Commons Namensnennung 4.0 International (CC BY 4.0).**
 
@@ -24,7 +24,7 @@ BodyParts3D beruht auf MRT-Aufnahmen eines erwachsenen Mannes (Referenzmodell «
 - Gespeichert als glTF (GLB) mit Kompression (KHR_mesh_quantization, EXT_meshopt_compression).
 - Im Spiel eingefärbt. Nicht aus BodyParts3D stammen: Innenohr (Schnecke, Gehörknöchelchen), Hautstück mit Schichten und die gelben Nerven. Diese sind schematisch gezeichnet.
 
-Das Skript `werkzeug/baue-modelle.mjs` zeigt, wie die Dateien entstanden sind (braucht Node.js und die Pakete `meshoptimizer` und `@gltf-transform`).
+Die Skripte `werkzeug/baue-modelle.mjs` und `werkzeug/baue-detail.mjs` (feines Modell mit deutschen Teilnamen) zeigen, wie die Dateien entstanden sind (braucht Node.js und die Pakete `meshoptimizer` und `@gltf-transform`).
 
 ## Weitere Bibliotheken
 
