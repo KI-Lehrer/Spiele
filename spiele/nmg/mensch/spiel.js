@@ -170,11 +170,12 @@ function limb(grp, a, b, r1, r2, m) {
 const mirror = (f) => { f(1); f(-1); };
 
 /* Hologramm-Material: leuchtender Rand (Fresnel) und eine Scan-Linie, die über den Körper wandert */
-function holoMat(col, k) {
+function holoMat(col, k, ax) {
+  const A = ax || 'z';
   return new THREE.ShaderMaterial({
     uniforms: { c: { value: new THREE.Color(col) }, k: { value: k }, t: { value: 0 } },
     vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vP = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }',
-    fragmentShader: 'uniform vec3 c; uniform float k, t; varying vec3 vN; varying vec3 vP; void main(){ vec3 v = normalize(cameraPosition - vP); float f = 1.0 - abs(dot(normalize(vN), v)); f = pow(f, 2.4); float s = mod(vP.z - t * 22.0, 190.0) - 95.0; float scan = smoothstep(3.0, 0.0, abs(s)); float lin = 0.05 * smoothstep(0.92, 1.0, fract(vP.z * 0.35)); vec3 col = c * (f * k + scan * 0.25 + lin + 0.012); gl_FragColor = vec4(pow(col, vec3(0.4545)), 1.0); }',
+    fragmentShader: 'uniform vec3 c; uniform float k, t; varying vec3 vN; varying vec3 vP; void main(){ vec3 v = normalize(cameraPosition - vP); float f = 1.0 - abs(dot(normalize(vN), v)); f = pow(f, 2.4); float s = mod(vP.' + A + ' - t * 22.0, 190.0) - 95.0; float scan = smoothstep(3.0, 0.0, abs(s)); float lin = 0.05 * smoothstep(0.92, 1.0, fract(vP.' + A + ' * 0.35)); vec3 col = c * (f * k + scan * 0.25 + lin + 0.012); gl_FragColor = vec4(pow(col, vec3(0.4545)), 1.0); }',
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
   });
 }
@@ -592,7 +593,7 @@ function updLabels() {
 /* =================== Steuerung =================== */
 const keys = {}; let joy = { x: 0, y: 0, id: null }, camDrag = null, turbo = false;
 let yaw = 0, pitch = .95, camDist = 22;
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return; if (UI === 'task') { taskKey(e); return; } if (UI) return; keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); doAct(); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return; if (UI === 'task') { taskKey(e); return; } if (VW.open) { viewKey(e); return; } if (UI) return; keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); doAct(); } });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function bindPointer() {
@@ -1121,6 +1122,7 @@ let last = performance.now(), inGame = false, edgeT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - last) / 1000); last = now; W.t += dt;
+  if (VW.open) { viewTick(dt); return; }
   for (const a of W.anims) a(W.t, dt);
   if (W.holo) W.holo.uniforms.t.value = W.t;
   if (inGame) {
@@ -1295,6 +1297,111 @@ async function startScan() {
 }
 function stopScan() { if (!SCAN) return; clearInterval(SCAN.timer); SCAN.st.getTracks().forEach(t => t.stop()); SCAN = null; const v = $('#scVid'); if (v) { v.srcObject = null; v.style.display = 'none'; } }
 
+
+/* =================== Körper drehen (stehender Mensch, frei drehbar) =================== */
+const VW = { open: false };
+const VLAYERS = [['haut', '🧍 Haut'], ['skelett', '🦴 Skelett'], ['organe', '❤️ Organe'], ['adern', '🩸 Adern'], ['muskeln', '💪 Muskeln'], ['nerven', '⚡ Nerven'], ['namen', '🏷️ Namen']];
+const layerOf = id => id === 'skelett' ? 'skelett' : id === 'blut' ? 'adern' : id === 'muskeln' ? 'muskeln' : 'organe';
+function buildView() {
+  const scene = new THREE.Scene(); scene.background = canvasTex(64, 256, (g, w, h) => { const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, '#123a5c'); r.addColorStop(1, '#03101e'); g.fillStyle = r; g.fillRect(0, 0, w, h); });
+  scene.add(new THREE.HemisphereLight('#e6f4ff', '#28405a', SPAR ? 1.1 : 1));
+  const l1 = new THREE.DirectionalLight('#ffffff', SPAR ? .8 : 1); l1.position.set(40, 60, 90); scene.add(l1);
+  const l2 = new THREE.DirectionalLight('#7fd4ff', .45); l2.position.set(-50, 20, -80); scene.add(l2);
+  const cam = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .5, 2000);
+  // root dreht sich (Quaternion), shift legt den Drehpunkt auf das gewählte Organ, body stellt den liegenden Körper auf
+  const root = new THREE.Group(), shift = new THREE.Group(), body = new THREE.Group(); scene.add(root); root.add(shift); shift.add(body); body.rotation.x = Math.PI / 2;
+  const L = {}; VLAYERS.forEach(([k]) => { L[k] = new THREE.Group(); body.add(L[k]); });
+  const anims = [], st = {}, pick = [];
+  for (const k of K) {
+    if (k.id === 'haut') continue; // Hautstück liegt neben dem Körper, im Steckbrief zu sehen
+    const g = buildStation(k.id, anims); L[layerOf(k.id)].add(g);
+    g.traverse(o => { if (o.isMesh) { o.userData.st = k.id; pick.push(o); } });
+    g.updateMatrixWorld(true); const b = new THREE.Box3(); g.traverse(o => { if (o.isMesh) b.expandByObject(o); });
+    const c = b.getCenter(V(0, 0, 0)); if (k.id === 'skelett' || k.id === 'blut' || k.id === 'muskeln' || k.id === 'lunge' || k.id === 'leber' || k.id === 'nieren' || k.id === 'auge' || k.id === 'ohr') { c.x = k.p[0]; c.z = k.p[1]; }
+    st[k.id] = { c };
+    const lab = label(k.icon + ' ' + k.n, '#ffd166', 1); lab.material.sizeAttenuation = false; lab.scale.set(.13, .04, 1); lab.position.copy(c); L.namen.add(lab); st[k.id].lab = lab;
+  }
+  const oldHolo = W.holo; L.haut.add(buildHull()); VW.holo = W.holo; W.holo = oldHolo;
+  if (MOD) { VW.holo = holoMat('#38d6ff', .75, 'y'); L.haut.children[0].traverse(o => { if (o.isMesh) o.material = VW.holo; }); }
+  L.nerven.add(buildNerven(anims));
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffe680', transparent: true, opacity: .0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); glow.renderOrder = 19; body.add(glow);
+  // Boden-Ring unter den Füssen
+  const ring = new THREE.Mesh(new THREE.RingGeometry(16, 17.2, 64), new THREE.MeshBasicMaterial({ color: '#3fe0c5', transparent: true, opacity: .5, side: THREE.DoubleSide })); ring.position.z = 60.5; body.add(ring);
+  Object.assign(VW, { scene, cam, root, shift, body, L, anims, st, pick, glow, t: 0, on: { haut: true, skelett: true, organe: true, adern: true, muskeln: true, nerven: true, namen: false } });
+}
+const bodyToShift = (p, out) => (out || V(0, 0, 0)).set(p.x, -p.z, p.y); // Körper-Koordinaten -> aufgestellt
+function viewFit() { const a = innerWidth / innerHeight, f = Math.tan(VW.cam.fov * Math.PI / 360); return Math.max(60 / f, 26 / (f * a)) * 1.05; }
+function viewReset(soft) {
+  VW.q = new THREE.Quaternion(); VW.focus = V(0, 0, 4); VW.dist = viewFit(); VW.sel = null; VW.spin = !soft; updViewInfo();
+  if (!soft) { VW.root.quaternion.identity(); VW.shift.position.copy(bodyToShift(VW.focus)).multiplyScalar(-1); VW.curDist = VW.dist; }
+}
+function openView() {
+  if (!VW.scene) buildView();
+  sClick(); VW.open = true; VW.fromTitle = $('#title').classList.contains('on'); showScr('title', false); $('#hud').classList.remove('on');
+  $('#view').classList.add('on'); viewReset(); viewLayers(); VW.cam.aspect = innerWidth / innerHeight; VW.cam.updateProjectionMatrix();
+}
+function closeView() {
+  sClick(); VW.open = false; $('#view').classList.remove('on');
+  if (VW.fromTitle) { showScr('title', true); titleInfo(); } else $('#hud').classList.add('on');
+}
+function viewLayers() {
+  for (const [k] of VLAYERS) VW.L[k].visible = VW.on[k];
+  $('#vLayers').innerHTML = VLAYERS.map(([k, t]) => `<button class="${VW.on[k] ? 'te' : 'sec'}" data-vl="${k}" title="${t.slice(t.indexOf(' ') + 1)}">${t.replace(' ', ' <span class="t">')}</span></button>`).join('');
+  $('#vLayers').querySelectorAll('[data-vl]').forEach(b => b.onclick = e => { e.stopPropagation(); sClick(); VW.on[b.dataset.vl] = !VW.on[b.dataset.vl]; viewLayers(); });
+}
+function updViewInfo() {
+  const e = $('#vInfo'), id = VW.sel;
+  if (!id) { e.innerHTML = `<span class="mut">${COARSE ? 'Wischen = drehen · Zwei Finger = zoomen · Organ antippen' : 'Ziehen = drehen · Mausrad = zoomen · Organ anklicken'}</span>`; return; }
+  const k = KB[id];
+  e.innerHTML = `<b>${k.icon} ${k.n}</b> <span class="mut">${k.art}</span> <button id="vSteck">📒 Steckbrief</button>`;
+  $('#vSteck').onclick = ev => { ev.stopPropagation(); if (!on(id)) { toast('Dieses Organ hat deine Lehrperson noch nicht freigegeben.'); return; } openSteck(id); };
+}
+function viewSelect(id) {
+  VW.sel = id; VW.spin = false;
+  if (id) { VW.focus = V(VW.st[id].c.x, VW.st[id].c.y, VW.st[id].c.z); VW.dist = Math.min(VW.dist, id === 'skelett' || id === 'blut' ? 110 : id === 'muskeln' ? 70 : 42); sScan(); }
+  updViewInfo();
+}
+function viewPick(x, y) {
+  const r = new THREE.Raycaster(), m = new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); r.setFromCamera(m, VW.cam);
+  const hits = r.intersectObjects(VW.pick.filter(o => o.visible && VW.L[layerOf(o.userData.st)].visible), false);
+  const h = hits.find(h => !h.object.material.transparent || h.object.material.opacity >= .3) || hits[0];
+  viewSelect(h ? h.object.userData.st : null);
+}
+function viewRotate(dx, dy) {
+  const k = .008, qy = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), dx * k), qx = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), dy * k);
+  VW.root.quaternion.premultiply(qy).premultiply(qx); VW.spin = false;
+}
+function viewKey(e) {
+  const m = { ArrowLeft: [-25, 0], ArrowRight: [25, 0], ArrowUp: [0, -25], ArrowDown: [0, 25] }[e.code];
+  if (m) { e.preventDefault(); viewRotate(m[0], m[1]); } else if (e.code === 'Escape') closeView(); else if (e.key === '+') VW.dist *= .85; else if (e.key === '-') VW.dist *= 1.15;
+}
+function bindView() {
+  const el = $('#vTouch'), P = new Map(); let st = null, pinch = null;
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (P.size === 1) st = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: VW.dist }; } });
+  el.addEventListener('pointermove', e => {
+    const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (P.size >= 2 && pinch) { const [a, b] = [...P.values()]; VW.dist = clamp(pinch.dist * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), 14, viewFit() * 1.6); if (st) st.moved = 99; return; }
+    if (st) st.moved += Math.abs(dx) + Math.abs(dy); viewRotate(dx, dy);
+  });
+  const up = e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; if (P.size === 0 && st) { if (st.moved < 8 && performance.now() - st.t < 450) viewPick(e.clientX, e.clientY); st = null; } };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('wheel', e => { e.preventDefault(); VW.dist = clamp(VW.dist * (1 + e.deltaY * .001), 14, viewFit() * 1.6); }, { passive: false });
+  $('#vClose').onclick = closeView;
+  $('#vReset').onclick = () => { sClick(); VW.sel = null; VW.focus = V(0, 0, 4); VW.dist = viewFit(); VW.root.quaternion.identity(); updViewInfo(); };
+  $('#vSide').onclick = () => { sClick(); VW.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2)); };
+  addEventListener('resize', () => { if (!VW.cam) return; VW.cam.aspect = innerWidth / innerHeight; VW.cam.updateProjectionMatrix(); });
+}
+function viewTick(dt) {
+  VW.t += dt; for (const a of VW.anims) a(VW.t, dt); if (VW.holo) VW.holo.uniforms.t.value = VW.t;
+  if (VW.spin) VW.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), dt * .35));
+  const want = bodyToShift(VW.focus).multiplyScalar(-1), k = Math.min(1, dt * 5);
+  VW.shift.position.lerp(want, k); VW.curDist = lerp(VW.curDist, VW.dist, k);
+  VW.cam.position.set(0, 0, VW.curDist); VW.cam.lookAt(0, 0, 0);
+  const g = VW.glow; if (VW.sel) { g.position.copy(VW.st[VW.sel].c); const s = 14 * (1 + Math.sin(VW.t * 3) * .12); g.scale.set(s, s, 1); g.material.opacity = .35; } else g.material.opacity = 0;
+  for (const id in VW.st) VW.st[id].lab.material.opacity = VW.sel && VW.sel !== id ? .45 : 1;
+  W.ren.render(VW.scene, VW.cam);
+}
+
 /* =================== Start =================== */
 function titleInfo() {
   const c = cls(), n = K.filter(k => c.mask & (1 << k.i)).length;
@@ -1314,6 +1421,8 @@ $('#tName').addEventListener('keydown', e => { if (e.key === 'Enter') startGame(
 $('#bTeach').onclick = () => LehrerCode.pruefen(() => openTeacher('set'));
 $('#bCode').onclick = () => { showScr('title', false); openMenu('klasse'); };
 $('#bMap').onclick = () => { if (!UI) openMap(); };
+$('#bView').onclick = () => { if (!UI) openView(); };
+$('#bView3d').onclick = () => openView();
 $('#bLog').onclick = () => { if (!UI) openLog(); };
 $('#bMenu').onclick = () => { if (!UI) openMenu(); };
 $('#panel').addEventListener('click', e => { if (e.target.id === 'panel') closePanel(); });
@@ -1328,7 +1437,7 @@ $('#panel').addEventListener('click', e => { if (e.target.id === 'panel') closeP
 $('#bPlay').disabled = true; $('#bPlay').textContent = 'Der Körper wird geladen …';
 loadModels(f => { $('#bPlay').textContent = 'Der Körper wird geladen … ' + Math.round(f * 100) + ' %'; }).then(m => {
   MOD = m; placeStations();
-  initWorld(); bindPointer(); updLabels(); titleInfo(); $('#bPlay').disabled = false; requestAnimationFrame(loop);
+  initWorld(); bindPointer(); bindView(); updLabels(); titleInfo(); $('#bPlay').disabled = false; $('#bView3d').disabled = false; requestAnimationFrame(loop);
 });
-window.MENSCH = { store: () => store, S, W, K, startQuiz, openSteck, openLab, openMission, openLabor, openThema, openTeacher, openLog, openMap, openMenu, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump, startGame };
+window.MENSCH = { VW, viewPick, store: () => store, S, W, K, startQuiz, openSteck, openLab, openMission, openLabor, openThema, openTeacher, openLog, openMap, openMenu, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump, startGame };
 })();

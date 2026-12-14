@@ -6,6 +6,10 @@
 
 Haut, Skelett, Organe, Muskeln und Adern sind echte anatomische 3D-Modelle aus der Forschungsdatenbank BodyParts3D (Database Center for Life Science, Japan, CC BY 4.0). Sie wurden aus MRT-Aufnahmen eines Menschen erstellt und für Handy und iPad stark verkleinert.
 
+## Körper drehen
+
+Über «🧍 Körper in 3D drehen» (Startbild) oder den Knopf «3D-Körper» im Spiel steht der Mensch aufrecht und lässt sich mit Maus oder Finger frei in alle Richtungen drehen und zoomen. Haut, Skelett, Organe, Adern, Muskeln, Nerven und Namen lassen sich ein- und ausschalten. Ein Tipp auf ein Organ zoomt hin und öffnet den Steckbrief.
+
 ## Spielidee
 
 Die Kinder steuern eine winzige Nano-Kapsel über einen durchsichtigen Körper. Roboter Nano begleitet sie. Bei 15 Stationen lesen sie einen Steckbrief (mit drehendem 3D-Bild) und lösen ein Quiz mit 5 Fragen. Mit 4 richtigen Antworten beim ersten Versuch gibt es einen Stern. Alles Gelesene steht danach im Forscherheft.

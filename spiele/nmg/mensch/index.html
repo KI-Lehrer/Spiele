@@ -40,6 +40,20 @@ input[type=range]{padding:0;border:0;background:none;height:40px;accent-color:va
 #title .sub{font-size:18px;color:var(--mut);margin:8px 0 16px}
 #title .col button{width:100%}
 #title .fig{width:130px;height:110px;margin:-6px auto 4px;display:block}
+/* Körper drehen */
+#view{position:fixed;inset:0;z-index:15;display:none}
+#view.on{display:block}
+#vTouch{position:absolute;inset:0;touch-action:none;cursor:grab}
+#vTop{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;pointer-events:none}
+#vTop h2{flex:1;margin:0;font-size:clamp(18px,3.4vw,26px);color:var(--sun);text-shadow:0 3px 0 #7a3a10}
+#vTop button{pointer-events:auto;min-height:46px;padding:6px 14px;font-size:16px}
+#vLayers{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 58px);display:flex;flex-direction:column;gap:6px}
+#vLayers button{min-height:40px;padding:4px 12px;font-size:15px;text-align:left}
+#vInfo{position:absolute;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));background:var(--panel);border:3px solid var(--line);border-radius:18px;padding:8px 14px;max-width:calc(100vw - 24px);display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:15px;text-align:center}
+#vInfo b{font-size:19px;color:var(--sun)}
+#vInfo button{min-height:42px;padding:4px 14px;font-size:16px}
+@media (max-width:760px),(max-height:560px){#vTop .lbl{display:none}}
+@media (max-height:500px){#vLayers{top:calc(max(8px,env(safe-area-inset-top)) + 46px);gap:3px}#vLayers button{min-height:34px;padding:1px 9px;font-size:17px}#vLayers .t{display:none}#vInfo{font-size:13px;padding:5px 12px}#vInfo b{font-size:16px}}
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
 #hud.on{display:block}
@@ -150,6 +164,7 @@ table.t th{color:var(--sun);font-weight:900;position:sticky;top:0;background:#0b
   <div id="hudL"><span>⭐ <span class="s" id="hStars">0</span></span><span>🔍 <span id="hLog">0</span></span></div>
   <div id="goal"></div>
   <div id="hudR">
+    <button class="sec" id="bView" title="Körper drehen">🧍 <span class="lbl">3D-Körper</span></button>
     <button class="sec" id="bMap" title="Körperkarte">🗺️ <span class="lbl">Karte</span></button>
     <button class="sec" id="bLog" title="Forscherheft">📒 <span class="lbl">Forscherheft</span></button>
     <button class="sec" id="bMenu" title="Menü">☰</button>
@@ -171,11 +186,20 @@ table.t th{color:var(--sun);font-weight:900;position:sticky;top:0;background:#0b
   <div class="col">
     <input id="tName" maxlength="20" placeholder="Dein Vorname" autocomplete="off">
     <button id="bPlay">Los geht's!</button>
+    <button class="te" id="bView3d" disabled>🧍 Körper in 3D drehen</button>
     <button class="sec" id="bCode">Ich habe einen Code</button>
     <button class="sec" id="bTeach">Für die Lehrperson</button>
   </div>
   <div class="sm mut" id="tInfo" style="margin-top:12px"></div>
 </div></div>
+
+<!-- Körper drehen -->
+<div id="view">
+  <div id="vTouch"></div>
+  <div id="vTop"><h2>🧍 Der Körper in 3D</h2><button class="sec" id="vSide" title="Vierteldrehung">↻ <span class="lbl">Drehen</span></button><button class="sec" id="vReset" title="Zurück zur Anfangsansicht">⟲ <span class="lbl">Neu</span></button><button id="vClose">✕ Zurück</button></div>
+  <div id="vLayers"></div>
+  <div id="vInfo"></div>
+</div>
 
 <div class="scr dim" id="dlg"><div class="card"><div id="dlgFace">🤖</div><div style="flex:1"><div id="dlgWho"></div><div id="dlgTxt"></div><div class="row" id="dlgBtns"></div></div></div></div>
 
@@ -193,6 +217,6 @@ table.t th{color:var(--sun);font-weight:900;position:sticky;top:0;background:#0b
 <script src="qr.js"></script>
 <script src="lehrer-code.js?v=1"></script>
 <script src="daten.js?v=1"></script>
-<script src="spiel.js?v=2"></script>
+<script src="spiel.js?v=3"></script>
 </body>
 </html>
