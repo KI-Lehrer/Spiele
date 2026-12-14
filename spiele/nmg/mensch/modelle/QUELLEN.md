@@ -33,6 +33,6 @@ Die Skripte `werkzeug/baue-modelle.mjs` und `werkzeug/baue-detail.mjs` (feines M
 
 ## Weibliche Figur
 
-Die Hülle der Frau (`huelle__haut_w` in `koerper.glb` und `koerper-leicht.glb`) stammt aus **MakeHuman**: das Grundnetz `base.obj` mit den Zielen «female-young» (drei Herkunftsgruppen gemittelt) und 40 % «maxcup». Quelle: https://github.com/makehumancommunity/makehuman, Lizenz der Daten: **CC0 1.0** (gemeinfrei, siehe `LICENSE.ASSETS.md` dort).
+Die Hülle der Frau (`huelle__haut_w` in `koerper.glb` und `koerper-leicht.glb`) stammt aus **MakeHuman**: das Grundnetz `base.obj` mit den Zielen «female-young» (drei Herkunftsgruppen gemittelt) und 100 % «maxcup». Quelle: https://github.com/makehumancommunity/makehuman, Lizenz der Daten: **CC0 1.0** (gemeinfrei, siehe `LICENSE.ASSETS.md` dort).
 
 Bearbeitung: auf die gleiche Grösse gebracht wie die Haut aus BodyParts3D; Arme und Beine mit dem MakeHuman-Skelett (`default.mhskel`, `default_weights.mhw`) so gedreht, dass sie über dem BodyParts3D-Skelett liegen; vereinfacht. Skripte: `werkzeug/frau.mjs`, `werkzeug/mh.mjs`. Die Organe und das Skelett innen sind bei beiden Figuren dieselben (BodyParts3D).
