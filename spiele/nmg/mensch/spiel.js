@@ -375,7 +375,7 @@ function buildStationAlt(id, anims, one) {
    koerper.glb enthält pro Station Netze mit Namen «station__teil» in Körper-Koordinaten (wie oben).
    Fehlt die Datei oder kann sie nicht geladen werden, baut das Spiel die einfachen Formen von früher (…Alt). */
 let MOD = null;
-function modelFile() { return 'modelle/' + (SPAR ? 'koerper-leicht.glb' : 'koerper.glb') + '?v=1'; }
+function modelFile() { return 'modelle/' + (SPAR ? 'koerper-leicht.glb' : 'koerper.glb') + '?v=2'; }
 function floatGeo(o) { // quantisierte Daten (Int16/Int8) in normale Zahlen umrechnen und die Knoten-Matrix einrechnen
   const src = o.geometry, g = new THREE.BufferGeometry(), M = o.matrixWorld, NM = new THREE.Matrix3().getNormalMatrix(M);
   const conv = (a, isN) => {
@@ -464,10 +464,15 @@ function geoCenter(geo, f) { // Mittelpunkt der Punkte, die f erfüllen (z. B. n
   for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); if (!f || f(v)) b.expandByPoint(v); }
   return b.getCenter(V(0, 0, 0));
 }
+// Figur: Mann (BodyParts3D) oder Frau (MakeHuman, CC0) – innen dieselben Organe
+const HULLS = [];
+const hullGeo = () => MOD.huelle[store.fig === 'w' && MOD.huelle.haut_w ? 'haut_w' : 'haut'];
+function setFig(f) { store.fig = f; save(); HULLS.forEach(o => o.geometry = hullGeo()); figBtn(); }
+function figBtn() { const b = $('#vFig'); if (!b) return; b.style.display = MOD && MOD.huelle.haut_w ? '' : 'none'; b.innerHTML = store.fig === 'w' ? '♀ <span class="lbl">Frau</span>' : '♂ <span class="lbl">Mann</span>'; b.title = store.fig === 'w' ? 'Zur männlichen Figur wechseln' : 'Zur weiblichen Figur wechseln'; }
 function buildHull() {
   if (!MOD) return buildHullAlt();
   const g = new THREE.Group(), m = holoMat('#38d6ff', .75); W.holo = m;
-  const o = new THREE.Mesh(MOD.huelle.haut, m); o.renderOrder = 5; g.add(o);
+  const o = new THREE.Mesh(hullGeo(), m); o.renderOrder = 5; g.add(o); HULLS.push(o);
   return g;
 }
 function buildStation(id, anims, one) {
@@ -1338,7 +1343,7 @@ function viewReset(soft) {
 function openView() {
   if (!VW.scene) buildView();
   sClick(); VW.open = true; VW.fromTitle = $('#title').classList.contains('on'); showScr('title', false); $('#hud').classList.remove('on');
-  $('#view').classList.add('on'); if (VW.D) dShowAll(); viewReset(); viewLayers(); loadDetail(); VW.cam.aspect = innerWidth / innerHeight; VW.cam.updateProjectionMatrix();
+  $('#view').classList.add('on'); figBtn(); if (VW.D) dShowAll(); viewReset(); viewLayers(); loadDetail(); VW.cam.aspect = innerWidth / innerHeight; VW.cam.updateProjectionMatrix();
 }
 function closeView() {
   sClick(); VW.open = false; $('#view').classList.remove('on');
@@ -1400,6 +1405,7 @@ function bindView() {
   $('#vClose').onclick = closeView;
   $('#vReset').onclick = () => { sClick(); if (VW.D) dShowAll(); VW.sel = null; VW.focus = V(0, 0, 4); VW.pan.set(0, 0); VW.dist = viewFit(); VW.root.quaternion.identity(); updViewInfo(); };
   $('#vMove').onclick = () => { sClick(); VW.move = !VW.move; $('#vMove').className = VW.move ? 'te' : 'sec'; updViewInfo(); };
+  $('#vFig').onclick = () => { sClick(); setFig(store.fig === 'w' ? 'm' : 'w'); if (VW.D && !VW.D.on.haut) { VW.D.on.haut = true; applyDetail(); viewLayers(); } };
   $('#vSide').onclick = () => { sClick(); VW.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2)); };
   addEventListener('resize', () => { if (!VW.cam) return; VW.cam.aspect = innerWidth / innerHeight; VW.cam.updateProjectionMatrix(); });
 }

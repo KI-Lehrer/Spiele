@@ -8,6 +8,8 @@ Haut, Skelett, Organe, Muskeln und Adern sind echte anatomische 3D-Modelle aus d
 
 ## Körper drehen
 
+Oben rechts wechselt «♂ Mann / ♀ Frau» die Figur (auch im Spiel). Die weibliche Hülle stammt aus MakeHuman (CC0), innen sind Organe und Skelett gleich.
+
 Über «🧍 Körper in 3D drehen» (Startbild) oder den Knopf «3D-Körper» im Spiel steht der Mensch aufrecht und lässt sich mit Maus oder Finger frei in alle Richtungen drehen, zoomen und verschieben (zwei Finger ziehen, rechte Maustaste, Pfeiltasten hoch/runter, Shift + Pfeiltasten links/rechts oder der Knopf «✥ Schieben»). Haut, Skelett, Organe, Adern, Muskeln, Nerven und Namen lassen sich ein- und ausschalten. Ein Tipp auf ein Organ zoomt hin und öffnet den Steckbrief.
 
 Beim Öffnen lädt die Ansicht ein feineres Modell nach (`koerper-detail.glb`). Dann gibt es eigene Ebenen für Haut, Skelett, Muskeln, Nerven, Arterien und Venen sowie für jedes Organ (Gehirn, Augen, Ohren, Nase, Mund und Zähne, Herz, Lunge, Magen, Leber und Galle, Darm, Nieren und Blase, weitere Organe), dazu «Alle» und «Keine». Wer ein Teil antippt, sieht «Organ › Teil» (zum Beispiel «Herz › Linker Vorhof»). «Nur Herz» zeigt nur dieses Organ gross; seine Teile lassen sich dann einzeln ein- und ausblenden («Nur dieses Teil», «Alles zeigen»). Auf kleinen Handys klappt die Ebenen-Liste zu und öffnet sich mit «☰ Ebenen».
