@@ -1382,7 +1382,8 @@ function viewPan(dx, dy) {
 }
 function viewKey(e) {
   const m = { ArrowLeft: [-25, 0], ArrowRight: [25, 0], ArrowUp: [0, -25], ArrowDown: [0, 25] }[e.code];
-  if (m) { e.preventDefault(); if (e.shiftKey || VW.move) viewPan(-m[0] * 1.6, -m[1] * 1.6); else viewRotate(m[0], m[1]); } else if (e.code === 'Escape') closeView(); else if (e.key === '+') VW.dist = Math.max(VW.minD || 14, VW.dist * .85); else if (e.key === '-') VW.dist *= 1.15;
+  // Pfeil hoch/runter: Körper nach oben/unten verschieben; links/rechts: drehen (mit Shift oder «Schieben»: verschieben)
+  if (m) { e.preventDefault(); if (m[1] || e.shiftKey || VW.move) viewPan(m[0] * 1.6, m[1] * 1.6); else viewRotate(m[0], m[1]); } else if (e.code === 'Escape') closeView(); else if (e.key === '+') VW.dist = Math.max(VW.minD || 14, VW.dist * .85); else if (e.key === '-') VW.dist *= 1.15;
 }
 function bindView() {
   const el = $('#vTouch'), P = new Map(); let st = null, pinch = null;
