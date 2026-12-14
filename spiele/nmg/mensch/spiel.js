@@ -180,7 +180,7 @@ function holoMat(col, k) {
 }
 
 /* ---------- Körperhülle (Hologramm) ---------- */
-function buildHull() {
+function buildHullAlt() {
   const g = new THREE.Group(), m = holoMat('#38d6ff', .6); W.holo = m;
   blob(g, 8, 7.5, 9.5, m, 0, .5, -42);
   limb(g, [0, 0, -35], [0, 0, -28], 3.6, 3.9, m);
@@ -247,11 +247,19 @@ function buildBlut(anims) {
 /* ---------- Nerven (Dekoration, gehören zum Gehirn) ---------- */
 function buildNerven(anims) {
   const g = new THREE.Group(), m = mat('#ffd84a', { emissive: '#6a5200' }), C = [];
+  if (MOD) { // Rückenmark im Wirbelkanal, Armnerven und Ischiasnerv entlang der echten Knochen
+    C.push(tube(g, [[.3, -2.6, -40.5], [0, -3.8, -37], [0, -4.8, -30], [0, -5.3, -22], [0, -5, -15], [0, -4.6, -10], [0, -4.6, -5]], .32, m).userData.curve);
+    mirror(s => {
+      C.push(tube(g, [[0, -3.9, -34], [s * 4, -2.2, -32.5], [s * 8.5, -1.2, -30], [s * 10.6, -.6, -22], [s * 13.2, .2, -12], [s * 15.2, .7, -4], [s * 15.9, 1.3, 3], [s * 16.6, 1.1, 8]], .17, m).userData.curve);
+      C.push(tube(g, [[0, -4.6, -5], [s * 2.5, -5, -1], [s * 5, -4.5, 4], [s * 5.7, -3.1, 16], [s * 5, -2.6, 29], [s * 4.8, -2.5, 43], [s * 4.6, -2.1, 55], [s * 4.6, -.4, 60]], .2, m).userData.curve);
+    });
+  } else {
   C.push(tube(g, [[0, -1.5, -40], [0, -2.6, -34], [0, -2.6, -18], [0, -2.6, -2]], .35, m).userData.curve);
   mirror(s => {
     C.push(tube(g, [[0, -2.6, -27], [s * 6, -1.5, -28], [s * 12.5, -.8, -26], [s * 15.2, -.8, -12], [s * 16.4, -.6, 3]], .18, m).userData.curve);
     C.push(tube(g, [[0, -2.6, -2], [s * 3.5, -1.5, 3], [s * 5.4, -1.2, 12], [s * 5.6, -1.2, 24], [s * 5.8, -1, 42]], .22, m).userData.curve);
   });
+  }
   const n = SPAR ? 20 : 45, pos = new Float32Array(n * 3), P = [];
   for (let i = 0; i < n; i++) P.push({ c: C[i % C.length], u: Math.random(), sp: .25 + Math.random() * .2 });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -261,7 +269,7 @@ function buildNerven(anims) {
   return g;
 }
 /* ---------- Organe (alle in Körper-Koordinaten: x links/rechts, y vorne, z Kopf → Füsse) ---------- */
-function buildStation(id, anims, one) {
+function buildStationAlt(id, anims, one) {
   const g = new THREE.Group(), pair = f => one ? f(1) : mirror(f); // one: nur eine Seite (für das Bild im Steckbrief)
   if (id === 'herz') {
     const h = new THREE.Group(); h.position.set(2, 2.6, -20); g.add(h);
@@ -338,7 +346,7 @@ function buildStation(id, anims, one) {
     mirror(s => { blob(g, 1.8, 1.5, 3, m, s * 7, -3.4, -7, [0, s * .2, 0]); blob(g, .6, .5, .8, mat('#c46a5a'), s * 5.8, -3, -6.8); tube(g, [[s * 5.8, -3, -6], [s * 4.8, -2, -1], [s * 1.6, -.2, 3.6]], .18, mat('#e9c46a')); });
     blob(g, 2, 1.8, 1.8, mat('#e9c46a', { emissive: '#3a2a00' }), 0, .6, 4.8);
   } else if (id === 'haut') {
-    const blk = new THREE.Group(); blk.position.set(-22.5, 1, 7.5); g.add(blk);
+    const blk = new THREE.Group(); blk.position.set(MOD ? -33 : -22.5, 1, MOD ? 4 : 7.5); g.add(blk);
     const lay = [['#f3c9a8', .5, 2.35], ['#e48f8f', 1.6, 1.3], ['#f6e27a', 1.4, -.2]];
     for (const [c, h, y] of lay) { const b = new THREE.Mesh(new THREE.BoxGeometry(5, h, 5), mat(c, { emissive: '#1a0a04' })); b.position.y = y; blk.add(b); }
     for (let i = 0; i < 5; i++) { const x = -1.8 + i * .9, z = (i % 2 ? .8 : -.6); limb(blk, [x, .9, z], [x + .5, 4.5, z + .2], .07, .05, mat('#3a2418')); blob(blk, .25, .35, .25, mat('#ffffff'), x, 1, z); }
@@ -358,6 +366,157 @@ function buildStation(id, anims, one) {
     anims.push(t => { const c = Math.sin(t * 1.5) * .5 + .5; bi.scale.set(1.5 + c * .5, 1.5 + c * .5, 5 - c * .8); tri.scale.set(1.6 - c * .3, 1.4 - c * .2, 5.6 + c * .4); });
   }
   return g;
+}
+
+
+/* ---------- Echte 3D-Modelle ----------
+   Quelle: BodyParts3D (Database Center for Life Science, Japan), Lizenz CC BY 4.0, Details in modelle/QUELLEN.md.
+   koerper.glb enthält pro Station Netze mit Namen «station__teil» in Körper-Koordinaten (wie oben).
+   Fehlt die Datei oder kann sie nicht geladen werden, baut das Spiel die einfachen Formen von früher (…Alt). */
+let MOD = null;
+function modelFile() { return 'modelle/' + (SPAR ? 'koerper-leicht.glb' : 'koerper.glb') + '?v=1'; }
+function floatGeo(o) { // quantisierte Daten (Int16/Int8) in normale Zahlen umrechnen und die Knoten-Matrix einrechnen
+  const src = o.geometry, g = new THREE.BufferGeometry(), M = o.matrixWorld, NM = new THREE.Matrix3().getNormalMatrix(M);
+  const conv = (a, isN) => {
+    const arr = a.array, n = a.count, out = new Float32Array(n * 3), st = a.isInterleavedBufferAttribute ? a.data.stride : a.itemSize, off = a.offset || 0;
+    const k = !a.normalized ? 1 : arr instanceof Int16Array ? 1 / 32767 : arr instanceof Int8Array ? 1 / 127 : arr instanceof Uint16Array ? 1 / 65535 : arr instanceof Uint8Array ? 1 / 255 : 1;
+    const v = V(0, 0, 0);
+    for (let i = 0; i < n; i++) {
+      const j = i * st + off; v.set(Math.max(-1, arr[j] * k), Math.max(-1, arr[j + 1] * k), Math.max(-1, arr[j + 2] * k));
+      if (isN) v.applyMatrix3(NM).normalize(); else v.applyMatrix4(M);
+      out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z;
+    }
+    return new THREE.BufferAttribute(out, 3);
+  };
+  g.setAttribute('position', conv(src.attributes.position, false));
+  if (src.attributes.normal) g.setAttribute('normal', conv(src.attributes.normal, true)); else g.computeVertexNormals();
+  if (src.index) g.setIndex(new THREE.BufferAttribute(src.index.array.slice(), 1));
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  return g;
+}
+function loadModels(onProg) {
+  return new Promise(res => {
+    if (!THREE.GLTFLoader || typeof MeshoptDecoder === 'undefined' || location.protocol === 'file:') return res(null);
+    let fertig = false; const done = m => { if (fertig) return; fertig = true; clearTimeout(to); res(m); };
+    const to = setTimeout(() => done(null), 30000);
+    try {
+      const L = new THREE.GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+      L.load(modelFile(), gl => {
+        try {
+          const m = {}; gl.scene.updateMatrixWorld(true);
+          gl.scene.traverse(o => { if (!o.isMesh) return; const [st, k] = o.name.split('__'); if (!st || !k) return; (m[st] = m[st] || {})[k] = floatGeo(o); o.geometry.dispose(); });
+          done(m.herz && m.huelle ? m : null);
+        } catch (e) { console.warn(e); done(null); }
+      }, e => { if (onProg && e.total) onProg(e.loaded / e.total); }, e => { console.warn('Modelle', e); done(null); });
+    } catch (e) { console.warn(e); done(null); }
+  });
+}
+// Farben der Körperteile
+const MK = {
+  herzwand: ['#c8283c', { emissive: '#3a0410' }], arterie: ['#d62839', { emissive: '#4a0710' }], vene: ['#3f63d8', { emissive: '#0c1a52' }],
+  lunge: ['#f5a3b6', { emissive: '#2a0a12', transparent: true, opacity: .6, depthWrite: false }], luftroehre: ['#dfe7f0'], bronchien: ['#ffe3ea', { emissive: '#3a2026' }],
+  zahn: ['#fbf7ee', { roughness: .3 }], zahnfleisch: ['#e88a9a'], zunge: ['#e06c7c'], lippe: ['#d9707c'], speicheldruese: ['#f3c86b', { emissive: '#3a2a00' }],
+  magen: ['#f4a259', { emissive: '#3a1a00' }], speiseroehre: ['#e98a6b'], duenndarm: ['#e8907c', { emissive: '#2a0a08' }], dickdarm: ['#c9735e', { emissive: '#2a0a04' }],
+  leber: ['#9c3b30', { emissive: '#1a0402' }], galle: ['#5c9e31', { emissive: '#0e2a04' }],
+  niere: ['#8c2f39', { emissive: '#200408' }], harnleiter: ['#e9c46a'], blase: ['#e9c46a', { emissive: '#3a2a00' }], nebenniere: ['#d9a441'],
+  grosshirn: ['#f5a3c7', { emissive: '#2a0a1a' }], kleinhirn: ['#e78fb3', { emissive: '#2a0a1a' }], hirnstamm: ['#e9a0bd'],
+  sklera: ['#f8fbff', { roughness: .2 }], hornhaut: ['#bfe8ff', { transparent: true, opacity: .35, roughness: .05, depthWrite: false }], iris: ['#4a90d9', { roughness: .3 }], linse: ['#e8f6ff', { transparent: true, opacity: .6 }],
+  sehnerv: ['#ffd84a', { emissive: '#5a4600' }], augenmuskel: ['#c63c4b'], traenendruese: ['#f3c86b'],
+  ohrmuschel: ['#f2c6a0'], nasenknorpel: ['#f0b48e'], muschel: ['#f7a8b8', { emissive: '#3a0a14' }],
+  knochen: ['#efe6d2', { roughness: .7 }], knochen_durch: ['#e6eef5', { transparent: true, opacity: .2, depthWrite: false, roughness: .7 }],
+  muskel: ['#c63c4b', { emissive: '#2a0408' }]
+};
+// Puls-Welle: läuft in Arterien vom Herzen weg, in Venen zum Herzen hin (zeigt die Fliessrichtung)
+const HERZ_P = V(1.8, 1.9, -24);
+function pulseMat(base, glow, dir) {
+  const m = mat(base[0], Object.assign({}, base[1])).clone();
+  const u = { pt: { value: 0 } }; m.userData.pulse = u;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.pt = u.pt;
+    sh.vertexShader = 'varying vec3 vBP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBP = position;');
+    sh.fragmentShader = 'uniform float pt; varying vec3 vBP;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      float dd = distance(vBP, vec3(${HERZ_P.x.toFixed(1)}, ${HERZ_P.y.toFixed(1)}, ${HERZ_P.z.toFixed(1)}));
+      float wv = fract(dd * 0.06 ${dir > 0 ? '-' : '+'} pt * 1.3);
+      totalEmissiveRadiance += vec3(${glow}) * smoothstep(0.82, 1.0, wv) * 1.4;`);
+  };
+  m.customProgramCacheKey = () => 'puls' + dir;
+  return m;
+}
+const PULS = [];
+function modMesh(grp, st, k, mOverride) {
+  const geo = MOD[st] && MOD[st][k]; if (!geo) return null;
+  const key = k.replace(/_[lr]$/, ''), d = MK[key] || ['#cccccc'];
+  const o = new THREE.Mesh(geo, mOverride || mat(d[0], d[1])); grp.add(o);
+  if (o.material.transparent) o.renderOrder = 3;
+  return o;
+}
+// Gruppe, deren Mittelpunkt im Netz liegt (zum Pulsieren und Atmen)
+function pivot(grp, meshes) {
+  const b = new THREE.Box3(); meshes.forEach(m => m && b.expandByObject(m)); const c = b.getCenter(V(0, 0, 0));
+  const p = new THREE.Group(); p.position.copy(c); grp.add(p);
+  meshes.forEach(m => { if (!m) return; grp.remove(m); m.position.sub(c); p.add(m); });
+  return p;
+}
+function geoCenter(geo, f) { // Mittelpunkt der Punkte, die f erfüllen (z. B. nur die linke Körperhälfte)
+  const a = geo.attributes.position, b = new THREE.Box3(), v = V(0, 0, 0);
+  for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); if (!f || f(v)) b.expandByPoint(v); }
+  return b.getCenter(V(0, 0, 0));
+}
+function buildHull() {
+  if (!MOD) return buildHullAlt();
+  const g = new THREE.Group(), m = holoMat('#38d6ff', .75); W.holo = m;
+  const o = new THREE.Mesh(MOD.huelle.haut, m); o.renderOrder = 5; g.add(o);
+  return g;
+}
+function buildStation(id, anims, one) {
+  if (!MOD || !MOD[id] && id !== 'haut') return buildStationAlt(id, anims, one);
+  const g = new THREE.Group(), add = k => modMesh(g, id, k);
+  if (id === 'herz') {
+    const parts = ['herzwand', 'arterie', 'vene'].map(add), h = pivot(g, parts);
+    anims.push(t => { const ph = (t * 1.4) % 1, b = ph < .12 ? Math.sin(ph / .12 * Math.PI) : ph > .2 && ph < .3 ? Math.sin((ph - .2) / .1 * Math.PI) * .6 : 0; h.scale.setScalar(1 + b * .06); });
+  } else if (id === 'blut') {
+    const a = modMesh(g, 'blut', 'arterie', pulseMat(MK.arterie, '1.0, 0.45, 0.5', 1)), v = modMesh(g, 'blut', 'vene', pulseMat(MK.vene, '0.45, 0.6, 1.0', -1));
+    anims.push(t => { for (const o of [a, v]) if (o) o.material.userData.pulse.pt.value = t; });
+  } else if (id === 'lunge') {
+    add('luftroehre'); add('bronchien'); const l = add('lunge'), p = pivot(g, [l]);
+    anims.push(t => { const b = Math.sin(t * 1.3) * .5 + .5; p.scale.set(1 + b * .05, 1 + b * .04, 1 + b * .035); });
+  } else if (id === 'ohr') {
+    add('ohrmuschel_l'); if (!one) add('ohrmuschel_r');
+    // Innenohr (Schnecke und Gehörknöchelchen) als Schema: liegt tief im Schädel und fehlt im Datensatz
+    const sch = mat('#f6d365', { emissive: '#4a3a00' }), c = geoCenter(MOD.ohr.ohrmuschel_l);
+    const pair = f => one ? f(1) : mirror(f);
+    pair(s => {
+      const cx = s * (Math.abs(c.x) - 2.2), sp = [];
+      for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 5, r = .75 - i / 40 * .55; sp.push(V(cx + s * i / 40 * .25, c.y + .3 + Math.sin(a) * r, c.z + .3 + Math.cos(a) * r)); }
+      tube(g, sp, .14, sch, false, 80);
+      for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.TorusGeometry(.4, .06, 5, 16), sch); b.position.set(cx + s * .2, c.y + 1.1, c.z - .6); b.rotation.set(i === 0 ? Math.PI / 2 : 0, i === 1 ? Math.PI / 2 : 0, 0); g.add(b); }
+    });
+  } else if (id === 'auge') {
+    ['sklera', 'iris', 'linse', 'hornhaut', 'sehnerv', 'augenmuskel', 'traenendruese'].forEach(add);
+  } else if (id === 'gehirn') {
+    ['grosshirn', 'kleinhirn', 'hirnstamm'].forEach(add);
+    const c = geoCenter(MOD.gehirn.grosshirn);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffb3e0', transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending })); glow.position.copy(c); glow.scale.set(16, 16, 1); g.add(glow);
+    anims.push(t => { glow.material.opacity = .22 + Math.sin(t * 2.3) * .1; });
+  } else if (id === 'muskeln') {
+    const m = add('muskel'), p = pivot(g, [m]);
+    anims.push(t => { const c = Math.sin(t * 1.5) * .5 + .5; p.scale.set(1 + c * .04, 1 + c * .06, 1 - c * .015); });
+  } else if (id === 'haut') return buildStationAlt(id, anims, one);
+  else Object.keys(MOD[id]).forEach(add); // Mund, Nase, Magen, Darm, Leber, Nieren, Skelett
+  return g;
+}
+// Stationen dorthin legen, wo die echten Organe liegen
+function placeStations() {
+  if (!MOD) return;
+  const c = (st, k, f) => MOD[st] && MOD[st][k] ? geoCenter(MOD[st][k], f) : null, set = (id, v) => { if (v) KB[id].p = [+v.x.toFixed(1), +v.z.toFixed(1)]; };
+  set('herz', c('herz', 'herzwand')); set('lunge', c('lunge', 'lunge', v => v.x < -1.5)); set('mund', c('mund', 'zahn'));
+  set('magen', c('magen', 'magen')); set('darm', c('darm', 'duenndarm')); set('leber', c('leber', 'leber', v => v.x < 0));
+  set('nieren', c('nieren', 'niere', v => v.x < 0)); set('gehirn', c('gehirn', 'grosshirn')); set('auge', c('auge', 'sklera', v => v.x > 0));
+  set('ohr', c('ohr', 'ohrmuschel_l')); set('nase', c('nase', 'nasenknorpel')); set('muskeln', c('muskeln', 'muskel'));
+  set('skelett', V(-5.9, 0, 16)); set('blut', V(5.9, 0, 12)); KB.haut.p = [-33, 4];
+  // Kopf: Stationen liegen eng beieinander, darum die Schilder etwas auseinanderziehen
+  KB.gehirn.p[1] -= 3; KB.mund.p[1] += 1.2; KB.ohr.p[0] += 1.5; KB.auge.p[0] += .4;
 }
 
 /* ---------- Nano-Kapsel ---------- */
@@ -522,7 +681,7 @@ function helpGame() {
     '<b>Erforschen:</b> Fliege zu einem Organ. Lies den Steckbrief und löse das Quiz. 4 von 5 richtig gibt einen ⭐. Alles, was du liest, steht danach im <b>📒 Forscherheft</b>.',
     '<b>Nano-Labor:</b> Dort warten Missionen (Wege durch den Körper ordnen), Experimente zu Puls, Atmung und Muskeln und drei Wissensposten. Jede geschaffte Aufgabe gibt einen ⭐.',
     '<b>Karte:</b> Mit 🗺️ bringt dich der Autopilot direkt zu einem Organ.',
-    '<b>Farben im Körper:</b> Rot fliessen die Blutkörperchen in den Arterien vom Herzen weg, blau in den Venen zurück. Gelb leuchten die Nerven. In Wirklichkeit ist Blut immer rot!'
+    '<b>Farben im Körper:</b> Rot sind die Arterien, sie führen das Blut vom Herzen weg. Blau sind die Venen, sie führen es zurück. Helle Wellen zeigen, wohin das Blut fliesst. Gelb leuchten die Nerven. In Wirklichkeit ist Blut immer rot!' + (MOD ? '<br><b>Echte Formen:</b> Die Organe und Knochen stammen aus Messungen eines echten Menschen (Datenbank BodyParts3D).' : '')
   ]);
 }
 
@@ -1165,6 +1324,11 @@ $('#panel').addEventListener('click', e => { if (e.target.id === 'panel') closeP
   if (r) { store.cls = r; save(); }
   history.replaceState(null, '', location.pathname);
 })();
-initWorld(); bindPointer(); updLabels(); titleInfo(); requestAnimationFrame(loop);
+// Zuerst die 3D-Modelle laden, dann die Welt bauen
+$('#bPlay').disabled = true; $('#bPlay').textContent = 'Der Körper wird geladen …';
+loadModels(f => { $('#bPlay').textContent = 'Der Körper wird geladen … ' + Math.round(f * 100) + ' %'; }).then(m => {
+  MOD = m; placeStations();
+  initWorld(); bindPointer(); updLabels(); titleInfo(); $('#bPlay').disabled = false; requestAnimationFrame(loop);
+});
 window.MENSCH = { store: () => store, S, W, K, startQuiz, openSteck, openLab, openMission, openLabor, openThema, openTeacher, openLog, openMap, openMenu, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump, startGame };
 })();
