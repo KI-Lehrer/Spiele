@@ -34,6 +34,11 @@ function stlPart(id, name) { // BodyParts3D 3.0 (mm, Z oben) -> Atlas-Meter -> S
   return { name, pos: new Float32Array(P), idx: new Uint32Array(I) };
 }
 const parts = atlas.parts;
+// Weibliche Huelle (MakeHuman, CC0), schon auf das Atlas-Skelett angepasst
+import { buildFrau } from './frau.mjs';
+const FR = buildFrau(), FP = new Float32Array(FR.pos.length);
+for (let i = 0; i < FR.pos.length; i += 3) FP.set(toGame(FR.pos[i], FR.pos[i + 1], FR.pos[i + 2]), i);
+const FRAU = { name: 'Frau', pos: FP, idx: FR.idx };
 const sel = (re, sys, f) => parts.filter(p => re.test(p.name) && (!sys || sys.includes(p.system)) && (!f || f(p)));
 const cx = p => (p.bounds[0][0] + p.bounds[1][0]) / 2;
 const NO = /^$/;
@@ -44,7 +49,7 @@ const BB = k => BUD[k];
 // Schaedel und Brustkorb werden im Spiel durchsichtig gezeichnet, damit man Gehirn, Herz und Lunge sieht
 const DURCH = /rib\b|costal|sternum|Manubrium|Xiphoid|Frontal bone|parietal bone|Occipital bone|temporal bone|Sphenoid|Ethmoid|maxilla|Mandible|zygomatic|nasal bone|palatine|Vomer|lacrimal|Hyoid|clavicle/i;
 const G = {
-  huelle: { b: 11000, g: [['haut', BB('haut'), sel(/^Skin$/)]] },
+  huelle: { b: 11000, g: [['haut', BB('haut'), sel(/^Skin$/)], ['haut_w', BB('haut'), [FRAU]]] },
   herz: { b: 9000, g: [
     ['herzwand', BB('herzwand'), sel(/^Wall of (left atrium|right atrium|ventricle)$/)],
     ['arterie', 1300, sel(/^(Ascending aorta|Arch of aorta|(Left|Right) (superior|inferior) pulmonary vein)$/)],

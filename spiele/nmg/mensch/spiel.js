@@ -375,7 +375,7 @@ function buildStationAlt(id, anims, one) {
    koerper.glb enthält pro Station Netze mit Namen «station__teil» in Körper-Koordinaten (wie oben).
    Fehlt die Datei oder kann sie nicht geladen werden, baut das Spiel die einfachen Formen von früher (…Alt). */
 let MOD = null;
-function modelFile() { return 'modelle/' + (SPAR ? 'koerper-leicht.glb' : 'koerper.glb') + '?v=1'; }
+function modelFile() { return 'modelle/' + (SPAR ? 'koerper-leicht.glb' : 'koerper.glb') + '?v=2'; }
 function floatGeo(o) { // quantisierte Daten (Int16/Int8) in normale Zahlen umrechnen und die Knoten-Matrix einrechnen
   const src = o.geometry, g = new THREE.BufferGeometry(), M = o.matrixWorld, NM = new THREE.Matrix3().getNormalMatrix(M);
   const conv = (a, isN) => {
@@ -464,10 +464,15 @@ function geoCenter(geo, f) { // Mittelpunkt der Punkte, die f erfüllen (z. B. n
   for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); if (!f || f(v)) b.expandByPoint(v); }
   return b.getCenter(V(0, 0, 0));
 }
+// Figur: Mann (BodyParts3D) oder Frau (MakeHuman, CC0) – innen dieselben Organe
+const HULLS = [];
+const hullGeo = () => MOD.huelle[store.fig === 'w' && MOD.huelle.haut_w ? 'haut_w' : 'haut'];
+function setFig(f) { store.fig = f; save(); HULLS.forEach(o => o.geometry = hullGeo()); figBtn(); }
+function figBtn() { const b = $('#vFig'); if (!b) return; b.style.display = MOD && MOD.huelle.haut_w ? '' : 'none'; b.innerHTML = store.fig === 'w' ? '♀ <span class="lbl">Frau</span>' : '♂ <span class="lbl">Mann</span>'; b.title = store.fig === 'w' ? 'Zur männlichen Figur wechseln' : 'Zur weiblichen Figur wechseln'; }
 function buildHull() {
   if (!MOD) return buildHullAlt();
   const g = new THREE.Group(), m = holoMat('#38d6ff', .75); W.holo = m;
-  const o = new THREE.Mesh(MOD.huelle.haut, m); o.renderOrder = 5; g.add(o);
+  const o = new THREE.Mesh(hullGeo(), m); o.renderOrder = 5; g.add(o); HULLS.push(o);
   return g;
 }
 function buildStation(id, anims, one) {
@@ -1299,7 +1304,7 @@ function stopScan() { if (!SCAN) return; clearInterval(SCAN.timer); SCAN.st.getT
 
 
 /* =================== Körper drehen (stehender Mensch, frei drehbar) =================== */
-const VW = { open: false };
+const VW = { open: false, pan: new THREE.Vector2(), panP: new THREE.Vector2(), move: false };
 const VLAYERS = [['haut', '🧍 Haut'], ['skelett', '🦴 Skelett'], ['organe', '❤️ Organe'], ['adern', '🩸 Adern'], ['muskeln', '💪 Muskeln'], ['nerven', '⚡ Nerven'], ['namen', '🏷️ Namen']];
 const layerOf = id => id === 'skelett' ? 'skelett' : id === 'blut' ? 'adern' : id === 'muskeln' ? 'muskeln' : 'organe';
 function buildView() {
@@ -1332,13 +1337,13 @@ function buildView() {
 const bodyToShift = (p, out) => (out || V(0, 0, 0)).set(p.x, -p.z, p.y); // Körper-Koordinaten -> aufgestellt
 function viewFit() { const a = innerWidth / innerHeight, f = Math.tan(VW.cam.fov * Math.PI / 360); return Math.max(60 / f, 26 / (f * a)) * 1.05; }
 function viewReset(soft) {
-  VW.q = new THREE.Quaternion(); VW.focus = V(0, 0, 4); VW.dist = viewFit(); VW.sel = null; VW.spin = !soft; updViewInfo();
+  VW.q = new THREE.Quaternion(); VW.focus = V(0, 0, 4); VW.pan.set(0, 0); VW.dist = viewFit(); VW.sel = null; VW.spin = !soft; updViewInfo();
   if (!soft) { VW.root.quaternion.identity(); VW.shift.position.copy(bodyToShift(VW.focus)).multiplyScalar(-1); VW.curDist = VW.dist; }
 }
 function openView() {
   if (!VW.scene) buildView();
   sClick(); VW.open = true; VW.fromTitle = $('#title').classList.contains('on'); showScr('title', false); $('#hud').classList.remove('on');
-  $('#view').classList.add('on'); if (VW.D) dShowAll(); viewReset(); viewLayers(); loadDetail(); VW.cam.aspect = innerWidth / innerHeight; VW.cam.updateProjectionMatrix();
+  $('#view').classList.add('on'); figBtn(); if (VW.D) dShowAll(); viewReset(); viewLayers(); loadDetail(); VW.cam.aspect = innerWidth / innerHeight; VW.cam.updateProjectionMatrix();
 }
 function closeView() {
   sClick(); VW.open = false; $('#view').classList.remove('on');
@@ -1354,14 +1359,14 @@ function updViewInfo() {
   const e = $('#vInfo'), id = VW.sel;
   if (VW.D) { detailInfo(e); return; }
   if (VW.dLoad && !id) { e.innerHTML = `<span class="mut">Feine Ebenen werden geladen … ${Math.round(VW.dLoad * 100)} %</span>`; return; }
-  if (!id) { e.innerHTML = `<span class="mut">${COARSE ? 'Wischen = drehen · Zwei Finger = zoomen · Organ antippen' : 'Ziehen = drehen · Mausrad = zoomen · Organ anklicken'}</span>`; return; }
+  if (!id) { e.innerHTML = `<span class="mut">${COARSE ? 'Wischen = drehen · Zwei Finger = zoomen und schieben · Organ antippen' : 'Ziehen = drehen · Rechte Maustaste = schieben · Mausrad = zoomen · Organ anklicken'}</span>`; return; }
   const k = KB[id];
   e.innerHTML = `<b>${k.icon} ${k.n}</b> <span class="mut">${k.art}</span> <button id="vSteck">📒 Steckbrief</button>`;
   $('#vSteck').onclick = ev => { ev.stopPropagation(); if (!on(id)) { toast('Dieses Organ hat deine Lehrperson noch nicht freigegeben.'); return; } openSteck(id); };
 }
 function viewSelect(id) {
   VW.sel = id; VW.spin = false;
-  if (id) { VW.focus = V(VW.st[id].c.x, VW.st[id].c.y, VW.st[id].c.z); VW.dist = Math.min(VW.dist, id === 'skelett' || id === 'blut' ? 110 : id === 'muskeln' ? 70 : 42); sScan(); }
+  if (id) { VW.focus = V(VW.st[id].c.x, VW.st[id].c.y, VW.st[id].c.z); VW.pan.set(0, 0); VW.dist = Math.min(VW.dist, id === 'skelett' || id === 'blut' ? 110 : id === 'muskeln' ? 70 : 42); sScan(); }
   updViewInfo();
 }
 function viewPick(x, y) {
@@ -1375,23 +1380,32 @@ function viewRotate(dx, dy) {
   const k = .008, qy = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), dx * k), qx = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), dy * k);
   VW.root.quaternion.premultiply(qy).premultiply(qx); VW.spin = false;
 }
+// Verschieben (nach oben/unten, links/rechts): so viele Weltpunkte, wie der Finger Pixel zurücklegt
+function viewPan(dx, dy) {
+  const u = 2 * VW.curDist * Math.tan(VW.cam.fov * Math.PI / 360) / innerHeight, lim = viewFit() * .6;
+  VW.pan.set(clamp(VW.pan.x - dx * u, -lim, lim), clamp(VW.pan.y + dy * u, -lim, lim)); VW.panP.copy(VW.pan); VW.spin = false;
+}
 function viewKey(e) {
   const m = { ArrowLeft: [-25, 0], ArrowRight: [25, 0], ArrowUp: [0, -25], ArrowDown: [0, 25] }[e.code];
-  if (m) { e.preventDefault(); viewRotate(m[0], m[1]); } else if (e.code === 'Escape') closeView(); else if (e.key === '+') VW.dist = Math.max(VW.minD || 14, VW.dist * .85); else if (e.key === '-') VW.dist *= 1.15;
+  // Pfeil hoch/runter: Körper nach oben/unten verschieben; links/rechts: drehen (mit Shift oder «Schieben»: verschieben)
+  if (m) { e.preventDefault(); if (m[1] || e.shiftKey || VW.move) viewPan(m[0] * 1.6, m[1] * 1.6); else viewRotate(m[0], m[1]); } else if (e.code === 'Escape') closeView(); else if (e.key === '+') VW.dist = Math.max(VW.minD || 14, VW.dist * .85); else if (e.key === '-') VW.dist *= 1.15;
 }
 function bindView() {
   const el = $('#vTouch'), P = new Map(); let st = null, pinch = null;
-  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (P.size === 1) st = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: VW.dist }; } });
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.button === 1 || e.shiftKey }); if (P.size === 1) st = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: VW.dist }; } });
   el.addEventListener('pointermove', e => {
     const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-    if (P.size >= 2 && pinch) { const [a, b] = [...P.values()]; VW.dist = clamp(pinch.dist * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), VW.minD || 14, viewFit() * 1.6); if (st) st.moved = 99; return; }
-    if (st) st.moved += Math.abs(dx) + Math.abs(dy); viewRotate(dx, dy);
+    if (P.size >= 2 && pinch) { const [a, b] = [...P.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; if (pinch.mx != null) viewPan(mx - pinch.mx, my - pinch.my); pinch.mx = mx; pinch.my = my; VW.dist = clamp(pinch.dist * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), VW.minD || 14, viewFit() * 1.6); if (st) st.moved = 99; return; }
+    if (st) st.moved += Math.abs(dx) + Math.abs(dy); if (VW.move || p.pan) viewPan(dx, dy); else viewRotate(dx, dy);
   });
   const up = e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; if (P.size === 0 && st) { if (st.moved < 8 && performance.now() - st.t < 450) viewPick(e.clientX, e.clientY); st = null; } };
+  el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.addEventListener('wheel', e => { e.preventDefault(); VW.dist = clamp(VW.dist * (1 + e.deltaY * .001), VW.minD || 14, viewFit() * 1.6); }, { passive: false });
   $('#vClose').onclick = closeView;
-  $('#vReset').onclick = () => { sClick(); if (VW.D) dShowAll(); VW.sel = null; VW.focus = V(0, 0, 4); VW.dist = viewFit(); VW.root.quaternion.identity(); updViewInfo(); };
+  $('#vReset').onclick = () => { sClick(); if (VW.D) dShowAll(); VW.sel = null; VW.focus = V(0, 0, 4); VW.pan.set(0, 0); VW.dist = viewFit(); VW.root.quaternion.identity(); updViewInfo(); };
+  $('#vMove').onclick = () => { sClick(); VW.move = !VW.move; $('#vMove').className = VW.move ? 'te' : 'sec'; updViewInfo(); };
+  $('#vFig').onclick = () => { sClick(); setFig(store.fig === 'w' ? 'm' : 'w'); if (VW.D && !VW.D.on.haut) { VW.D.on.haut = true; applyDetail(); viewLayers(); } };
   $('#vSide').onclick = () => { sClick(); VW.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2)); };
   addEventListener('resize', () => { if (!VW.cam) return; VW.cam.aspect = innerWidth / innerHeight; VW.cam.updateProjectionMatrix(); });
 }
@@ -1400,7 +1414,7 @@ function viewTick(dt) {
   if (VW.spin) VW.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), dt * .35));
   const want = bodyToShift(VW.focus).multiplyScalar(-1), k = Math.min(1, dt * 5);
   VW.shift.position.lerp(want, k); VW.curDist = lerp(VW.curDist, VW.dist, k);
-  VW.cam.position.set(0, 0, VW.curDist); VW.cam.lookAt(0, 0, 0);
+  VW.panP.lerp(VW.pan, k); VW.cam.position.set(VW.panP.x, VW.panP.y, VW.curDist); VW.cam.lookAt(VW.panP.x, VW.panP.y, 0);
   const g = VW.glow; if (VW.sel) { const dp = VW.D && VW.D.sel; g.position.copy(dp ? dp.at || dp.c : VW.st[VW.sel].c); const s = (dp ? clamp(dp.size * 1.2, 2, 14) : 14) * (1 + Math.sin(VW.t * 3) * .12); g.scale.set(s, s, 1); g.material.opacity = .35; } else g.material.opacity = 0;
   for (const id in VW.st) VW.st[id].lab.material.opacity = VW.sel && VW.sel !== id ? .45 : 1;
   W.ren.render(VW.scene, VW.cam);
@@ -1521,24 +1535,24 @@ function dOnly(ly, part) {
   const D = VW.D; D.iso = ly; VDL.forEach(([k]) => D.on[k] = k === ly); D.on.namen = false;
   D.lay[ly].parts.forEach(p => p.on = !part || p === part);
   const L = D.lay[ly], c = part ? part.c : L.c, s = part ? part.size : L.size;
-  VW.focus = c.clone(); VW.dist = clamp(s * 1.9, VW.minD * 1.4, viewFit()); VW.spin = false;
+  VW.focus = c.clone(); VW.pan.set(0, 0); VW.dist = clamp(s * 1.9, VW.minD * 1.4, viewFit()); VW.spin = false;
   if (innerHeight < 500 && !VW.shut) VW.shut = true; // kleines Handy: Organ frei sichtbar, Teile-Liste über «Ebenen»
   applyDetail(); detailLayers(); updViewInfo();
 }
 function dShowAll() {
   const D = VW.D; D.iso = null; VDL.forEach(([k]) => D.on[k] = k !== 'muskeln'); D.all.forEach(p => p.on = true); D.on.namen = false;
-  dSelect(null); VW.focus = V(0, 0, 4); VW.dist = viewFit(); applyDetail(); detailLayers();
+  dSelect(null); VW.focus = V(0, 0, 4); VW.pan.set(0, 0); VW.dist = viewFit(); applyDetail(); detailLayers();
 }
 function dSelect(p, at) {
   const D = VW.D; D.sel = p; VW.sel = p ? 'teil' : null;
   if (p) { // grosse Teile (Muskeln, Adern): Schild und Drehpunkt dort, wo angetippt wurde
     p.at = at && p.size > 25 ? at : p.c; p.lab.position.copy(p.at === p.c ? p.lab.userData.home : p.at);
-    VW.spin = false; VW.focus = p.at.clone(); if (VW.dist > p.size * 3.2 + 10) VW.dist = clamp(p.size * 2.6, VW.minD * 1.4, VW.dist); sScan(); }
+    VW.spin = false; VW.focus = p.at.clone(); VW.pan.set(0, 0); if (VW.dist > p.size * 3.2 + 10) VW.dist = clamp(p.size * 2.6, VW.minD * 1.4, VW.dist); sScan(); }
   applyDetail(); updViewInfo();
 }
 function detailInfo(e) {
   const D = VW.D, p = D.sel;
-  if (!p) { e.innerHTML = `<span class="mut">${COARSE ? 'Wischen = drehen · Zwei Finger = zoomen · Teil antippen' : 'Ziehen = drehen · Mausrad = zoomen · Teil anklicken'}</span>` + (D.iso ? ` <button id="vAll">↩ Alles zeigen</button>` : ''); }
+  if (!p) { e.innerHTML = `<span class="mut">${COARSE ? 'Wischen = drehen · Zwei Finger = zoomen und schieben · Teil antippen' : 'Ziehen = drehen · Rechte Maustaste = schieben · Mausrad = zoomen · Teil anklicken'}</span>` + (D.iso ? ` <button id="vAll">↩ Alles zeigen</button>` : ''); }
   else {
     const r = VDI[p.ly], st = r[3], one = D.iso === p.ly && D.lay[p.ly].parts.filter(q => q.on).length === 1;
     e.innerHTML = `<span class="vPath">${r[1]} ${r[2]} ›</span> <b>${esc(p.n)}</b>` +
