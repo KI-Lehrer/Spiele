@@ -375,7 +375,7 @@ function buildStationAlt(id, anims, one) {
    koerper.glb enthält pro Station Netze mit Namen «station__teil» in Körper-Koordinaten (wie oben).
    Fehlt die Datei oder kann sie nicht geladen werden, baut das Spiel die einfachen Formen von früher (…Alt). */
 let MOD = null;
-function modelFile() { return 'modelle/' + (SPAR ? 'koerper-leicht.glb' : 'koerper.glb') + '?v=2'; }
+function modelFile() { return 'modelle/' + (SPAR ? 'koerper-leicht.glb' : 'koerper.glb') + '?v=4'; }
 function floatGeo(o) { // quantisierte Daten (Int16/Int8) in normale Zahlen umrechnen und die Knoten-Matrix einrechnen
   const src = o.geometry, g = new THREE.BufferGeometry(), M = o.matrixWorld, NM = new THREE.Matrix3().getNormalMatrix(M);
   const conv = (a, isN) => {
@@ -423,7 +423,7 @@ const MK = {
   grosshirn: ['#f5a3c7', { emissive: '#2a0a1a' }], kleinhirn: ['#e78fb3', { emissive: '#2a0a1a' }], hirnstamm: ['#e9a0bd'],
   sklera: ['#f8fbff', { roughness: .2 }], hornhaut: ['#bfe8ff', { transparent: true, opacity: .35, roughness: .05, depthWrite: false }], iris: ['#4a90d9', { roughness: .3 }], linse: ['#e8f6ff', { transparent: true, opacity: .6 }],
   sehnerv: ['#ffd84a', { emissive: '#5a4600' }], augenmuskel: ['#c63c4b'], traenendruese: ['#f3c86b'],
-  ohrmuschel: ['#f2c6a0'], nasenknorpel: ['#f0b48e'], muschel: ['#f7a8b8', { emissive: '#3a0a14' }],
+  ohrmuschel: ['#f2c6a0'], nasenknorpel: ['#d6e9f2', { roughness: .4 }], muschel: ['#f7a8b8', { emissive: '#3a0a14' }],
   knochen: ['#efe6d2', { roughness: .7 }], knochen_durch: ['#e6eef5', { transparent: true, opacity: .2, depthWrite: false, roughness: .7 }],
   muskel: ['#c63c4b', { emissive: '#2a0408' }]
 };
@@ -1432,7 +1432,7 @@ const VDL = [
 const VDI = Object.fromEntries(VDL.map(r => [r[0], r]));
 const DK = Object.assign({}, MK, {
   herzwand2: ['#a81f33', { emissive: '#30030c' }], klappe: ['#fff2c4', { emissive: '#3a3010' }], lunge: ['#f5a3b6', { emissive: '#2a0a12', transparent: true, opacity: .45, depthWrite: false }], lunge2: ['#e98aa0', { emissive: '#2a0a12', transparent: true, opacity: .45, depthWrite: false }],
-  knorpel: ['#cfe6f2', { roughness: .4 }], hirn1: ['#f5a3c7', { emissive: '#2a0a1a' }], hirn2: ['#f7c26b', { emissive: '#2a1a00' }], hirn3: ['#8fd3a7', { emissive: '#06240f' }],
+  knorpel: ['#cfe6f2', { roughness: .4 }], knorpel2: ['#b9dcec', { roughness: .4 }], hirn1: ['#f5a3c7', { emissive: '#2a0a1a' }], hirn2: ['#f7c26b', { emissive: '#2a1a00' }], hirn3: ['#8fd3a7', { emissive: '#06240f' }],
   hirn4: ['#8fb7f5', { emissive: '#0a1a3a' }], hirn5: ['#c9a2f2', { emissive: '#1a0a2a' }], hirn6: ['#f29a7b', { emissive: '#2a0a04' }], hirnweiss: ['#f4efe6'],
   wasser: ['#5fd0ff', { emissive: '#06304a', transparent: true, opacity: .75 }], druese: ['#f3c86b', { emissive: '#3a2a00' }], glas: ['#d8f2ff', { transparent: true, opacity: .3, depthWrite: false }],
   netzhaut: ['#ff9a6b', { emissive: '#3a1000' }], aderhaut: ['#6b2a3a', { emissive: '#14040a' }], nerv: ['#ffd84a', { emissive: '#5a4600' }],
@@ -1440,7 +1440,7 @@ const DK = Object.assign({}, MK, {
   muskel2: ['#e0566a', { emissive: '#2a0408' }], herzwand: ['#c8283c', { emissive: '#3a0410' }]
 });
 const DURCH = { skelett: ['schaedel', 'rippen', 'rippenknorpel', 'brustbein'] };
-function detailFile() { return 'modelle/' + (SPAR ? 'koerper-detail-leicht.glb' : 'koerper-detail.glb') + '?v=1'; }
+function detailFile() { return 'modelle/' + (SPAR ? 'koerper-detail-leicht.glb' : 'koerper-detail.glb') + '?v=2'; }
 function loadDetail() {
   if (VW.dLoad || VW.D || !MOD || !THREE.GLTFLoader) return; VW.dLoad = 1; updViewInfo();
   const L = new THREE.GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);

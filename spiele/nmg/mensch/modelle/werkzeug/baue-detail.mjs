@@ -17,7 +17,14 @@ const toGame = (x, y, z) => [x * S, z * S, C - y * S];
 function atlasPart(p) {
   const b = bins[p.chunk], pos = new Float32Array(b.buffer, b.byteOffset + p.positions, p.vertexCount * 3), idx = new Uint32Array(b.buffer, b.byteOffset + p.indices, p.indexCount);
   const P = new Float32Array(p.vertexCount * 3); for (let i = 0; i < p.vertexCount; i++) P.set(toGame(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]), i * 3);
-  return { name: p.name, pos: P, idx: new Uint32Array(idx) };
+  return weld({ name: p.name, pos: P, idx: new Uint32Array(idx) });
+}
+// doppelte Punkte zusammenfuehren, sonst kann das Vereinfachen an Nahtstellen nicht arbeiten (Folge: zerrissene Netze)
+function weld(m) {
+  const map = new Map(), remap = new Uint32Array(m.pos.length / 3), P = [];
+  for (let i = 0; i < remap.length; i++) { const k = Math.round(m.pos[i * 3] * 2000) + ',' + Math.round(m.pos[i * 3 + 1] * 2000) + ',' + Math.round(m.pos[i * 3 + 2] * 2000); let j = map.get(k); if (j === undefined) { j = P.length / 3; map.set(k, j); P.push(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]); } remap[i] = j; }
+  const I = []; for (let t = 0; t < m.idx.length; t += 3) { const a = remap[m.idx[t]], b = remap[m.idx[t + 1]], c = remap[m.idx[t + 2]]; if (a !== b && b !== c && a !== c) I.push(a, b, c); }
+  return { name: m.name, pos: new Float32Array(P), idx: new Uint32Array(I) };
 }
 function stlPart(id) {
   const s = readStl(`/tmp/claude-0/dl/stl/FMA${id}.stl`), map = new Map(), P = [], I = [];
@@ -44,7 +51,7 @@ const SPEC = [
   ['lunge', 'luftroehre', 'Luftröhre', 'luftroehre', N(/^Trachea$/), 2000],
   ['lunge', 'hauptbronchien', 'Hauptbronchien', 'luftroehre', N(/^(Left main bronchus|Right main bronchus proper)$/), 1500],
   ['lunge', 'bronchien', 'Bronchien (Bronchialbaum)', 'bronchien', N(/segmental bronchial tree|lingular bronchial tree/), 10000],
-  ['lunge', 'kehlkopf', 'Kehlkopf und Kehldeckel', 'knorpel', N(/^Epiglottis$|^Cricoid cartilage$|thyroid cartilage|arytenoid cartilage|corniculate cartilage|cuneiform cartilage/), 1500],
+  ['lunge', 'kehlkopf', 'Kehlkopf und Kehldeckel', 'knorpel', N(/^Epiglottis$|^Cricoid cartilage$|thyroid cartilage|arytenoid cartilage|corniculate cartilage|cuneiform cartilage/i), 1500],
   ['gehirn', 'stirn', 'Stirnlappen (Denken, Planen, Bewegung)', 'hirn1', N(/frontal gyrus|precentral gyrus|Orbital gyrus/), 6000],
   ['gehirn', 'scheitel', 'Scheitellappen (Fühlen, Tasten)', 'hirn2', N(/postcentral gyrus|supramarginal gyrus|angular gyrus|superior parietal lobule/), 4000],
   ['gehirn', 'schlaefe', 'Schläfenlappen (Hören, Sprache)', 'hirn3', N(/temporal gyrus|fusiform gyrus/), 4500],
@@ -72,8 +79,11 @@ const SPEC = [
   ['auge', 'augenmuskeln', 'Augenmuskeln', 'muskel', N(/^(Left|Right) (superior|inferior|medial|lateral) rectus$|^(Left|Right) (superior|inferior) oblique$|levator palpebrae/), 2500],
   ['auge', 'traenen', 'Tränendrüse und Tränenwege', 'druese', N(/lacrimal (gland|sac|canaliculus)$|nasolacrimal duct$/), 1200],
   ['ohr', 'ohrmuschel', 'Ohrmuschel', 'ohrmuschel', N(/^External ear$/), 2500],
-  ['nase', 'nasenknorpel', 'Nasenknorpel', 'nasenknorpel', N(/lateral nasal cartilage$/), 800],
-  ['nase', 'scheidewand', 'Nasenscheidewand', 'nasenknorpel', N(/^Septal nasal cartilage$/), 400],
+  ['nase', 'nasenbein', 'Nasenbein', 'knochen', N(/^(Left|Right) nasal bone$/), 700],
+  ['nase', 'nasenknorpel', 'Seitlicher Nasenknorpel', 'knorpel', N(/lateral nasal cartilage$/), 800],
+  ['nase', 'fluegel', 'Nasenflügelknorpel', 'knorpel2', N(/major alar cartilage$/), 700],
+  ['nase', 'scheidewand', 'Nasenscheidewand (Knorpel)', 'knorpel', N(/^Septal nasal cartilage$/), 400],
+  ['nase', 'pflugschar', 'Nasenscheidewand (Pflugscharbein)', 'knochen', N(/^Vomer$/), 800],
   ['nase', 'muscheln', 'Nasenmuscheln', 'muschel', N(/inferior nasal concha$/), 1000],
   ['mund', 'schneide', 'Schneidezähne', 'zahn', N(/incisor tooth$/), 2500],
   ['mund', 'eck', 'Eckzähne', 'zahn', N(/canine tooth$/), 900],
@@ -118,17 +128,20 @@ const SPEC = [
   ['skelett', 'oberschenkel', 'Oberschenkelknochen', 'knochen', N(/femur$/), 2000],
   ['skelett', 'knie', 'Kniescheibe', 'knochen', N(/patella$/), 400],
   ['skelett', 'unterschenkel', 'Schienbein und Wadenbein', 'knochen', N(/(tibia|fibula)$/), 2400],
-  ['skelett', 'fuss', 'Fussknochen', 'knochen', N(/./, 'skeletal'), 8000], // alles Uebrige (Fuss, Zungenbein …)
+  ['skelett', 'fuss', 'Fussknochen', 'knochen', N(/talus|calcaneus|navicular|cuboid|cuneiform|metatars|phalanx of .*toe|of (left|right) foot|sesamoid bone of (left|right) foot/i, 'skeletal'), 8000],
+  ['skelett', 'zungenbein', 'Zungenbein', 'knochen', N(/^Hyoid bone$/), 400],
   ['muskeln', 'zwerchfell', 'Zwerchfell (Atemmuskel)', 'muskel2', N(/^Diaphragm$/), 3000],
-  ['muskeln', 'muskeln', 'Muskeln', 'muskel', N(/./, 'muscular'), 70000],
+  ['muskeln', 'muskeln', 'Muskeln', 'muskel', p => p.system === 'muscular' || /fibularis|tibialis|iliotibial|subscapularis|levator scapulae/.test(p.name), 70000], // einige Muskeln sind im Atlas als Knochen eingetragen
   ['arterien', 'arterien', 'Arterien (vom Herzen weg)', 'arterie', N(/./, 'arterial'), 40000],
   ['venen', 'venen', 'Venen (zum Herzen hin)', 'vene', N(/./, 'venous'), 38000],
 ];
 const used = new Set();
+let ERR = .3;
 function simplify(m, ratio) {
   const n = m.idx.length, target = Math.max(24, Math.floor(n * ratio / 3) * 3); if (target >= n) return m;
-  let [ix] = MeshoptSimplifier.simplify(m.idx, m.pos, 3, target, .3);
-  if (ix.length > target * 2) [ix] = MeshoptSimplifier.simplifySloppy(m.idx, m.pos, 3, null, target, 1);
+  // Formtreue vor Dreieckszahl: kleine Teile (Handmuskeln) nicht zerreissen. «Sloppy» nur bei sehr grossen Netzen.
+  let [ix] = MeshoptSimplifier.simplify(m.idx, m.pos, 3, target, ERR);
+  if (ix.length > target * 2 && n > 9000) [ix] = MeshoptSimplifier.simplifySloppy(m.idx, m.pos, 3, null, target, 1);
   return { ...m, idx: ix };
 }
 function merge(list) { const P = [], I = []; let base = 0; for (const m of list) { const u = new Map(); for (const v of m.idx) { let j = u.get(v); if (j === undefined) { j = base + u.size; u.set(v, j); P.push(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]); } I.push(j); } base += u.size; } return { pos: new Float32Array(P), idx: new Uint32Array(I) }; }
@@ -147,11 +160,11 @@ async function build(file, scale) {
     const [layer, key, name, col, , bud] = s;
     if (!list.length) { console.warn('LEER', layer, key); continue; }
     const src = list.reduce((a, m) => a + m.idx.length / 3, 0), w = list.map(m => Math.pow(diag(m), 1.6)), W = w.reduce((a, b) => a + b, 0);
-    const m = merge(list.map((x, i) => simplify(x, Math.min(1, bud * scale * w[i] / W / (x.idx.length / 3)))));
+    const m = merge(list.map((x, i) => { const t = x.idx.length / 3; return simplify(x, Math.min(1, Math.max(bud * scale * w[i] / W, Math.min(t, 160 * scale)) / t)); }));
     const big = m.pos.length / 3 > 65535;
     const prim = doc.createPrimitive().setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(m.pos).setBuffer(buf)).setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(normals(m)).setBuffer(buf)).setIndices(doc.createAccessor().setType('SCALAR').setArray(big ? m.idx : new Uint16Array(m.idx)).setBuffer(buf));
     scene.addChild(doc.createNode(layer + '__' + key).setMesh(doc.createMesh(layer + '__' + key).addPrimitive(prim)).setExtras({ n: name, c: col }));
-    tot += m.idx.length / 3; rep.push(`${layer}/${key}: ${list.length} Teile, ${src} -> ${m.idx.length / 3}`);
+    tot += m.idx.length / 3; rep.push(`${layer}/${key}: ${list.length} Teile, ${src} -> ${m.idx.length / 3}` + (key === 'weitere' ? ' ' + list.map(x => x.name).join('; ') : ''));
   }
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   await doc.transform(quantize({ quantizePosition: 14, quantizeNormal: 8 }), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
@@ -163,3 +176,5 @@ async function build(file, scale) {
 const rep = await build('out/koerper-detail.glb', 1);
 await build('out/koerper-detail-leicht.glb', .45);
 fs.writeFileSync('out/detail.txt', rep.join('\n'));
+const rest = atlas.parts.filter(p => !used.has(p.id) && ['skeletal', 'muscular'].includes(p.system)).map(p => p.name);
+if (rest.length) console.log('NICHT ZUGEORDNET', rest.join('; '));
