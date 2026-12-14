@@ -49,11 +49,18 @@ input[type=range]{padding:0;border:0;background:none;height:40px;accent-color:va
 #vTop button{pointer-events:auto;min-height:46px;padding:6px 14px;font-size:16px}
 #vLayers{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 58px);display:flex;flex-direction:column;gap:6px}
 #vLayers button{min-height:40px;padding:4px 12px;font-size:15px;text-align:left}
+#vLayers:has(.vlG){width:min(320px,48vw);max-height:calc(100% - max(10px,env(safe-area-inset-top)) - 150px);overflow-y:auto;background:rgba(4,20,36,.72);border:2px solid var(--line);border-radius:16px;padding:6px;gap:4px;-webkit-overflow-scrolling:touch}
+#vLayers.shut{background:none;border:0;padding:0;width:auto}
+.vlH{font-size:13px;font-weight:700;color:var(--mut);margin:3px 2px 0}
+.vlG{display:flex;flex-wrap:wrap;gap:5px}
+#vLayers .vlG button{min-height:36px;padding:3px 10px;font-size:14px}
+#vLayers .vlT{align-self:flex-start}
+#vInfo .vPath{color:var(--mut)}
 #vInfo{position:absolute;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));background:var(--panel);border:3px solid var(--line);border-radius:18px;padding:8px 14px;max-width:calc(100vw - 24px);display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:15px;text-align:center}
 #vInfo b{font-size:19px;color:var(--sun)}
 #vInfo button{min-height:42px;padding:4px 14px;font-size:16px}
 @media (max-width:760px),(max-height:560px){#vTop .lbl{display:none}}
-@media (max-height:500px){#vLayers{top:calc(max(8px,env(safe-area-inset-top)) + 46px);gap:3px}#vLayers button{min-height:34px;padding:1px 9px;font-size:17px}#vLayers .t{display:none}#vInfo{font-size:13px;padding:5px 12px}#vInfo b{font-size:16px}}
+@media (max-height:500px){#vLayers{top:calc(max(8px,env(safe-area-inset-top)) + 46px);gap:3px}#vLayers button{min-height:34px;padding:1px 9px;font-size:17px}#vLayers .t{display:none}#vLayers .vlG button{min-height:32px;padding:1px 8px;font-size:15px}.vlH{font-size:11px}#vLayers .vlP{font-size:12px}#vInfo{font-size:13px;padding:5px 10px;gap:6px}#vInfo b{font-size:16px}#vInfo button{min-height:34px;padding:2px 10px;font-size:14px}#vLayers:has(.vlG){width:min(300px,40vw);max-height:calc(100% - 58px)}#vInfo:has(button){left:auto;right:max(10px,env(safe-area-inset-right));transform:none;max-width:44vw}}
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
 #hud.on{display:block}
@@ -217,6 +224,6 @@ table.t th{color:var(--sun);font-weight:900;position:sticky;top:0;background:#0b
 <script src="qr.js"></script>
 <script src="lehrer-code.js?v=1"></script>
 <script src="daten.js?v=1"></script>
-<script src="spiel.js?v=3"></script>
+<script src="spiel.js?v=4"></script>
 </body>
 </html>

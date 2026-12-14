@@ -1338,19 +1338,22 @@ function viewReset(soft) {
 function openView() {
   if (!VW.scene) buildView();
   sClick(); VW.open = true; VW.fromTitle = $('#title').classList.contains('on'); showScr('title', false); $('#hud').classList.remove('on');
-  $('#view').classList.add('on'); viewReset(); viewLayers(); VW.cam.aspect = innerWidth / innerHeight; VW.cam.updateProjectionMatrix();
+  $('#view').classList.add('on'); if (VW.D) dShowAll(); viewReset(); viewLayers(); loadDetail(); VW.cam.aspect = innerWidth / innerHeight; VW.cam.updateProjectionMatrix();
 }
 function closeView() {
   sClick(); VW.open = false; $('#view').classList.remove('on');
   if (VW.fromTitle) { showScr('title', true); titleInfo(); } else $('#hud').classList.add('on');
 }
 function viewLayers() {
+  if (VW.D) { detailLayers(); return; }
   for (const [k] of VLAYERS) VW.L[k].visible = VW.on[k];
   $('#vLayers').innerHTML = VLAYERS.map(([k, t]) => `<button class="${VW.on[k] ? 'te' : 'sec'}" data-vl="${k}" title="${t.slice(t.indexOf(' ') + 1)}">${t.replace(' ', ' <span class="t">')}</span></button>`).join('');
   $('#vLayers').querySelectorAll('[data-vl]').forEach(b => b.onclick = e => { e.stopPropagation(); sClick(); VW.on[b.dataset.vl] = !VW.on[b.dataset.vl]; viewLayers(); });
 }
 function updViewInfo() {
   const e = $('#vInfo'), id = VW.sel;
+  if (VW.D) { detailInfo(e); return; }
+  if (VW.dLoad && !id) { e.innerHTML = `<span class="mut">Feine Ebenen werden geladen … ${Math.round(VW.dLoad * 100)} %</span>`; return; }
   if (!id) { e.innerHTML = `<span class="mut">${COARSE ? 'Wischen = drehen · Zwei Finger = zoomen · Organ antippen' : 'Ziehen = drehen · Mausrad = zoomen · Organ anklicken'}</span>`; return; }
   const k = KB[id];
   e.innerHTML = `<b>${k.icon} ${k.n}</b> <span class="mut">${k.art}</span> <button id="vSteck">📒 Steckbrief</button>`;
@@ -1363,6 +1366,7 @@ function viewSelect(id) {
 }
 function viewPick(x, y) {
   const r = new THREE.Raycaster(), m = new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); r.setFromCamera(m, VW.cam);
+  if (VW.D) { detailPick(r); return; }
   const hits = r.intersectObjects(VW.pick.filter(o => o.visible && VW.L[layerOf(o.userData.st)].visible), false);
   const h = hits.find(h => !h.object.material.transparent || h.object.material.opacity >= .3) || hits[0];
   viewSelect(h ? h.object.userData.st : null);
@@ -1373,21 +1377,21 @@ function viewRotate(dx, dy) {
 }
 function viewKey(e) {
   const m = { ArrowLeft: [-25, 0], ArrowRight: [25, 0], ArrowUp: [0, -25], ArrowDown: [0, 25] }[e.code];
-  if (m) { e.preventDefault(); viewRotate(m[0], m[1]); } else if (e.code === 'Escape') closeView(); else if (e.key === '+') VW.dist *= .85; else if (e.key === '-') VW.dist *= 1.15;
+  if (m) { e.preventDefault(); viewRotate(m[0], m[1]); } else if (e.code === 'Escape') closeView(); else if (e.key === '+') VW.dist = Math.max(VW.minD || 14, VW.dist * .85); else if (e.key === '-') VW.dist *= 1.15;
 }
 function bindView() {
   const el = $('#vTouch'), P = new Map(); let st = null, pinch = null;
   el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (P.size === 1) st = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: VW.dist }; } });
   el.addEventListener('pointermove', e => {
     const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-    if (P.size >= 2 && pinch) { const [a, b] = [...P.values()]; VW.dist = clamp(pinch.dist * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), 14, viewFit() * 1.6); if (st) st.moved = 99; return; }
+    if (P.size >= 2 && pinch) { const [a, b] = [...P.values()]; VW.dist = clamp(pinch.dist * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), VW.minD || 14, viewFit() * 1.6); if (st) st.moved = 99; return; }
     if (st) st.moved += Math.abs(dx) + Math.abs(dy); viewRotate(dx, dy);
   });
   const up = e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; if (P.size === 0 && st) { if (st.moved < 8 && performance.now() - st.t < 450) viewPick(e.clientX, e.clientY); st = null; } };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  el.addEventListener('wheel', e => { e.preventDefault(); VW.dist = clamp(VW.dist * (1 + e.deltaY * .001), 14, viewFit() * 1.6); }, { passive: false });
+  el.addEventListener('wheel', e => { e.preventDefault(); VW.dist = clamp(VW.dist * (1 + e.deltaY * .001), VW.minD || 14, viewFit() * 1.6); }, { passive: false });
   $('#vClose').onclick = closeView;
-  $('#vReset').onclick = () => { sClick(); VW.sel = null; VW.focus = V(0, 0, 4); VW.dist = viewFit(); VW.root.quaternion.identity(); updViewInfo(); };
+  $('#vReset').onclick = () => { sClick(); if (VW.D) dShowAll(); VW.sel = null; VW.focus = V(0, 0, 4); VW.dist = viewFit(); VW.root.quaternion.identity(); updViewInfo(); };
   $('#vSide').onclick = () => { sClick(); VW.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2)); };
   addEventListener('resize', () => { if (!VW.cam) return; VW.cam.aspect = innerWidth / innerHeight; VW.cam.updateProjectionMatrix(); });
 }
@@ -1397,9 +1401,160 @@ function viewTick(dt) {
   const want = bodyToShift(VW.focus).multiplyScalar(-1), k = Math.min(1, dt * 5);
   VW.shift.position.lerp(want, k); VW.curDist = lerp(VW.curDist, VW.dist, k);
   VW.cam.position.set(0, 0, VW.curDist); VW.cam.lookAt(0, 0, 0);
-  const g = VW.glow; if (VW.sel) { g.position.copy(VW.st[VW.sel].c); const s = 14 * (1 + Math.sin(VW.t * 3) * .12); g.scale.set(s, s, 1); g.material.opacity = .35; } else g.material.opacity = 0;
+  const g = VW.glow; if (VW.sel) { const dp = VW.D && VW.D.sel; g.position.copy(dp ? dp.at || dp.c : VW.st[VW.sel].c); const s = (dp ? clamp(dp.size * 1.2, 2, 14) : 14) * (1 + Math.sin(VW.t * 3) * .12); g.scale.set(s, s, 1); g.material.opacity = .35; } else g.material.opacity = 0;
   for (const id in VW.st) VW.st[id].lab.material.opacity = VW.sel && VW.sel !== id ? .45 : 1;
   W.ren.render(VW.scene, VW.cam);
+}
+
+/* =================== Körper in 3D: Ebenen im Detail (eigenes, grösseres Modell, wird erst beim Öffnen geladen) =================== */
+// [Ebene, Symbol, Name, Steckbrief-Station, Gruppe]
+const VDL = [
+  ['haut', '🧍', 'Haut', 'haut', 's'], ['skelett', '🦴', 'Skelett', 'skelett', 's'], ['muskeln', '💪', 'Muskeln', 'muskeln', 's'], ['nerven', '⚡', 'Nerven', 'gehirn', 's'],
+  ['arterien', '🔴', 'Arterien', 'blut', 's'], ['venen', '🔵', 'Venen', 'blut', 's'],
+  ['gehirn', '🧠', 'Gehirn', 'gehirn', 'o'], ['auge', '👁️', 'Augen', 'auge', 'o'], ['ohr', '👂', 'Ohren', 'ohr', 'o'], ['nase', '👃', 'Nase', 'nase', 'o'], ['mund', '👄', 'Mund und Zähne', 'mund', 'o'],
+  ['herz', '❤️', 'Herz', 'herz', 'o'], ['lunge', '🫁', 'Lunge', 'lunge', 'o'], ['magen', '🍽️', 'Magen', 'magen', 'o'], ['leber', '🟤', 'Leber und Galle', 'leber', 'o'],
+  ['darm', '🌀', 'Darm', 'darm', 'o'], ['nieren', '💧', 'Nieren und Blase', 'nieren', 'o'], ['weitere', '🧩', 'Weitere Organe', null, 'o']
+];
+const VDI = Object.fromEntries(VDL.map(r => [r[0], r]));
+const DK = Object.assign({}, MK, {
+  herzwand2: ['#a81f33', { emissive: '#30030c' }], klappe: ['#fff2c4', { emissive: '#3a3010' }], lunge: ['#f5a3b6', { emissive: '#2a0a12', transparent: true, opacity: .45, depthWrite: false }], lunge2: ['#e98aa0', { emissive: '#2a0a12', transparent: true, opacity: .45, depthWrite: false }],
+  knorpel: ['#cfe6f2', { roughness: .4 }], hirn1: ['#f5a3c7', { emissive: '#2a0a1a' }], hirn2: ['#f7c26b', { emissive: '#2a1a00' }], hirn3: ['#8fd3a7', { emissive: '#06240f' }],
+  hirn4: ['#8fb7f5', { emissive: '#0a1a3a' }], hirn5: ['#c9a2f2', { emissive: '#1a0a2a' }], hirn6: ['#f29a7b', { emissive: '#2a0a04' }], hirnweiss: ['#f4efe6'],
+  wasser: ['#5fd0ff', { emissive: '#06304a', transparent: true, opacity: .75 }], druese: ['#f3c86b', { emissive: '#3a2a00' }], glas: ['#d8f2ff', { transparent: true, opacity: .3, depthWrite: false }],
+  netzhaut: ['#ff9a6b', { emissive: '#3a1000' }], aderhaut: ['#6b2a3a', { emissive: '#14040a' }], nerv: ['#ffd84a', { emissive: '#5a4600' }],
+  duenndarm2: ['#f0a08a', { emissive: '#2a0a08' }], dickdarm2: ['#b5604c', { emissive: '#2a0a04' }], pankreas: ['#f2d16b', { emissive: '#3a2a00' }], milz: ['#7a2a4a', { emissive: '#1a0410' }],
+  muskel2: ['#e0566a', { emissive: '#2a0408' }], herzwand: ['#c8283c', { emissive: '#3a0410' }]
+});
+const DURCH = { skelett: ['schaedel', 'rippen', 'rippenknorpel', 'brustbein'] };
+function detailFile() { return 'modelle/' + (SPAR ? 'koerper-detail-leicht.glb' : 'koerper-detail.glb') + '?v=1'; }
+function loadDetail() {
+  if (VW.dLoad || VW.D || !MOD || !THREE.GLTFLoader) return; VW.dLoad = 1; updViewInfo();
+  const L = new THREE.GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+  L.load(detailFile(), gl => {
+    try { gl.scene.updateMatrixWorld(true); buildDetail(gl.scene); } catch (e) { console.warn(e); VW.dLoad = 0; }
+    if (VW.open) { viewLayers(); updViewInfo(); }
+  }, e => { if (e.total) { VW.dLoad = Math.max(.01, e.loaded / e.total); if (VW.open && !VW.D) updViewInfo(); } }, e => { console.warn('Detail', e); VW.dLoad = 0; VW.dFail = 1; if (VW.open) updViewInfo(); });
+}
+function buildDetail(src) {
+  const grp = new THREE.Group(), lay = {}, all = [];
+  for (const [k] of VDL) { const g = new THREE.Group(); grp.add(g); lay[k] = { g, parts: [] }; }
+  lay.haut.g = VW.L.haut; lay.nerven.g = VW.L.nerven; // Haut (Hologramm) und Nerven gibt es schon
+  const meshes = []; src.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) {
+    const [ly, key] = o.name.split('__'), ex = (o.userData && o.userData.n) ? o.userData : (o.parent && o.parent.userData) || {};
+    if (!lay[ly] || !key) continue;
+    const geo = floatGeo(o); o.geometry.dispose();
+    const c = ex.c || 'knochen', d = DK[c] || ['#cccccc'], ven = ly === 'venen';
+    const m = (ly === 'arterien' || ly === 'venen') ? pulseMat(d, ven ? '.25,.45,1.0' : '1.0,.35,.3', ven ? -1 : 1) : mat(d[0], d[1]).clone();
+    const mesh = new THREE.Mesh(geo, m); if (m.transparent) mesh.renderOrder = 3;
+    const b = geo.boundingBox, part = { ly, key, n: ex.n || key, mesh, c: b.getCenter(V(0, 0, 0)), size: b.getSize(V(0, 0, 0)).length(), em: m.emissive ? m.emissive.clone() : null, on: true, base: { t: m.transparent, o: m.opacity, dw: m.depthWrite } };
+    mesh.userData.part = part; lay[ly].g.add(mesh); lay[ly].parts.push(part); all.push(part);
+  }
+  // Mittelpunkt und Namensschild je Ebene
+  for (const [k, ic, n] of VDL) {
+    const L = lay[k], b = new THREE.Box3();
+    if (L.parts.length) L.parts.forEach(p => b.expandByObject(p.mesh)); else L.g.updateMatrixWorld(true), b.setFromObject(L.g);
+    L.c = b.isEmpty() ? V(0, 0, 0) : b.getCenter(V(0, 0, 0)); L.size = b.isEmpty() ? 40 : b.getSize(V(0, 0, 0)).length();
+    if (k === 'haut' || k === 'muskeln' || k === 'skelett' || k === 'arterien' || k === 'venen' || k === 'nerven') { L.c.set(0, 0, 4); }
+    L.lab = dLabel(ic + ' ' + n, '#ffd166', L.c);
+  }
+  // Augen: Mittelpunkt des linken und rechten Auges getrennt beschriften wäre zu viel – ein Schild genügt
+  const labs = new THREE.Group(); grp.add(labs);
+  VDL.forEach(([k]) => { if (!['haut', 'muskeln', 'skelett', 'arterien', 'venen', 'nerven'].includes(k)) labs.add(lay[k].lab); });
+  const plabs = new THREE.Group(); grp.add(plabs);
+  for (const p of all) { // Schild etwas nach aussen schieben, damit sich die Namen weniger überdecken
+    const L = lay[p.ly], d = p.c.clone().sub(L.c), q = d.length() < .01 ? p.c.clone() : L.c.clone().addScaledVector(d.normalize(), Math.max(p.c.distanceTo(L.c) * 1.5, L.size * .3));
+    p.lab = dLabel(p.n.replace(/\s*\(.*\)$/, ''), '#9fe8ff', q); p.lab.userData.home = q.clone(); p.lab.visible = false; plabs.add(p.lab);
+  }
+  VW.body.add(grp);
+  ['skelett', 'organe', 'adern', 'muskeln'].forEach(k => VW.L[k].visible = false); VW.L.namen.visible = false;
+  const on = {}; VDL.forEach(([k]) => on[k] = k !== 'muskeln'); on.namen = false;
+  VW.D = { grp, lay, all, labs, plabs, on, iso: null, sel: null };
+  VW.minD = 3.5; VW.shut = Math.min(innerWidth, innerHeight) < 600;
+  applyDetail();
+}
+function dLabel(t, col, p) { const s = label(t, col, 1); s.material.sizeAttenuation = false; s.scale.set(.13, .04, 1); s.position.copy(p); return s; }
+function applyDetail() {
+  const D = VW.D, orgOn = VDL.some(([k, , , , g]) => g === 'o' && D.on[k]);
+  for (const [k] of VDL) D.lay[k].g.visible = D.on[k];
+  for (const p of D.all) {
+    p.mesh.visible = p.on;
+    const m = p.mesh.material, durch = (DURCH[p.ly] || []).includes(p.key) && orgOn && !D.iso, musk = p.ly === 'muskeln' && orgOn;
+    if (durch || musk) { m.transparent = true; m.opacity = durch ? .22 : .4; m.depthWrite = false; p.mesh.renderOrder = 4; }
+    else { m.transparent = p.base.t; m.opacity = p.base.o; m.depthWrite = p.base.dw; p.mesh.renderOrder = m.transparent ? 3 : 0; }
+    m.needsUpdate = true;
+    if (p.em) m.emissive.copy(p === D.sel ? new THREE.Color('#8a6a00') : p.em);
+    p.lab.visible = D.on[p.ly] && p.on && (p === D.sel || D.on.namen && D.iso === p.ly);
+  }
+  D.labs.visible = D.on.namen && !D.iso;
+  for (const [k] of VDL) D.lay[k].lab.visible = D.on[k];
+}
+function detailLayers() {
+  const D = VW.D, box = $('#vLayers'), shut = VW.shut;
+  let h = `<button class="sec vlT" id="vlT" title="Ebenen ein- und ausblenden">${shut ? '☰ Ebenen' : '✕ Ebenen'}</button>`;
+  if (!shut) {
+    if (D.iso) {
+      const r = VDI[D.iso];
+      h += `<div class="vlH">${r[1]} ${r[2]} im Detail</div><div class="vlG">` + D.lay[D.iso].parts.map((p, i) => `<button class="${p.on ? 'te' : 'sec'} vlP" data-vp="${i}">${esc(p.n.replace(/\s*\(.*\)$/, ''))}</button>`).join('') + '</div>';
+      h += `<div class="vlG"><button class="sec" data-va="pall">👁️ Alle Teile</button><button class="${D.on.namen ? 'te' : 'sec'}" data-vl="namen">🏷️ <span class="t">Namen</span></button><button data-va="back">↩ Ganzer Körper</button></div>`;
+    } else {
+      const btn = ([k, ic, n]) => `<button class="${D.on[k] ? 'te' : 'sec'}" data-vl="${k}" title="${n}">${ic} <span class="t">${n}</span></button>`;
+      h += `<div class="vlH">Systeme</div><div class="vlG">${VDL.filter(r => r[4] === 's').map(btn).join('')}</div>`;
+      h += `<div class="vlH">Organe</div><div class="vlG">${VDL.filter(r => r[4] === 'o').map(btn).join('')}</div>`;
+      h += `<div class="vlG"><button class="sec" data-va="alle">✔ Alle</button><button class="sec" data-va="keine">✖ Keine</button><button class="${D.on.namen ? 'te' : 'sec'}" data-vl="namen">🏷️ <span class="t">Namen</span></button></div>`;
+    }
+  }
+  box.innerHTML = h; box.classList.toggle('shut', !!shut);
+  $('#vlT').onclick = e => { e.stopPropagation(); sClick(); VW.shut = !VW.shut; detailLayers(); };
+  box.querySelectorAll('[data-vl]').forEach(b => b.onclick = e => { e.stopPropagation(); sClick(); D.on[b.dataset.vl] = !D.on[b.dataset.vl]; if (D.sel && !D.on[D.sel.ly]) dSelect(null); applyDetail(); detailLayers(); });
+  box.querySelectorAll('[data-vp]').forEach(b => b.onclick = e => { e.stopPropagation(); sClick(); const p = D.lay[D.iso].parts[+b.dataset.vp]; p.on = !p.on; if (!p.on && D.sel === p) dSelect(null); applyDetail(); detailLayers(); });
+  box.querySelectorAll('[data-va]').forEach(b => b.onclick = e => {
+    e.stopPropagation(); sClick(); const a = b.dataset.va;
+    if (a === 'alle' || a === 'keine') VDL.forEach(([k]) => D.on[k] = a === 'alle' && (k !== 'muskeln' || a === 'alle'));
+    if (a === 'pall') D.lay[D.iso].parts.forEach(p => p.on = true);
+    if (a === 'back') { dShowAll(); return; }
+    applyDetail(); detailLayers();
+  });
+}
+// Nur eine Ebene (ein Organ) zeigen, auf Wunsch nur ein Teil davon
+function dOnly(ly, part) {
+  const D = VW.D; D.iso = ly; VDL.forEach(([k]) => D.on[k] = k === ly); D.on.namen = false;
+  D.lay[ly].parts.forEach(p => p.on = !part || p === part);
+  const L = D.lay[ly], c = part ? part.c : L.c, s = part ? part.size : L.size;
+  VW.focus = c.clone(); VW.dist = clamp(s * 1.9, VW.minD * 1.4, viewFit()); VW.spin = false;
+  if (innerHeight < 500 && !VW.shut) VW.shut = true; // kleines Handy: Organ frei sichtbar, Teile-Liste über «Ebenen»
+  applyDetail(); detailLayers(); updViewInfo();
+}
+function dShowAll() {
+  const D = VW.D; D.iso = null; VDL.forEach(([k]) => D.on[k] = k !== 'muskeln'); D.all.forEach(p => p.on = true); D.on.namen = false;
+  dSelect(null); VW.focus = V(0, 0, 4); VW.dist = viewFit(); applyDetail(); detailLayers();
+}
+function dSelect(p, at) {
+  const D = VW.D; D.sel = p; VW.sel = p ? 'teil' : null;
+  if (p) { // grosse Teile (Muskeln, Adern): Schild und Drehpunkt dort, wo angetippt wurde
+    p.at = at && p.size > 25 ? at : p.c; p.lab.position.copy(p.at === p.c ? p.lab.userData.home : p.at);
+    VW.spin = false; VW.focus = p.at.clone(); if (VW.dist > p.size * 3.2 + 10) VW.dist = clamp(p.size * 2.6, VW.minD * 1.4, VW.dist); sScan(); }
+  applyDetail(); updViewInfo();
+}
+function detailInfo(e) {
+  const D = VW.D, p = D.sel;
+  if (!p) { e.innerHTML = `<span class="mut">${COARSE ? 'Wischen = drehen · Zwei Finger = zoomen · Teil antippen' : 'Ziehen = drehen · Mausrad = zoomen · Teil anklicken'}</span>` + (D.iso ? ` <button id="vAll">↩ Alles zeigen</button>` : ''); }
+  else {
+    const r = VDI[p.ly], st = r[3], one = D.iso === p.ly && D.lay[p.ly].parts.filter(q => q.on).length === 1;
+    e.innerHTML = `<span class="vPath">${r[1]} ${r[2]} ›</span> <b>${esc(p.n)}</b>` +
+      (D.iso !== p.ly ? ` <button id="vOnly">🎯 Nur ${esc(r[2])}</button>` : one ? '' : ` <button id="vOne">🎯 Nur dieses Teil</button>`) +
+      (D.iso ? ` <button class="sec" id="vAll">↩ Alles zeigen</button>` : '') + (st && st !== 'haut' && KB[st] ? ` <button class="sec" id="vSteck">📒 Steckbrief</button>` : '');
+    if ($('#vOnly')) $('#vOnly').onclick = ev => { ev.stopPropagation(); sClick(); dOnly(p.ly); D.sel = p; applyDetail(); updViewInfo(); };
+    if ($('#vOne')) $('#vOne').onclick = ev => { ev.stopPropagation(); sClick(); dOnly(p.ly, p); D.sel = p; applyDetail(); updViewInfo(); };
+    if ($('#vSteck')) $('#vSteck').onclick = ev => { ev.stopPropagation(); if (!on(st)) { toast('Dieses Organ hat deine Lehrperson noch nicht freigegeben.'); return; } openSteck(st); };
+  }
+  if ($('#vAll')) $('#vAll').onclick = ev => { ev.stopPropagation(); sClick(); dShowAll(); };
+}
+function detailPick(r) {
+  const D = VW.D, list = D.all.filter(p => p.on && D.on[p.ly]).map(p => p.mesh);
+  const hits = r.intersectObjects(list, false);
+  const h = hits.find(h => !h.object.material.transparent || h.object.material.opacity >= .5) || hits[0];
+  dSelect(h ? h.object.userData.part : null, h ? VW.body.worldToLocal(h.point.clone()) : null);
 }
 
 /* =================== Start =================== */
@@ -1439,5 +1594,5 @@ loadModels(f => { $('#bPlay').textContent = 'Der Körper wird geladen … ' + Ma
   MOD = m; placeStations();
   initWorld(); bindPointer(); bindView(); updLabels(); titleInfo(); $('#bPlay').disabled = false; $('#bView3d').disabled = false; requestAnimationFrame(loop);
 });
-window.MENSCH = { VW, viewPick, store: () => store, S, W, K, startQuiz, openSteck, openLab, openMission, openLabor, openThema, openTeacher, openLog, openMap, openMenu, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump, startGame };
+window.MENSCH = { VW, viewPick, dOnly: (...a) => dOnly(...a), dShowAll: () => dShowAll(), applyDetail: () => applyDetail(), store: () => store, S, W, K, startQuiz, openSteck, openLab, openMission, openLabor, openThema, openTeacher, openLog, openMap, openMenu, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump, startGame };
 })();

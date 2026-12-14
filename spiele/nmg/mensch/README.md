@@ -10,6 +10,8 @@ Haut, Skelett, Organe, Muskeln und Adern sind echte anatomische 3D-Modelle aus d
 
 Über «🧍 Körper in 3D drehen» (Startbild) oder den Knopf «3D-Körper» im Spiel steht der Mensch aufrecht und lässt sich mit Maus oder Finger frei in alle Richtungen drehen und zoomen. Haut, Skelett, Organe, Adern, Muskeln, Nerven und Namen lassen sich ein- und ausschalten. Ein Tipp auf ein Organ zoomt hin und öffnet den Steckbrief.
 
+Beim Öffnen lädt die Ansicht ein feineres Modell nach (`koerper-detail.glb`). Dann gibt es eigene Ebenen für Haut, Skelett, Muskeln, Nerven, Arterien und Venen sowie für jedes Organ (Gehirn, Augen, Ohren, Nase, Mund und Zähne, Herz, Lunge, Magen, Leber und Galle, Darm, Nieren und Blase, weitere Organe), dazu «Alle» und «Keine». Wer ein Teil antippt, sieht «Organ › Teil» (zum Beispiel «Herz › Linker Vorhof»). «Nur Herz» zeigt nur dieses Organ gross; seine Teile lassen sich dann einzeln ein- und ausblenden («Nur dieses Teil», «Alles zeigen»). Auf kleinen Handys klappt die Ebenen-Liste zu und öffnet sich mit «☰ Ebenen».
+
 ## Spielidee
 
 Die Kinder steuern eine winzige Nano-Kapsel über einen durchsichtigen Körper. Roboter Nano begleitet sie. Bei 15 Stationen lesen sie einen Steckbrief (mit drehendem 3D-Bild) und lösen ein Quiz mit 5 Fragen. Mit 4 richtigen Antworten beim ersten Versuch gibt es einen Stern. Alles Gelesene steht danach im Forscherheft.
@@ -34,4 +36,5 @@ Im Nano-Labor warten:
 - `spiel.js`: Körper, Steuerung, Quiz, Labor, Missionen, Lehrer-Ansicht
 - `grafik-plus.js`: Grafikstufen (gleich wie in den anderen Spielen)
 - `modelle/koerper.glb` (0.86 MB) und `modelle/koerper-leicht.glb` (0.48 MB, für die einfache Grafikstufe): echte 3D-Modelle aus BodyParts3D (CC BY 4.0). Quelle, Lizenz und Bearbeitung: `modelle/QUELLEN.md`. Fehlen sie, zeichnet das Spiel einfache Formen.
+- `modelle/koerper-detail.glb` (2.3 MB) und `modelle/koerper-detail-leicht.glb` (1.2 MB): feines Modell nur für «Körper in 3D», wird erst beim Öffnen geladen. Jedes Teil trägt seinen deutschen Namen.
 - `three.min.js`, `GLTFLoader.js`, `meshopt_decoder.js`, `qr.js`, `jsqr.js`: Bibliotheken (MIT), `lehrer-code.js`: Code-Schutz
