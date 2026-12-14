@@ -22,8 +22,17 @@ function atlasPart(p) {
   const idx = new Uint32Array(b.buffer, b.byteOffset + p.indices, p.indexCount);
   const P = new Float32Array(p.vertexCount * 3);
   for (let i = 0; i < p.vertexCount; i++) P.set(toGame(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]), i * 3);
-  return { name: p.name, pos: P, idx: new Uint32Array(idx) };
+  return weld({ name: p.name, pos: P, idx: new Uint32Array(idx) });
 }
+// doppelte Punkte zusammenfuehren, sonst zerreisst das Vereinfachen die Netze an den Nahtstellen
+function weld(m) {
+  const map = new Map(), remap = new Uint32Array(m.pos.length / 3), P = [];
+  for (let i = 0; i < remap.length; i++) { const k = Math.round(m.pos[i * 3] * 2000) + ',' + Math.round(m.pos[i * 3 + 1] * 2000) + ',' + Math.round(m.pos[i * 3 + 2] * 2000); let j = map.get(k); if (j === undefined) { j = P.length / 3; map.set(k, j); P.push(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]); } remap[i] = j; }
+  const I = []; for (let t = 0; t < m.idx.length; t += 3) { const a = remap[m.idx[t]], b = remap[m.idx[t + 1]], c = remap[m.idx[t + 2]]; if (a !== b && b !== c && a !== c) I.push(a, b, c); }
+  return { name: m.name, pos: new Float32Array(P), idx: new Uint32Array(I) };
+}
+// im Atlas faelschlich als Knochen eingetragene Muskeln
+const MISL = /fibularis|tibialis|iliotibial|subscapularis|levator scapulae/;
 function stlPart(id, name) { // BodyParts3D 3.0 (mm, Z oben) -> Atlas-Meter -> Spiel
   const s = readStl(`/tmp/claude-0/dl/stl/FMA${id}.stl`), map = new Map(), P = [], I = [];
   for (let i = 0; i < s.length / 3; i++) {
@@ -90,10 +99,10 @@ const G = {
   ] },
   ohr: { b: 2500, g: [['ohrmuschel', BB('ohrmuschel'), sel(/^External ear$/)]], split: true },
   nase: { b: 2000, g: [
-    ['nasenknorpel', BB('nasenknorpel'), sel(/nasal cartilage$/)], ['muschel', BB('muschel'), sel(/inferior nasal concha$/)],
+    ['nasenknorpel', BB('nasenknorpel'), sel(/nasal cartilage$|major alar cartilage$/)], ['muschel', BB('muschel'), sel(/inferior nasal concha$/)],
   ] },
   skelett: { b: 32000, g: [
-    ['knochen', 26000, sel(/./, ['skeletal'], p => !/tooth|Gingiva/.test(p.name) && !DURCH.test(p.name))],
+    ['knochen', 26000, sel(/./, ['skeletal'], p => !/tooth|Gingiva|alar cartilage|Thyroid cartilage/.test(p.name) && !MISL.test(p.name) && !DURCH.test(p.name))],
     ['knochen_durch', 11000, sel(DURCH, ['skeletal'], p => !/tooth|Gingiva/.test(p.name))],
   ] },
   muskeln: { b: 9000, g: [['muskel', BB('muskel'), sel(/left/i, ['muscular'], p => p.bounds[0][0] > .1 && p.bounds[0][1] > .7 && !/pector|latissimus|serratus|trapez|teres|scapular|rhomb|levator|subclav|infraspin|supraspin|omohyoid/i.test(p.name))]] },
