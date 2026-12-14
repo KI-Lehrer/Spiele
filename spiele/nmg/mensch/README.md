@@ -2,6 +2,10 @@
 
 3D-Lernspiel zum menschlichen Körper für die 5. und 6. Klasse (NMG, Zyklus 2, LP21 NMG.1). Läuft im Browser auf PC, Tablet und Handy.
 
+## 3D-Körper
+
+Haut, Skelett, Organe, Muskeln und Adern sind echte anatomische 3D-Modelle aus der Forschungsdatenbank BodyParts3D (Database Center for Life Science, Japan, CC BY 4.0). Sie wurden aus MRT-Aufnahmen eines Menschen erstellt und für Handy und iPad stark verkleinert.
+
 ## Spielidee
 
 Die Kinder steuern eine winzige Nano-Kapsel über einen durchsichtigen Körper. Roboter Nano begleitet sie. Bei 15 Stationen lesen sie einen Steckbrief (mit drehendem 3D-Bild) und lösen ein Quiz mit 5 Fragen. Mit 4 richtigen Antworten beim ersten Versuch gibt es einen Stern. Alles Gelesene steht danach im Forscherheft.
@@ -25,4 +29,5 @@ Im Nano-Labor warten:
 - `daten.js`: Steckbriefe, Themen und Fragen (hier lassen sich Fragen ergänzen, die erste Antwort ist die richtige)
 - `spiel.js`: Körper, Steuerung, Quiz, Labor, Missionen, Lehrer-Ansicht
 - `grafik-plus.js`: Grafikstufen (gleich wie in den anderen Spielen)
-- `three.min.js`, `qr.js`, `jsqr.js`: Bibliotheken (MIT), `lehrer-code.js`: Code-Schutz
+- `modelle/koerper.glb` (0.86 MB) und `modelle/koerper-leicht.glb` (0.48 MB, für die einfache Grafikstufe): echte 3D-Modelle aus BodyParts3D (CC BY 4.0). Quelle, Lizenz und Bearbeitung: `modelle/QUELLEN.md`. Fehlen sie, zeichnet das Spiel einfache Formen.
+- `three.min.js`, `GLTFLoader.js`, `meshopt_decoder.js`, `qr.js`, `jsqr.js`: Bibliotheken (MIT), `lehrer-code.js`: Code-Schutz
