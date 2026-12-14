@@ -12,8 +12,8 @@ export function loadMH() {
       if (!l || l[0] === '#') continue; const a = l.trim().split(/\s+/); const i = +a[0]; V[i][0] += a[1] / 3; V[i][1] += a[2] / 3; V[i][2] += a[3] / 3;
     }
   }
-  // etwas mehr Brust (Ziel «maxcup» zu 70 %), damit die Figur klar weiblich wirkt
-  for (const l of fs.readFileSync(D + 'brust.target', 'utf8').split('\n')) { if (!l || l[0] === '#') continue; const a = l.trim().split(/\s+/), i = +a[0]; V[i][0] += a[1] * .7; V[i][1] += a[2] * .7; V[i][2] += a[3] * .7; }
+  // etwas mehr Brust (Ziel «maxcup» zu 100 %), damit die Figur klar weiblich wirkt
+  for (const l of fs.readFileSync(D + 'brust.target', 'utf8').split('\n')) { if (!l || l[0] === '#') continue; const a = l.trim().split(/\s+/), i = +a[0]; V[i][0] += a[1] * 1; V[i][1] += a[2] * 1; V[i][2] += a[3] * 1; }
   const sk = JSON.parse(fs.readFileSync(D + 'default.mhskel', 'utf8')), W = JSON.parse(fs.readFileSync(D + 'default_weights.mhw', 'utf8')).weights;
   const joint = n => { const ids = sk.joints[n]; const p = [0, 0, 0]; ids.forEach(i => { p[0] += V[i][0]; p[1] += V[i][1]; p[2] += V[i][2]; }); return p.map(x => x / ids.length); };
   const kids = {}; for (const [n, b] of Object.entries(sk.bones)) (kids[b.parent] = kids[b.parent] || []).push(n);

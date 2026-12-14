@@ -375,7 +375,7 @@ function buildStationAlt(id, anims, one) {
    koerper.glb enthält pro Station Netze mit Namen «station__teil» in Körper-Koordinaten (wie oben).
    Fehlt die Datei oder kann sie nicht geladen werden, baut das Spiel die einfachen Formen von früher (…Alt). */
 let MOD = null;
-function modelFile() { return 'modelle/' + (SPAR ? 'koerper-leicht.glb' : 'koerper.glb') + '?v=5'; }
+function modelFile() { return 'modelle/' + (SPAR ? 'koerper-leicht.glb' : 'koerper.glb') + '?v=6'; }
 function floatGeo(o) { // quantisierte Daten (Int16/Int8) in normale Zahlen umrechnen und die Knoten-Matrix einrechnen
   const src = o.geometry, g = new THREE.BufferGeometry(), M = o.matrixWorld, NM = new THREE.Matrix3().getNormalMatrix(M);
   const conv = (a, isN) => {
