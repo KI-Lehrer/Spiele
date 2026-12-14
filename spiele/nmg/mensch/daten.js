@@ -49,7 +49,7 @@ window.MENSCH_DATEN = (function () {
       steck: [['Organsystem', 'Bewegungsapparat'], ['Knochen', 'Erwachsene etwa 206, Babys über 300'], ['Längster', 'Oberschenkelknochen'], ['Kleinster', 'Steigbügel im Ohr'], ['Aufgaben', 'stützen, schützen, Blut bilden'], ['Zum Staunen', 'Knochen leben: sie wachsen und heilen nach einem Bruch']],
       fakten: ['Das Skelett <b>stützt</b> den Körper und <b>schützt</b> die Organe: Der Schädel schützt das Gehirn, die <b>Rippen</b> (12 Paare) Herz und Lunge, die Wirbelsäule das Rückenmark.', 'Im <b>Knochenmark</b> werden jeden Tag Milliarden neue Blutkörperchen gebildet.', 'Die <b>Wirbelsäule</b> hat eine S-Form und federt Stösse ab wie eine Feder. Knochen brauchen <b>Kalzium</b> (zum Beispiel aus Milchprodukten) und <b>Bewegung</b>, damit sie stark bleiben.'] },
     { id: 'muskeln', n: 'Muskeln und Gelenke', art: 'Bewegung', gr: 'b', icon: '💪', farbe: '#d1495b', p: [15.5, -20],
-      steck: [['Organsystem', 'Bewegungsapparat'], ['Anzahl', 'über 600 Muskeln'], ['Sehnen', 'verbinden Muskeln mit Knochen'], ['Gelenke', 'Scharniergelenk, Kugelgelenk, Sattelgelenk'], ['Aufgabe', 'den Körper bewegen und Wärme erzeugen'], ['Zum Staunen', 'Muskeln können nur ziehen, nie stossen']],
+      steck: [['Organsystem', 'Bewegungsapparat'], ['Anzahl', 'über 600 Muskeln'], ['Sehnen', 'verbinden Muskeln mit Knochen'], ['Gelenke', 'Kugel-, Scharnier-, Sattel-, Dreh-, Ei- und flaches Gelenk'], ['Aufgabe', 'den Körper bewegen und Wärme erzeugen'], ['Zum Staunen', 'Muskeln können nur ziehen, nie stossen']],
       fakten: ['Ein Muskel kann sich nur <b>zusammenziehen</b>. Darum arbeiten Muskeln als <b>Gegenspieler</b>: Der <b>Bizeps</b> beugt den Arm, der <b>Trizeps</b> streckt ihn.', '<b>Sehnen</b> verbinden die Muskeln mit den Knochen. Die stärkste ist die Achillessehne an der Ferse.', 'In <b>Gelenken</b> treffen Knochen aufeinander. Der Ellbogen ist ein <b>Scharniergelenk</b> (wie eine Tür), Schulter und Hüfte sind <b>Kugelgelenke</b> (fast alle Richtungen). Knorpel und Gelenkschmiere lassen sie gleiten.'] }
   ];
 
@@ -62,6 +62,41 @@ window.MENSCH_DATEN = (function () {
     { id: 'abwehr', n: 'Die Körperabwehr', icon: '🛡️', lv: 'Immunsystem',
       karte: ['<b>Krankheitserreger</b> sind zum Beispiel <b>Bakterien</b> und <b>Viren</b>. Die erste Schutzmauer sind <b>Haut</b>, <b>Schleim</b> in Nase und Lunge, <b>Tränen</b> und die <b>Magensäure</b>.', 'Kommen Erreger trotzdem hinein, greifen die <b>weissen Blutkörperchen</b> an. <b>Fresszellen</b> verschlingen die Erreger. <b>Antikörper</b> markieren sie, damit sie erkannt werden.', '<b>Gedächtniszellen</b> merken sich den Erreger. Kommt er wieder, reagiert der Körper viel schneller. Man ist dann <b>immun</b>. Eine <b>Impfung</b> trainiert die Abwehr mit harmlosen Teilen eines Erregers.', '<b>Fieber</b> hilft: Viele Erreger vermehren sich bei Wärme schlechter. Schütze andere: <b>Hände</b> etwa 30 Sekunden mit Seife waschen und in den <b>Ellbogen</b> niesen.'] }
   ];
+
+  // Gelenke: Arten mit Beispiel am Körper und im Alltag (Gelenk-Werkstatt im Nano-Labor und im Steckbrief «Muskeln und Gelenke»)
+  const GELENKE = [
+    { id: 'kugel', n: 'Kugelgelenk', icon: '⚽', farbe: '#ff8fa3', kurz: 'Schulter, Hüfte',
+      bew: 'in <b>alle Richtungen</b>: vor, zurück, zur Seite und im Kreis',
+      bau: 'Ein runder <b>Gelenkkopf</b> sitzt in einer hohlen <b>Gelenkpfanne</b>, wie eine Kugel in einer Schale.',
+      koerper: '<b>Schultergelenk</b> und <b>Hüftgelenk</b>', alltag: 'Ein <b>Joystick</b> am Gamecontroller und die <b>Anhängerkupplung</b> am Auto. Beide haben eine Kugel und lassen sich in alle Richtungen bewegen.',
+      probier: 'Lass deinen Arm wie eine Windmühle kreisen. Das geht nur dank dem Kugelgelenk in der Schulter.', bild: ['Schulter', 'Joystick'] },
+    { id: 'scharnier', n: 'Scharniergelenk', icon: '🚪', farbe: '#ffd166', kurz: 'Ellbogen, Knie, Finger',
+      bew: 'nur in <b>eine Richtung</b>: beugen und strecken',
+      bau: 'Eine Rolle am einen Knochen dreht sich in einer passenden Rinne am anderen Knochen.',
+      koerper: '<b>Ellbogen</b>, <b>Knie</b> und die <b>Gelenke in den Fingern</b> (ohne Daumenwurzel)', alltag: 'Das <b>Scharnier einer Türe</b> und der <b>Deckel eines Laptops</b>. Sie gehen auf und zu, aber nicht zur Seite.',
+      probier: 'Beuge dein Knie. Versuche dann, den Unterschenkel zur Seite zu bewegen. Das geht nicht!', bild: ['Knie', 'Laptop'] },
+    { id: 'sattel', n: 'Sattelgelenk', icon: '🐴', farbe: '#c59bff', kurz: 'Daumenwurzel',
+      bew: 'in <b>zwei Richtungen</b>: vor und zurück sowie zur Seite',
+      bau: 'Beide Gelenkflächen sind wie ein <b>Sattel</b> geformt und sitzen quer aufeinander.',
+      koerper: 'Das <b>Daumensattelgelenk</b> an der Daumenwurzel', alltag: 'Ein <b>Reiter im Sattel</b>: Er kann nach vorne und hinten kippen und zur Seite, aber er kann sich nicht im Sattel drehen.',
+      probier: 'Berühre mit der Daumenspitze nacheinander alle Fingerspitzen. Dank dem Sattelgelenk kannst du greifen.', bild: ['Daumen', 'Reiter'] },
+    { id: 'dreh', n: 'Drehgelenk', icon: '🔄', farbe: '#3fe0c5', kurz: 'Hals, Unterarm',
+      bew: '<b>drehen</b> um eine Achse',
+      bau: 'Ein Zapfen dreht sich in einem Ring, wie eine Achse in einem Rad.',
+      koerper: 'Zwischen den <b>obersten Halswirbeln</b> (Kopf drehen, «Nein» schütteln) und zwischen <b>Elle und Speiche</b> im Unterarm', alltag: 'Ein <b>Bürostuhl</b>, der sich dreht, und eine <b>Türfalle</b>, die man nach unten dreht.',
+      probier: 'Halte den Arm gestreckt und drehe die Handfläche nach oben und nach unten. Elle und Speiche drehen sich umeinander.', bild: ['Kopf von oben', 'Bürostuhl'] },
+    { id: 'ei', n: 'Eigelenk', icon: '🥚', farbe: '#9ad1ff', kurz: 'Handgelenk',
+      bew: 'in <b>zwei Richtungen</b>: beugen und strecken sowie zur Seite kippen, aber <b>nicht drehen</b>',
+      bau: 'Ein <b>ovaler</b> (eiförmiger) Gelenkkopf liegt in einer ovalen Pfanne. Weil er nicht rund ist, kann er sich nicht drehen.',
+      koerper: 'Das <b>Handgelenk</b> (zwischen Speiche und Handwurzel)', alltag: 'Ein <b>Ei im Eierbecher</b>: Es kippt nach vorne, hinten und zur Seite, aber drehen lässt es sich kaum. Auch der <b>Seitenspiegel am Auto</b> lässt sich nach oben, unten, links und rechts stellen.',
+      probier: 'Halte den Unterarm still. Bewege die Hand nach oben, nach unten und zur Seite. Und jetzt drehen? Das macht nicht das Handgelenk, sondern der Unterarm.', bild: ['Handgelenk', 'Eierbecher'] },
+    { id: 'gleit', n: 'Flaches Gelenk', icon: '🗄️', farbe: '#f4a259', kurz: 'Handwurzel, Wirbel',
+      bew: 'nur ein wenig <b>gleiten und verschieben</b>',
+      bau: 'Zwei fast <b>flache</b> Gelenkflächen liegen aufeinander und gleiten ein kleines Stück hin und her.',
+      koerper: 'Zwischen den <b>Handwurzelknochen</b>, den <b>Fusswurzelknochen</b> und an den <b>Wirbeln</b>', alltag: 'Eine <b>Schublade</b> oder eine <b>Schiebetüre</b>: Sie gleiten auf einer flachen Bahn.',
+      probier: 'Beuge dich langsam nach vorne. Jeder Wirbel bewegt sich nur ein kleines Stück, zusammen ergibt das eine grosse Bewegung.', bild: ['Handwurzel', 'Schublade'] }
+  ];
+  const GELENK_AUFBAU = ['<b>Gelenkkopf</b> und <b>Gelenkpfanne</b> passen genau ineinander.', 'Ein glatter <b>Knorpel</b> überzieht die Knochenenden. Er ist rutschig wie nasse Seife und federt Stösse ab.', 'Die <b>Gelenkschmiere</b> wirkt wie das Öl an einer Velokette: Alles gleitet leicht.', 'Die <b>Gelenkkapsel</b> umhüllt das Gelenk wie ein Strumpf. <b>Bänder</b> halten die Knochen zusammen, wie Gummibänder.'];
 
   const F = [];
   const add = (b, q, a, w, e) => F.push({ b, q, a, w, e: e ? 1 : 0 });
@@ -230,5 +265,19 @@ window.MENSCH_DATEN = (function () {
   add('all', 'Welches Organ gehört zu den Sinnesorganen?', ['Das Ohr', 'Die Leber', 'Der Darm', 'Die Niere'], 'Augen, Ohren, Nase, Zunge und Haut sind unsere Sinnesorgane.');
   add('all', 'Was brauchen alle Zellen im Körper?', ['Sauerstoff und Nährstoffe', 'Nur Wasser', 'Nur Licht', 'Nur Zucker aus Süssigkeiten'], 'Das Blut bringt jeder Zelle Sauerstoff und Nährstoffe.');
 
-  return { STATIONEN, THEMEN, F };
+  // Gelenke (Gelenk-Werkstatt)
+  add('gelenke', 'Welches Gelenk funktioniert wie ein Joystick?', ['Das Kugelgelenk (Schulter, Hüfte)', 'Das Scharniergelenk (Knie)', 'Das Drehgelenk (Hals)', 'Das flache Gelenk (Handwurzel)'], 'Joystick und Schulter haben eine Kugel. Sie bewegen sich in alle Richtungen.');
+  add('gelenke', 'Welches Gelenk funktioniert wie das Scharnier einer Türe?', ['Das Knie', 'Die Schulter', 'Die Hüfte', 'Die Daumenwurzel'], 'Das Knie ist ein Scharniergelenk: beugen und strecken, wie eine Türe auf und zu.');
+  add('gelenke', 'Wo hast du ein Sattelgelenk?', ['An der Daumenwurzel', 'Im Knie', 'In der Schulter', 'Im Ellbogen'], 'Das Daumensattelgelenk lässt den Daumen nach vorne, hinten und zur Seite bewegen. So kannst du greifen.');
+  add('gelenke', 'Ein Bürostuhl dreht sich. Welches Gelenk funktioniert gleich?', ['Das Drehgelenk zwischen den obersten Halswirbeln', 'Das Kniegelenk', 'Das Handgelenk', 'Das Hüftgelenk'], 'Wenn du den Kopf schüttelst, dreht er sich auf dem obersten Halswirbel wie ein Bürostuhl.');
+  add('gelenke', 'Warum kann sich ein Eigelenk nicht drehen?', ['Weil der Gelenkkopf oval ist', 'Weil es zu klein ist', 'Weil kein Knorpel da ist', 'Weil es keine Muskeln hat'], 'Ein ovaler Kopf in einer ovalen Pfanne kann kippen, aber nicht drehen. So wie ein Ei im Eierbecher.');
+  add('gelenke', 'Welcher Gegenstand bewegt sich wie ein flaches Gelenk?', ['Eine Schublade', 'Ein Joystick', 'Ein Laptopdeckel', 'Ein Bürostuhl'], 'Flache Gelenke gleiten nur ein wenig hin und her, wie eine Schublade.');
+  add('gelenke', 'Was wirkt im Gelenk wie das Öl an einer Velokette?', ['Die Gelenkschmiere', 'Das Blut', 'Der Schweiss', 'Die Sehne'], 'Die Gelenkschmiere lässt Gelenkkopf und Gelenkpfanne leicht gleiten.');
+  add('gelenke', 'Wozu ist der Knorpel im Gelenk da?', ['Er macht die Knochenenden glatt und federt Stösse ab', 'Er bewegt das Gelenk', 'Er bildet Blut', 'Er spürt Schmerzen'], 'Knorpel ist glatt und elastisch. Er schützt die Knochen vor Abrieb.');
+  add('gelenke', 'Was halten die Bänder zusammen?', ['Die Knochen eines Gelenks', 'Die Muskeln mit der Haut', 'Die Zähne', 'Die Adern'], 'Bänder sind feste Stränge. Sie halten die Knochen im Gelenk zusammen. Muskeln hängen dagegen mit Sehnen am Knochen.');
+  add('gelenke', 'Welches Gelenk ist wie die Anhängerkupplung am Auto gebaut?', ['Das Hüftgelenk', 'Das Ellbogengelenk', 'Ein Fingergelenk', 'Das Daumensattelgelenk'], 'Die Hüfte ist ein Kugelgelenk: Der Kopf des Oberschenkelknochens sitzt in der Pfanne im Becken.');
+  add('muskeln', 'Welches Gelenk hast du an der Daumenwurzel?', ['Ein Sattelgelenk', 'Ein Kugelgelenk', 'Ein Drehgelenk', 'Gar keines'], 'Das Daumensattelgelenk bewegt sich wie ein Reiter im Sattel: vor, zurück und zur Seite.');
+  add('muskeln', 'Was passiert beim Kopfschütteln («Nein»)?', ['Der Kopf dreht sich in einem Drehgelenk am obersten Halswirbel', 'Das Knie dreht sich', 'Der Kiefer klappt auf', 'Die Schulter kreist'], 'Zwischen den beiden obersten Halswirbeln liegt ein Drehgelenk. Es funktioniert wie ein Bürostuhl.', 1);
+
+  return { STATIONEN, THEMEN, F, GELENKE, GELENK_AUFBAU };
 })();

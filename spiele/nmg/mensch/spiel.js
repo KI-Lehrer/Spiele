@@ -734,10 +734,11 @@ function openSteck(id, fromLog) {
   UI = 'task'; showScr('task', true);
   $('#tHead').textContent = `${k.icon} ${k.n} · ${k.art}`;
   const b = B(id);
-  $('#tBody').innerHTML = `${first ? '<p class="mut sm" style="margin:0 0 6px">📒 Neu im Forscherheft! Lies alles gut durch. Danach kommt das Quiz.</p>' : ''}${steckHtml(k)}<div class="btns">${on(id) ? `<button id="sQuiz">${passed(id) ? '🔁 Quiz nochmals' : '🧠 Zum Quiz'}</button>` : ''}<button class="sec" id="sBack">${fromLog ? 'Zurück zum Forscherheft' : 'Später'}</button></div>${b && b.best ? `<p class="sm mut" style="text-align:center">Bisher bestes Quiz: ${b.best} von ${QN}${passed(id) ? ' ⭐' : ''}</p>` : ''}`;
+  $('#tBody').innerHTML = `${first ? '<p class="mut sm" style="margin:0 0 6px">📒 Neu im Forscherheft! Lies alles gut durch. Danach kommt das Quiz.</p>' : ''}${steckHtml(k)}<div class="btns">${on(id) ? `<button id="sQuiz">${passed(id) ? '🔁 Quiz nochmals' : '🧠 Zum Quiz'}</button>` : ''}${id === 'muskeln' ? '<button class="te" id="sGel">🦴 Gelenke entdecken</button>' : ''}<button class="sec" id="sBack">${fromLog ? 'Zurück zum Forscherheft' : 'Später'}</button></div>${b && b.best ? `<p class="sm mut" style="text-align:center">Bisher bestes Quiz: ${b.best} von ${QN}${passed(id) ? ' ⭐' : ''}</p>` : ''}`;
   spinPic($('#sPic'), id);
   if ($('#sQuiz')) $('#sQuiz').onclick = () => { sClick(); startQuiz({ mode: 'body', id }); };
   $('#sBack').onclick = () => { sClick(); closeTask(); if (fromLog) openLog(); };
+  if ($('#sGel')) $('#sGel').onclick = () => { closeTask(); openGelenke(null, 'steck'); };
   $('#task .card').scrollTop = 0;
 }
 
@@ -863,9 +864,11 @@ function openLabor() {
   if (m) h += `<div class="unitH">🎯 Missionen</div><div class="grid">${m}</div>`;
   if (l) h += `<div class="unitH">🧪 Experimente</div><div class="grid">${l}</div>`;
   if (th) h += `<div class="unitH">📚 Wissensposten</div><div class="grid">${th}</div>`;
+  h += `<div class="unitH">🦴 Gelenke</div><div class="grid"><button id="stGel"><span class="n">🦴 Gelenk-Werkstatt</span><span class="sm">6 Gelenkarten am Körper und im Alltag</span></button></div>`;
   h += `<div class="unitH">⏱️ Puls-Quiz</div><p class="sm mut" style="margin:0 0 6px">60 Sekunden, so viele richtige Antworten wie möglich. Rekord: <b>${store.rec || 0}</b></p><div class="row"><button class="te" id="stBlitz">⏱️ Start</button><button class="sec" id="stLog">📒 Forscherheft</button><button class="sec" id="stHelp">🤖 Wie geht das Spiel?</button></div>`;
   panel(h);
   $('#pCard').querySelectorAll('[data-x]').forEach(b => b.onclick = () => { sClick(); const id = b.dataset.x, k = b.dataset.kind; if (k === 'm') openMission(id); else if (k === 't') openThema(id); else openLab(id); });
+  $('#stGel').onclick = () => openGelenke(null, 'labor');
   $('#stBlitz').onclick = () => { closePanel(); startQuiz({ mode: 'blitz' }); };
   $('#stLog').onclick = () => openLog();
   $('#stHelp').onclick = () => { closePanel(); helpGame(); };
@@ -882,6 +885,132 @@ function openThema(id) {
       if (ok >= PASS) { if (!doneExtra(id, `Wissensposten «${T.n}» geschafft!`)) toast(`${ok} von ${QN} richtig!`); nano(`<b>${ok} von ${QN}</b> richtig. Super geforscht! ⭐`, [['Zum Labor', () => openLabor()], ['Weiterfliegen', null, 'sec']]); }
       else nano(`Du hast <b>${ok} von ${QN}</b> richtig. Für den Stern brauchst du ${PASS}. Lies die Infokarte nochmals!`, [['Infokarte lesen', () => openThema(id)], ['Später', null, 'sec']]);
     } });
+  };
+}
+
+/* =================== Gelenk-Werkstatt =================== */
+// Jede Gelenkart: links das Gelenk am Körper, rechts ein Gegenstand aus dem Alltag, der sich gleich bewegt
+const GEL = D.GELENKE || [], GEL_AUF = D.GELENK_AUFBAU || [];
+const GC = { bone: '#efe6d2', boneD: '#b9ab8c', kn: '#8fd3ff', sk: '#ffe08a', ink: '#eaf6ff', mut: '#9fc3d8' };
+function gBone(g, x1, y1, x2, y2, w) { g.lineCap = 'round'; g.strokeStyle = GC.boneD; g.lineWidth = w + 4; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.strokeStyle = GC.bone; g.lineWidth = w; g.stroke(); }
+function gCirc(g, x, y, r, fill, line, lw) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = lw || 3; g.stroke(); } }
+function gTxt(g, s, x, y, size, col) { g.font = `800 ${size || 18}px Nunito, system-ui, sans-serif`; g.fillStyle = col || GC.mut; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); }
+function gRot(g, x, y, a, f) { g.save(); g.translate(x, y); g.rotate(a); f(); g.restore(); }
+function gRR(g, x, y, w, h, r, fill, line) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = 3; g.stroke(); } }
+const GDRAW = {
+  kugel(g, t) {
+    const a = Math.sin(t) * .8, f = .55 + .45 * Math.abs(Math.cos(t * .5)); // kreisen: Richtung und Verkürzung
+    // Körper: Schulterpfanne und Oberarmkopf
+    gRR(g, 40, 70, 70, 150, 18, GC.bone, GC.boneD);
+    g.lineWidth = 10; g.strokeStyle = GC.kn; g.beginPath(); g.arc(150, 145, 33, Math.PI * .55, Math.PI * 1.45); g.stroke();
+    gRot(g, 150, 145, a, () => gBone(g, 0, 0, 120 * f, 0, 26)); gCirc(g, 150, 145, 27, GC.bone, GC.kn, 5);
+    // Alltag: Joystick
+    gRR(g, 400, 205, 160, 40, 12, '#2a3d55', '#4f6d8f'); gCirc(g, 480, 200, 18, '#33485f', '#6f90b4', 3);
+    const ex = 480 + Math.sin(a) * 85 * f, ey = 200 - Math.cos(a) * 85;
+    g.lineCap = 'round'; g.strokeStyle = '#1a1a1a'; g.lineWidth = 12; g.beginPath(); g.moveTo(480, 200); g.lineTo(ex, ey); g.stroke(); gCirc(g, ex, ey, 18, '#ff5a6a', '#fff8', 3);
+  },
+  scharnier(g, t) {
+    const k = .5 + .5 * Math.sin(t), a = k * 2.1;
+    gBone(g, 150, 25, 150, 135, 28); gRot(g, 150, 145, a, () => gBone(g, 0, 12, 0, 105, 24));
+    g.lineWidth = 7; g.strokeStyle = GC.kn; g.beginPath(); g.arc(150, 143, 18, 0, Math.PI * 2); g.stroke();
+    // Laptop von der Seite
+    gRR(g, 400, 210, 160, 14, 5, '#9fb3c8', '#dfe9f3');
+    gRot(g, 405, 210, -(.15 + k * 1.75), () => { gRR(g, 0, -12, 150, 12, 5, '#cfdbe7', '#fff'); g.fillStyle = '#3fa9f5'; g.fillRect(10, -9, 130, 5); });
+    gCirc(g, 405, 210, 6, '#ffd166');
+  },
+  sattel(g, t) {
+    const a = Math.sin(t) * .45, s = .75 + .25 * Math.cos(t * 1.3);
+    // Daumen: Mittelhandknochen auf dem sattelförmigen Handwurzelknochen
+    g.fillStyle = GC.bone; g.strokeStyle = GC.boneD; g.lineWidth = 3; g.beginPath(); g.moveTo(95, 230); g.lineTo(95, 175); g.quadraticCurveTo(150, 205, 205, 175); g.lineTo(205, 230); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = GC.kn; g.lineWidth = 6; g.beginPath(); g.moveTo(100, 177); g.quadraticCurveTo(150, 205, 200, 177); g.stroke();
+    gRot(g, 150, 185, a, () => { g.scale(1, s); gBone(g, 0, -12, 0, -110, 26); gBone(g, 0, -122, 0, -160, 20); });
+    // Reiter im Sattel
+    g.fillStyle = '#8a5a3b'; g.beginPath(); g.ellipse(480, 235, 110, 35, 0, Math.PI, 0); g.fill();
+    g.fillStyle = '#5b3a24'; g.beginPath(); g.moveTo(420, 205); g.quadraticCurveTo(480, 235, 540, 205); g.lineTo(540, 215); g.quadraticCurveTo(480, 245, 420, 215); g.fill();
+    gRot(g, 480, 210, a, () => { g.scale(1, s); g.strokeStyle = '#ffd166'; g.lineWidth = 14; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -80); g.stroke(); gCirc(g, 0, -100, 18, '#f0c8a0', '#fff8', 3); g.strokeStyle = '#ffd166'; g.lineWidth = 10; g.beginPath(); g.moveTo(-35, -55); g.lineTo(0, -65); g.lineTo(35, -55); g.stroke(); });
+  },
+  dreh(g, t) {
+    const a = Math.sin(t) * 1.1;
+    // Kopf von oben auf den Schultern
+    g.fillStyle = '#2b5f80'; g.beginPath(); g.ellipse(150, 150, 110, 40, 0, 0, Math.PI * 2); g.fill();
+    gRot(g, 150, 150, a, () => { gCirc(g, -48, 0, 12, '#f0c8a0'); gCirc(g, 48, 0, 12, '#f0c8a0'); gCirc(g, 0, 0, 48, '#f0c8a0', '#fff8', 3); g.fillStyle = '#e0a878'; g.beginPath(); g.moveTo(-10, -44); g.lineTo(0, -66); g.lineTo(10, -44); g.fill(); g.fillStyle = '#5a3a26'; g.beginPath(); g.arc(0, 0, 49, .2, Math.PI - .2); g.fill(); });
+    // Bürostuhl von oben
+    g.strokeStyle = '#4f6d8f'; g.lineWidth = 9; g.lineCap = 'round'; for (let i = 0; i < 5; i++) { const w = i * Math.PI * 2 / 5 + .3; g.beginPath(); g.moveTo(480, 150); g.lineTo(480 + Math.cos(w) * 95, 150 + Math.sin(w) * 95); g.stroke(); gCirc(g, 480 + Math.cos(w) * 95, 150 + Math.sin(w) * 95, 8, '#1a1a1a'); }
+    gRot(g, 480, 150, t * .9, () => { gRR(g, -55, -50, 110, 100, 24, '#3fe0c5', '#fff8'); gRR(g, -60, -72, 120, 22, 10, '#1f9e88', '#fff8'); });
+    gCirc(g, 480, 150, 9, '#ffd166');
+  },
+  ei(g, t) {
+    const a = Math.sin(t) * .6, s = .8 + .2 * Math.cos(t * 1.4);
+    // Unterarm (Elle und Speiche) und Hand
+    gBone(g, 30, 135, 120, 135, 14); gBone(g, 30, 160, 120, 160, 14);
+    g.strokeStyle = GC.kn; g.lineWidth = 6; g.beginPath(); g.ellipse(138, 148, 14, 30, 0, -Math.PI / 2, Math.PI / 2, true); g.stroke();
+    gRot(g, 140, 148, a, () => { g.scale(1, s); g.fillStyle = GC.bone; g.strokeStyle = GC.boneD; g.lineWidth = 3; g.beginPath(); g.ellipse(14, 0, 16, 30, 0, 0, Math.PI * 2); g.fill(); g.stroke(); for (let i = -1.5; i <= 1.5; i++) gBone(g, 34, i * 16, 120 - Math.abs(i) * 12, i * 20, 10); });
+    // Ei im Eierbecher
+    g.fillStyle = '#ff8fa3'; g.beginPath(); g.moveTo(435, 175); g.quadraticCurveTo(480, 230, 525, 175); g.closePath(); g.fill(); g.fillRect(470, 200, 20, 30); gRR(g, 440, 228, 80, 14, 7, '#ff8fa3');
+    gRot(g, 480, 185, a * .6, () => { g.scale(s, 1); g.fillStyle = '#fff3dc'; g.strokeStyle = '#e8d6b0'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, -40, 36, 50, 0, 0, Math.PI * 2); g.fill(); g.stroke(); });
+    g.fillStyle = '#ff8fa3'; g.beginPath(); g.moveTo(435, 175); g.quadraticCurveTo(480, 215, 525, 175); g.lineTo(520, 190); g.quadraticCurveTo(480, 222, 440, 190); g.fill();
+  },
+  gleit(g, t) {
+    const d = Math.sin(t) * 16;
+    gRR(g, 70, 150, 160, 60, 14, GC.bone, GC.boneD); g.fillStyle = GC.kn; g.fillRect(78, 144, 144, 8);
+    gRR(g, 70 + d, 82, 160, 60, 14, GC.bone, GC.boneD);
+    g.strokeStyle = GC.sk; g.lineWidth = 3; g.beginPath(); g.moveTo(100, 125); g.lineTo(80, 125); g.moveTo(200, 125); g.lineTo(220, 125); g.stroke();
+    gTxt(g, '⟷', 150 + d, 112, 28, '#5a4a2a');
+    // Schublade
+    gRR(g, 400, 60, 160, 180, 10, '#7a5236', '#a8785a'); gRR(g, 412, 72, 136, 70, 6, '#5d3d27');
+    const o = 50 * (.5 + .5 * Math.sin(t)); gRR(g, 412 - o, 155, 136, 70, 6, '#c08a5e', '#e2b38a'); gRR(g, 460 - o, 183, 40, 12, 6, '#ffd166');
+  }
+};
+function gAufbau(g) {
+  g.clearRect(0, 0, 640, 300);
+  // Kapsel
+  g.fillStyle = 'rgba(255,224,138,.18)'; g.strokeStyle = 'rgba(255,224,138,.8)'; g.lineWidth = 3; g.beginPath(); g.ellipse(250, 150, 95, 62, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  // Knochen oben mit Gelenkkopf, unten mit Pfanne
+  gBone(g, 250, 10, 250, 120, 60); gCirc(g, 250, 120, 42, GC.bone, null); g.strokeStyle = GC.kn; g.lineWidth = 8; g.beginPath(); g.arc(250, 120, 40, .15, Math.PI - .15); g.stroke();
+  g.fillStyle = GC.bone; g.beginPath(); g.moveTo(195, 290); g.lineTo(195, 165); g.quadraticCurveTo(250, 215, 305, 165); g.lineTo(305, 290); g.closePath(); g.fill();
+  g.strokeStyle = GC.kn; g.lineWidth = 8; g.beginPath(); g.moveTo(200, 168); g.quadraticCurveTo(250, 212, 300, 168); g.stroke();
+  // Bänder
+  g.strokeStyle = '#f7f7f7'; g.lineWidth = 6; g.beginPath(); g.moveTo(206, 95); g.lineTo(196, 205); g.moveTo(294, 95); g.lineTo(304, 205); g.stroke();
+  const lab = (x1, y1, x2, y2, s, c) => { g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.font = '800 17px Nunito, system-ui, sans-serif'; g.fillStyle = c; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(s, x2 + 6, y2); };
+  lab(270, 70, 380, 40, 'Gelenkkopf', GC.ink); lab(290, 150, 380, 95, 'Knorpel', GC.kn); lab(255, 172, 380, 150, 'Gelenkschmiere', GC.sk); lab(330, 175, 380, 200, 'Gelenkkapsel', GC.sk); lab(285, 240, 380, 250, 'Gelenkpfanne', GC.ink); lab(198, 160, 100, 200, '', '#f7f7f7');
+  g.font = '800 17px Nunito, system-ui, sans-serif'; g.fillStyle = '#f7f7f7'; g.textAlign = 'right'; g.fillText('Band', 95, 200);
+  g.fillStyle = 'rgba(255,224,138,.7)'; g.beginPath(); g.ellipse(250, 168, 30, 5, 0, 0, Math.PI * 2); g.fill();
+}
+let GELA = null;
+function gelAnim(cv, id) {
+  const my = GELA = { cv, id, t0: performance.now() }, g = cv.getContext('2d'), G = GEL.find(x => x.id === id);
+  const step = now => {
+    if (GELA !== my || !cv.isConnected) return;
+    const t = (now - my.t0) / 1000 * 1.6; g.clearRect(0, 0, 640, 300);
+    g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(320, 20, 2, 260);
+    GDRAW[id](g, t); gTxt(g, '🧍 ' + G.bild[0], 160, 282, 17, GC.ink); gTxt(g, '🏠 ' + G.bild[1], 480, 282, 17, GC.ink);
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function openGelenke(sel, from) {
+  sClick();
+  const G = GEL.find(x => x.id === sel);
+  let h = `<button class="sec x">✕</button><h2>🦴 Gelenk-Werkstatt</h2>`;
+  if (!G) {
+    h += `<p class="mut sm" style="margin:0 0 6px">In einem <b>Gelenk</b> treffen zwei Knochen beweglich aufeinander. Je nach Form bewegt es sich anders. Viele Gegenstände im Alltag funktionieren genau gleich!</p>
+    <div class="lab gel"><canvas id="gAuf" width="640" height="300"></canvas></div><div class="col" style="margin-top:6px">${GEL_AUF.map(f => `<div class="helpbox" style="margin:0">${f}</div>`).join('')}</div>
+    <div class="unitH">Gelenkarten: tippe eine an</div>`;
+  } else {
+    h += `<div class="unitH" style="margin-top:0">${G.icon} ${G.n}: bewegt sich ${G.bew}</div><div class="lab gel"><canvas id="gCv" width="640" height="300"></canvas></div>
+    <div class="col" style="margin-top:6px"><div class="helpbox" style="margin:0">🔧 <b>So ist es gebaut:</b> ${G.bau}</div><div class="helpbox" style="margin:0">🧍 <b>Am Körper:</b> ${G.koerper}</div><div class="helpbox" style="margin:0">🏠 <b>Im Alltag:</b> ${G.alltag}</div><div class="helpbox" style="margin:0">✋ <b>Probier es aus:</b> ${G.probier}</div></div>
+    <div class="unitH">Weitere Gelenkarten</div>`;
+  }
+  h += `<div class="grid">${GEL.map(x => `<button data-g="${x.id}" class="${x.id === sel ? 'cur' : ''}"><span class="n">${x.icon} ${x.n}</span><span class="sm">${x.kurz}</span></button>`).join('')}</div>
+  <div class="btns"><button id="gQuiz">🧠 Gelenk-Quiz</button>${G ? '<button class="sec" id="gHome">🔧 Aufbau eines Gelenks</button>' : ''}<button class="sec" id="gBack">${from === 'steck' ? 'Zurück zum Steckbrief' : 'Zum Labor'}</button></div>`;
+  panel(h);
+  if (G) gelAnim($('#gCv'), G.id); else { GELA = null; gAufbau($('#gAuf').getContext('2d')); }
+  $('#pCard').querySelectorAll('[data-g]').forEach(b => b.onclick = () => openGelenke(b.dataset.g, from));
+  if ($('#gHome')) $('#gHome').onclick = () => openGelenke(null, from);
+  $('#gBack').onclick = () => { sClick(); GELA = null; if (from === 'steck') { closePanel(); openSteck('muskeln'); } else openLabor(); };
+  $('#gQuiz').onclick = () => {
+    sClick(); GELA = null; showScr('panel', false);
+    startQuiz({ mode: 'thema', id: 'gelenke', qs: pickQs(bodyPool('gelenke'), QN), title: '🧠 🦴 Gelenk-Quiz', done: ok => nano(`<b>${ok} von ${QN}</b> richtig. ${ok >= PASS ? 'Du kennst dich mit Gelenken aus! 🦴' : 'Schau dir die Gelenkarten nochmals an.'}`, [['Zur Gelenk-Werkstatt', () => openGelenke(null, from)], ['Weiterfliegen', null, 'sec']]) });
   };
 }
 
@@ -1285,7 +1414,7 @@ function renderClass() {
   let h = `<table class="t"><thead><tr><th>Name</th>${K.map(k => `<th title="${k.n}">${k.icon}</th>`).join('')}${EXTRA.map(x => `<th title="${x.n}">${x.icon}</th>`).join('')}<th>⭐</th><th>⏱️</th><th style="text-align:left">Noch üben</th></tr></thead><tbody>`;
   for (const o of list) {
     let st = 0; for (const c of o.bs) if (c !== '-' && +c >= PASS) st++; EXTRA.forEach((x, i) => { if (o.mb & (1 << i)) st++; });
-    h += `<tr><td><b>${esc(o.n)}</b></td>${K.map((k, i) => { const v = o.bs[i]; return `<td title="${k.n}: ${v === '-' ? 'noch nicht erforscht' : 'bestes Quiz ' + v + ' von ' + QN}"><span class="cell" style="background:${col(v)}">${v === '-' ? '' : v}</span></td>`; }).join('')}${EXTRA.map((x, i) => `<td title="${x.n}">${o.mb & (1 << i) ? '✔' : ''}</td>`).join('')}<td>${st}</td><td>${o.rec}</td><td style="text-align:left">${esc(o.weak.split(',').filter(Boolean).map(w => KB[w] ? KB[w].n : TB[w] ? TB[w].n : w === 'all' ? 'Allgemeines' : w).join(', '))}</td></tr>`;
+    h += `<tr><td><b>${esc(o.n)}</b></td>${K.map((k, i) => { const v = o.bs[i]; return `<td title="${k.n}: ${v === '-' ? 'noch nicht erforscht' : 'bestes Quiz ' + v + ' von ' + QN}"><span class="cell" style="background:${col(v)}">${v === '-' ? '' : v}</span></td>`; }).join('')}${EXTRA.map((x, i) => `<td title="${x.n}">${o.mb & (1 << i) ? '✔' : ''}</td>`).join('')}<td>${st}</td><td>${o.rec}</td><td style="text-align:left">${esc(o.weak.split(',').filter(Boolean).map(w => KB[w] ? KB[w].n : TB[w] ? TB[w].n : w === 'all' ? 'Allgemeines' : w === 'gelenke' ? 'Gelenke' : w).join(', '))}</td></tr>`;
   }
   h += `</tbody></table><p class="sm mut">Zahl = bestes Quiz (von ${QN}). Grün ab ${PASS} (Stern), gelb 3, rot weniger, leer = noch nicht erforscht. ✔ = Experiment, Mission oder Wissensposten geschafft. «Noch üben» = Themen mit den meisten Fehlern.</p>`;
   e.innerHTML = h;
@@ -1608,5 +1737,5 @@ loadModels(f => { $('#bPlay').textContent = 'Der Körper wird geladen … ' + Ma
   MOD = m; placeStations();
   initWorld(); bindPointer(); bindView(); updLabels(); titleInfo(); $('#bPlay').disabled = false; $('#bView3d').disabled = false; requestAnimationFrame(loop);
 });
-window.MENSCH = { VW, viewPick, dOnly: (...a) => dOnly(...a), dShowAll: () => dShowAll(), applyDetail: () => applyDetail(), store: () => store, S, W, K, startQuiz, openSteck, openLab, openMission, openLabor, openThema, openTeacher, openLog, openMap, openMenu, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump, startGame };
+window.MENSCH = { VW, viewPick, dOnly: (...a) => dOnly(...a), dShowAll: () => dShowAll(), applyDetail: () => applyDetail(), store: () => store, S, W, K, startQuiz, openSteck, openLab, openMission, openLabor, openThema, openGelenke, openTeacher, openLog, openMap, openMenu, makeCls, readCls, myCode, readKid, SES: () => SES, LAB: () => LAB, answer, passed, jump, startGame };
 })();
