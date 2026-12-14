@@ -1,6 +1,5 @@
 // Werkzeug, mit dem modelle/koerper.glb gebaut wurde. Pfade zu den Quelldaten (human-atlas, STL von BodyParts3D 3.0) vorne anpassen.
 // Baut aus BodyParts3D die Modelle fuer «Expedition Mensch» (Koerper-Koordinaten des Spiels)
-// Baut aus BodyParts3D die Modelle fuer «Expedition Mensch» (Koerper-Koordinaten des Spiels)
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { MeshoptSimplifier, MeshoptEncoder } from 'meshoptimizer';
