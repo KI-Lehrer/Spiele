@@ -98,8 +98,10 @@ skill('add', {
       sach: [
         `Ein Mehlsack wiegt ${S(a)} kg. Herr Mahlstein schüttet noch ${S(b)} kg Mehl dazu. Wie viele kg sind jetzt im Sack?`,
         `Der Mühlbach ist am Morgen ${S(a)} m breit. Nach dem Regen ist er ${S(b)} m breiter. Wie breit ist er jetzt (in m)?`,
-        `Ein Brot kostet ${str(a, 2)} Fr., ein Zopf ${str(b, 2)} Fr. Wie viel kostet beides zusammen (in Fr.)?`
-      ].slice(0, d > 2 ? 2 : 3)
+        `Ein Brot kostet ${str(a, 2)} Fr., ein Zopf ${str(b, 2)} Fr. Wie viel kostet beides zusammen (in Fr.)?`,
+        `Am Montag regnet es ${S(a)} mm, am Dienstag ${S(b)} mm. Wie viele mm sind es zusammen?`,
+        `Eine Wanderung hat zwei Teile: ${S(a)} km bis zur Mühle und ${S(b)} km bis zum Turm. Wie lang ist sie total (in km)?`
+      ].filter((x, i) => d <= 2 || i !== 2)
     };
   }
 });
@@ -122,8 +124,10 @@ skill('sub', {
       sach: [
         `Im Mehlkasten sind ${S(a)} kg Mehl. Die Bäckerin holt ${S(b)} kg. Wie viele kg bleiben?`,
         `Der Weg zur Mühle ist ${S(a)} km lang. Du bist schon ${S(b)} km gegangen. Wie viele km fehlen noch?`,
-        `Herr Mahlstein hat ${str(a, 2)} Fr. im Beutel. Er bezahlt ${str(b, 2)} Fr. für Schmieröl. Wie viel Geld bleibt ihm (in Fr.)?`
-      ].slice(0, d > 2 ? 2 : 3)
+        `Herr Mahlstein hat ${str(a, 2)} Fr. im Beutel. Er bezahlt ${str(b, 2)} Fr. für Schmieröl. Wie viel Geld bleibt ihm (in Fr.)?`,
+        `Ein Kürbis wiegt ${S(a)} kg, ein Apfelkorb ${S(b)} kg. Wie viel schwerer ist der Kürbis (in kg)?`,
+        `Ein Seil ist ${S(a)} m lang. Davon schneidest du ${S(b)} m ab. Wie lang ist der Rest (in m)?`
+      ].filter((x, i) => d <= 2 || i !== 2)
     };
   }
 });
@@ -148,9 +152,9 @@ skill('mehr', {
   short: 'Mehrere', unit: '6.5.1', ext: true, name: 'Mehrere Zahlen schriftlich rechnen', lz: 'Du addierst und subtrahierst mehrere Dezimalzahlen schriftlich.', merk: M_ADD.concat(['Bei mehreren Zahlen: Schritt für Schritt, oder alles Abzuziehende zuerst zusammenzählen.']),
   gen(L) {
     const a = dec(10, 40, ri(1, 2)), b = dec(1, 9, ri(1, 3)), c = dec(0, 5, ri(1, 2));
-    if (L < 3) { const r = add(add(a, b), c); return { q: `${S(a)} + ${S(b)} + ${S(c)} = ?`, a: val(r), sol: `= ${S(add(a, b))} + ${S(c)} = ${S(r)}`, hint: 'Zuerst die ersten zwei Zahlen addieren, dann die dritte.', steps: [{ q: `${S(a)} + ${S(b)} = ?`, a: val(add(a, b)) }, { q: `${S(add(a, b))} + ${S(c)} = ?`, a: val(r) }] }; }
+    if (L < 3) { const r = add(add(a, b), c); return { q: `${S(a)} + ${S(b)} + ${S(c)} = ?`, a: val(r), sach: [`Auf dem Markt kaufst du Käse für ${str(a, 2)} Fr., Brot für ${str(b, 2)} Fr. und Äpfel für ${str(c, 2)} Fr. Wie viel bezahlst du total (in Fr.)?`, `Drei Säcke wiegen ${S(a)} kg, ${S(b)} kg und ${S(c)} kg. Wie schwer sind alle zusammen (in kg)?`], sol: `= ${S(add(a, b))} + ${S(c)} = ${S(r)}`, hint: 'Zuerst die ersten zwei Zahlen addieren, dann die dritte.', steps: [{ q: `${S(a)} + ${S(b)} = ?`, a: val(add(a, b)) }, { q: `${S(add(a, b))} + ${S(c)} = ?`, a: val(r) }] }; }
     const r = sub(sub(a, b), c);
-    return { q: `${S(a)} − ${S(b)} − ${S(c)} = ?`, a: val(r), sol: `${S(a)} − (${S(b)} + ${S(c)}) = ${S(a)} − ${S(add(b, c))} = ${S(r)}`, hint: 'Zähle zuerst alles zusammen, was du abziehen musst.', steps: [{ q: `Was wird total abgezogen? ${S(b)} + ${S(c)} = ?`, a: val(add(b, c)) }, { q: `${S(a)} − ${S(add(b, c))} = ?`, a: val(r) }] };
+    return { q: `${S(a)} − ${S(b)} − ${S(c)} = ?`, a: val(r), sach: [`Im Fass sind ${S(a)} Liter Wasser. Am Morgen werden ${S(b)} Liter, am Abend ${S(c)} Liter gebraucht. Wie viele Liter bleiben?`], sol: `${S(a)} − (${S(b)} + ${S(c)}) = ${S(a)} − ${S(add(b, c))} = ${S(r)}`, hint: 'Zähle zuerst alles zusammen, was du abziehen musst.', steps: [{ q: `Was wird total abgezogen? ${S(b)} + ${S(c)} = ?`, a: val(add(b, c)) }, { q: `${S(a)} − ${S(add(b, c))} = ?`, a: val(r) }] };
   }
 });
 
@@ -174,7 +178,7 @@ skill('mal', {
         { q: `Setze den Punkt: ${S(a)} · ${S(b)} = ?`, a: val(r) }
       ],
       sach: b.d === 0 ? [`Ein Säckchen Haferflocken wiegt ${S(a)} kg. Wie viele kg wiegen ${S(b)} Säckchen?`, `Ein Meter Mühlenseil kostet ${str(a, 2)} Fr. Wie viel kosten ${S(b)} m (in Fr.)?`]
-        : [`Ein Meter Mühlenseil kostet ${str(a, 2)} Fr. Wie viel kosten ${S(b)} m (in Fr.)?`, `Ein Liter Leinöl wiegt ${S(a)} kg. Wie viele kg wiegen ${S(b)} Liter?`]
+        : [`Ein Meter Mühlenseil kostet ${str(a, 2)} Fr. Wie viel kosten ${S(b)} m (in Fr.)?`, `Ein Liter Leinöl wiegt ${S(a)} kg. Wie viele kg wiegen ${S(b)} Liter?`, `Ein Kilogramm Kirschen kostet ${str(a, 2)} Fr. Du kaufst ${S(b)} kg. Wie viel bezahlst du (in Fr.)?`]
     };
   }
 });
@@ -208,7 +212,7 @@ skill('teil', {
       q: `${S(a)} : ${S(b)} = ?`, a: val(q), sol: (s > 0 ? `${S(a)} : ${S(b)} = ${S(a2)} : ${S(b2)} = ${S(q)}` : `${S(a)} : ${S(b)} = ${S(q)}`) + `   Probe: ${S(q)} · ${S(b)} = ${S(a)} ✔`,
       hint: s > 0 ? `Schiebe den Punkt bei beiden Zahlen gleich weit, bis ${S(b)} eine ganze Zahl ist.` : `Rechne ohne Punkt und setze ihn dann wieder an die gleiche Stelle.`,
       steps: st,
-      sach: [`${S(a)} kg Mehl werden in Säckchen zu je ${S(b)} kg abgefüllt. Wie viele Säckchen gibt das?`, `${S(a)} m Seil werden in ${S(b)} m lange Stücke geschnitten. Wie viele Stücke gibt das?`].slice(s > 0 && Number.isInteger(val(q)) ? 0 : 2)
+      sach: [`${S(a)} kg Mehl werden in Säckchen zu je ${S(b)} kg abgefüllt. Wie viele Säckchen gibt das?`, `${S(a)} m Seil werden in ${S(b)} m lange Stücke geschnitten. Wie viele Stücke gibt das?`, `${S(a)} Liter Most werden in Flaschen zu ${S(b)} Liter gefüllt. Wie viele Flaschen werden voll?`].slice(s > 0 && Number.isInteger(val(q)) ? 0 : 2)
     };
   }
 });
@@ -264,9 +268,9 @@ skill('trick', {
     const t = L === 1 ? pick([5, 9]) : L === 2 ? pick([5, 50, 9, 99]) : pick([50, 500, 99, 999]);
     const x = t === 5 || t === 50 || t === 500 ? 2 * ri(6, 49) : ri(12, 89);
     const big = t === 5 || t === 9 ? 10 : t === 50 || t === 99 ? 100 : 1000;
-    const r = x * t;
-    if (t % 10 === 5 || t === 50 || t === 500) return { q: `${x} · ${t} = ?`, a: r, sol: `${x} · ${big} = ${x * big}, dann : 2 = ${r}`, hint: `· ${t} ist das Gleiche wie · ${big} und dann : 2.`, steps: [{ q: `${x} · ${big} = ?`, a: x * big }, { q: `${x * big} : 2 = ?`, a: r }] };
-    return { q: `${x} · ${t} = ?`, a: r, sol: `${x} · ${big} − ${x} = ${x * big} − ${x} = ${r}`, hint: `· ${t} ist · ${big} und dann einmal ${x} weniger.`, steps: [{ q: `${x} · ${big} = ?`, a: x * big }, { q: `${x * big} − ${x} = ?`, a: r }] };
+    const r = x * t; const sach = [`Ein Eintritt ins Mühlenmuseum kostet ${t} Fr. Es kommen ${x} Kinder. Wie viel kostet das total (in Fr.)?`, `Eine Kiste enthält ${t} Nüsse. Wie viele Nüsse sind in ${x} Kisten?`];
+    if (t % 10 === 5 || t === 50 || t === 500) return { q: `${x} · ${t} = ?`, a: r, sach, sol: `${x} · ${big} = ${x * big}, dann : 2 = ${r}`, hint: `· ${t} ist das Gleiche wie · ${big} und dann : 2.`, steps: [{ q: `${x} · ${big} = ?`, a: x * big }, { q: `${x * big} : 2 = ?`, a: r }] };
+    return { q: `${x} · ${t} = ?`, a: r, sach, sol: `${x} · ${big} − ${x} = ${x * big} − ${x} = ${r}`, hint: `· ${t} ist · ${big} und dann einmal ${x} weniger.`, steps: [{ q: `${x} · ${big} = ?`, a: x * big }, { q: `${x * big} − ${x} = ?`, a: r }] };
   }
 });
 skill('klammer', {
@@ -284,10 +288,80 @@ function example(id, L) { const t = SK[id].gen(Math.max(1, L - 1)); return { q: 
 /* Lösung als Text */
 function ansText(t) { if (t.kind === 'choice') return t.opts[t.ok]; if (t.kind === 'frac') return fs({ n: t.fa[0], d: t.fa[1] }); return fmtNum(t.a); }
 
-function task(id, L, sachlich) {
-  const t = SK[id].gen(L); t.skill = id; t.L = L; t.kind = t.kind || 'num';
-  if (t.kind === 'frac') { if (!t.fa) t.fa = [t.a, 1]; t.a = t.fa[0] / t.fa[1]; }
+/* ---------- Aufgaben-Varianten: damit sich Aufgaben nicht wiederholen ----------
+   Zuletzt gestellte Aufgaben werden gemerkt und nicht gleich wieder gestellt. Dazu wandelt das Spiel
+   Rechenaufgaben ab und zu in eine andere Form um:
+   «Lücke» (Umkehraufgabe: 3.4 + ? = 5.1), «Wahl» (richtiges Ergebnis unter typischen Fehlern finden)
+   und «Detektiv» (ein Nebelwesen hat falsch gerechnet: was ist richtig?). */
+const RECENT = []; const RECENT_MAX = 40;
+const NUM = "(−?[0-9][0-9'’]*(?:\\.[0-9]+)?)";
+const BIN = new RegExp('^' + NUM + ' ([+−·:]) ' + NUM + ' = \\?$');
+const num = s => parseAnswer(s);
+function lueckeVar(t) {
+  const m = t.q.match(BIN); if (!m) return null;
+  const [, xs, op, ys] = m, x = num(xs), y = num(ys), r = fmtNum(t.a);
+  if (isNaN(x) || isNaN(y) || !isFinite(t.a)) return null;
+  const left = Math.random() < .5 && op !== ':' && op !== '−';
+  // gesucht: y (rechts) oder bei + und · auch x (links)
+  const want = left ? x : y, known = left ? ys : xs;
+  const q = left ? `? ${op} ${ys} = ${r}` : `${xs} ${op} ? = ${r}`;
+  const inv = { '+': [`${r} − ${known}`, 'Umkehraufgabe: Ergebnis minus die bekannte Zahl.'], '·': [`${r} : ${known}`, 'Umkehraufgabe: Ergebnis geteilt durch die bekannte Zahl.'],
+    '−': [`${xs} − ${r}`, 'Wie viel muss man von der ersten Zahl wegnehmen, damit das Ergebnis bleibt?'], ':': [`${xs} : ${r}`, 'Durch welche Zahl teilt man? Erste Zahl geteilt durch das Ergebnis.'] }[op];
+  if (op === '·' && same(Number(known.replace(/[’']/g, '')), 0)) return null;
+  return { var: 'luecke', q, a: want, story: null,
+    sol: `${inv[0]} = ${fmtNum(want)}   Probe: ${t.q.replace('?', r)} ✔`,
+    hint: inv[1] + ` Rechne ${inv[0]}.`,
+    steps: [{ q: `Umkehraufgabe: ${inv[0]} = ?`, a: want }] };
+}
+function wrongs(a) {
+  const out = [], push = v => { v = Math.round(v * 1e9) / 1e9; if (v > 0 && !same(v, a) && !out.some(w => same(w, v))) out.push(v); };
+  const ds = (String(fmtNum(a)).split('.')[1] || '').length, u = Math.pow(10, -ds) * (ds ? 1 : (Math.abs(a) >= 100 ? 10 : 1));
+  push(a * 10); push(a / 10); push(a + u); push(a - u); push(a * 100); push(a + 10 * u);
+  return shuffle(out);
+}
+function wahlVar(t) {
+  if (!isFinite(t.a) || t.a <= 0) return null;
+  const w = wrongs(t.a).slice(0, 3); if (w.length < 3) return null;
+  const opts = shuffle([t.a].concat(w)).map(fmtNum);
+  return { var: 'wahl', kind: 'choice', opts, ok: opts.indexOf(fmtNum(t.a)), q: t.q, hint: t.hint + ' Ein Überschlag hilft dir beim Auswählen.' };
+}
+function detektivVar(t) {
+  if (!isFinite(t.a) || t.a <= 0) return null;
+  const w = wrongs(t.a); if (!w.length) return null; const bad = fmtNum(w[0]);
+  return { var: 'detektiv', story: /= \?\s*$/.test(t.q)
+    ? `Ein verwirrtes Nebelwesen hat gerechnet: ${t.q.replace(/\?\s*$/, bad)}. Das stimmt nicht! Rechne nach: Was ist richtig?`
+    : `Ein verwirrtes Nebelwesen behauptet: «${bad}». Das stimmt nicht! Rechne selbst nach.` };
+}
+function fracWahl(t) {
+  if (t.lowest) return null;
+  const [n, d] = t.fa, g = gcd(n, d), N = n / g, Dd = d / g, right = fs({ n: N, d: Dd }), out = [right];
+  [[Dd, N], [N + 1, Dd], [N, Dd + 1], [Math.max(1, N - 1), Dd], [N * 2, Dd]].forEach(([a, b]) => { const f = fr(a, b), x = fs(f); if (b > 0 && !same(a / b, N / Dd) && !out.includes(x) && out.length < 4) out.push(x); });
+  if (out.length < 4) return null; const opts = shuffle(out);
+  return { var: 'wahl', kind: 'choice', opts, ok: opts.indexOf(right), hint: t.hint + ' Prüfe jede Möglichkeit genau.' };
+}
+/* Bei diesen Lernzielen passen Auswahl und Nebelwesen-Behauptung nicht (Ziffern, Würfelaugen, Höhen) */
+const NO_WAHL = ['stellenwert', 'netz', 'wuerfelKippen', 'bauplan', 'minmax', 'zehnerpotenz', 'primfaktor'];
+function vary(t, L) {
+  if (t.noVar) return t;
+  const r = Math.random(); let v = null;
+  if (t.kind === 'frac') { if (r < .15 && L <= 2) v = fracWahl(t); return v ? Object.assign(t, v) : t; }
+  if (t.kind !== 'num') return t;
+  const wahlOk = !NO_WAHL.includes(t.skill);
+  if (r < .22 && L >= 2) v = lueckeVar(t);
+  if (!v && r < .34 && L <= 2 && wahlOk) v = wahlVar(t);
+  else if (!v && r >= .34 && r < .44 && !t.story && wahlOk) v = detektivVar(t);
+  return v ? Object.assign(t, v) : t;
+}
+function task(id, L, sachlich, plain) {
+  let t;
+  for (let k = 0; k < 8; k++) {
+    t = SK[id].gen(L); t.skill = id; t.L = L; t.kind = t.kind || 'num';
+    if (t.kind === 'frac') { if (!t.fa) t.fa = [t.a, 1]; t.a = t.fa[0] / t.fa[1]; }
+    if (!RECENT.includes(id + '|' + t.q)) break;
+  }
+  RECENT.push(id + '|' + t.q); if (RECENT.length > RECENT_MAX) RECENT.shift();
   if (sachlich && t.sach && t.sach.length) { t.story = pick(t.sach); }
+  else if (!plain) vary(t, L);
   return t;
 }
 function check(t, input) {

@@ -9,7 +9,10 @@ Erstes spielbares Gebiet: **Rechenmühle, Kapitel 6.5** (Addieren und Subtrahier
 - Das aktuelle Teilkapitel hat in der Geschichte Vorrang (Auftrag mit «Neu»). Die Nebelwesen bringen etwa drei von fünf Aufgaben aus dem aktuellen Kapitel, dazu Wiederholung und Lernziele, die noch wackeln.
 - Hilfe-Stufen bei Fehlern: Tipp, dann Erklärung von Meisterin Tikka (wie auf dem Merkblatt) mit vorgerechnetem Beispiel, dann gemeinsam in Teilschritten lösen, dann eine ähnliche Aufgabe allein. Ein Lernziel gilt erst wieder als sicher, wenn zwei Aufgaben hintereinander ohne Hilfe stimmen. Bei grossen Lücken übt das Spiel zuerst das Vorwissen.
 - Am Ende des Gebiets prüft der Mühlengeist mit acht Aufgaben ohne Hilfe (sechs richtig zum Bestehen).
+- **Wiederholungsrunde** (Logbuch oder Meisterin Tikka): 6 gemischte Aufgaben aus früheren Kapiteln. Lernziele, die wackeln oder lange nicht geübt wurden, kommen öfter dran, höchstens zwei pro Kapitel.
+- **Aufgaben-Varianten**: Zuletzt gestellte Aufgaben werden nicht gleich wiederholt. Rechenaufgaben erscheinen ab und zu als Lücke (Umkehraufgabe, z. B. 3.4 + ? = 5.1), als Auswahl unter typischen Fehlern (Komma verrutscht, eins zu viel) oder als Nebelwesen-Behauptung, die man nachrechnen muss. Dazu mehr Sachgeschichten in Kapitel 6.5.
 - Kinder zeigen im Logbuch ihren Punkte-Code (`ZP1.…`). Die Lehrperson liest ihn in der Klassenübersicht ein und sieht pro Kind und Lernziel, wo es sicher oder unsicher ist. Kein Server, keine Namen im Netz.
+- **Fehleranalyse** (Lehrer-Ansicht): zeigt aus allen eingelesenen Codes, welche Lernziele der Klasse am schwersten fallen (Anteil unsichere Kinder, Fehlerquote, Hilfen von Tikka), welche Kinder unsicher sind, einen Überblick je Kapitel und eine kopierbare Zusammenfassung.
 
 ## Dateien
 
