@@ -33,6 +33,22 @@ window.PH_DATEN = {
         'überall','dann','denn','sondern','obwohl']
   },
 
+
+  /* Stufen: «knifflig» fällt auf der Stufe leicht weg, «woerterSchwer» kommt auf der Stufe schwer dazu */
+  knifflig: {
+    N: ['Ferien','Freundschaft','Mut','Angst','Idee','Geheimnis','Freude','Abend','Znüni'],
+    V: ['sitzt','läuft','rief','fand','kennt','isst','hilft','glauben','wissen','denken'],
+    A: ['geheimnisvoll','verdächtig','seltsam','ehrlich','schmal','eng'],
+    P: ['man','niemand','jemand','alle','welcher','wer','was','jene','keiner','jeder','euer'],
+    T: ['vielleicht','gern','leider','darum','trotzdem','obwohl','sondern','doch','ja','denn','damit','überall']
+  },
+  woerterSchwer: {
+    N: ['Gerechtigkeit','Erlebnis','Vertrauen','Dämmerung','Lärm','Gedanke','Hoffnung','Ärger','Wissen','Lesen'],
+    V: ['gewesen','verschwand','gab','entschied','überlegt','misst','vergass','ging','wäre','hätte'],
+    A: ['dunkelblau','eiskalt','riesig','zufrieden','vorsichtig','aufmerksam','ängstlich','hilfsbereit','lebendig','merkwürdig'],
+    P: ['sich','unsere','ihre','deren','dessen','etwas','nichts','manche','beide','jemandem'],
+    T: ['jedoch','deshalb','bereits','bald','oben','draussen','gegenüber','während','seit','ob']
+  },
   /* Sätze für die Verhöre: Wort/Wortart, getrennt durch Leerzeichen */
   saetze: [
     'Die/P Detektivin/N findet/V heute/T eine/P alte/A Spur./N',
@@ -85,18 +101,60 @@ window.PH_DATEN = {
 
   // Zusatzakten: markierte Satzteile bestimmen ([...] = markiert)
   satz: {
-    G: { name: 'Satzglieder', farbe: '#3dd6a5', frage: 'Welches Satzglied ist markiert?',
+    G: { name: 'Satzglieder', farbe: '#3dd6a5', frage: 'Welches Satzglied ist markiert?', leicht: 'SPA',
       kat: { S: 'Subjekt', P: 'Prädikat', A: 'Akkusativobjekt', D: 'Dativobjekt', U: 'Adverbiale' },
       why: { S: 'Frage: Wer oder was? Das ist das Subjekt.', P: 'Das Prädikat ist das Verb mit der Personalform. Frage: Was tut jemand?', A: 'Frage: Wen oder was? Das ist das Akkusativobjekt.', D: 'Frage: Wem? Das ist das Dativobjekt.', U: 'Frage: Wo, wann, wie oder warum? Das ist eine Adverbiale.' },
-      items: [['[Der Kapitän] steuert das Boot in den Hafen.', 'S'], ['Die Möwe [schnappt] sich ein Stück Brot.', 'P'], ['Frau Moretti gibt [dem Detektiv] einen Hinweis.', 'D'], ['Frau Moretti gibt dem Detektiv [einen Hinweis].', 'A'], ['[Am Abend] leuchtet der Leuchtturm.', 'U'], ['Die Kinder spielen [am Strand].', 'U'], ['[Mein Bruder] kauft eine Glace.', 'S'], ['Mein Bruder kauft [eine Glace].', 'A'], ['Der Hund [bellt] laut.', 'P'], ['Ruedi zeigt [den Kindern] die Zeitung.', 'D'], ['Ruedi zeigt den Kindern [die Zeitung].', 'A'], ['[Die alte Brücke] knarrt im Wind.', 'S'], ['Der Zug fährt [pünktlich] ab.', 'U'], ['Ada [repariert] die Lampe.', 'P'], ['Die Detektivin schenkt [ihrer Freundin] eine Lupe.', 'D'], ['[Wir] suchen die Spur.', 'S'], ['Wir suchen [die Spur].', 'A'], ['Der Wind weht [seit Stunden].', 'U'], ['Das Velo gehört [meiner Schwester].', 'D'], ['[Viele Boote] liegen im Hafen.', 'S'], ['Kapitän Bo [erzählt] eine Geschichte.', 'P'], ['Kapitän Bo erzählt [eine Geschichte].', 'A'], ['Die Katze schläft [unter dem Tisch].', 'U'], ['Der Kellner bringt [uns] die Getränke.', 'D']] },
-    Z: { name: 'Zeitformen', farbe: '#ffb13d', frage: 'In welcher Zeitform steht der Satz?',
+      items: [['[Der Kapitän] steuert das Boot in den Hafen.', 'S'], ['Die Möwe [schnappt] sich ein Stück Brot.', 'P'], ['Frau Moretti gibt [dem Detektiv] einen Hinweis.', 'D'], ['Frau Moretti gibt dem Detektiv [einen Hinweis].', 'A'], ['[Am Abend] leuchtet der Leuchtturm.', 'U'], ['Die Kinder spielen [am Strand].', 'U'], ['[Mein Bruder] kauft eine Glace.', 'S'], ['Mein Bruder kauft [eine Glace].', 'A'], ['Der Hund [bellt] laut.', 'P'], ['Ruedi zeigt [den Kindern] die Zeitung.', 'D'], ['Ruedi zeigt den Kindern [die Zeitung].', 'A'], ['[Die alte Brücke] knarrt im Wind.', 'S'], ['Der Zug fährt [pünktlich] ab.', 'U'], ['Ada [repariert] die Lampe.', 'P'], ['Die Detektivin schenkt [ihrer Freundin] eine Lupe.', 'D'], ['[Wir] suchen die Spur.', 'S'], ['Wir suchen [die Spur].', 'A'], ['Der Wind weht [seit Stunden].', 'U'], ['Das Velo gehört [meiner Schwester].', 'D'], ['[Viele Boote] liegen im Hafen.', 'S'], ['Kapitän Bo [erzählt] eine Geschichte.', 'P'], ['Kapitän Bo erzählt [eine Geschichte].', 'A'], ['Die Katze schläft [unter dem Tisch].', 'U'], ['Der Kellner bringt [uns] die Getränke.', 'D'],
+        ['Heute [hilft] uns Ada.', 'P', 's'], ['[Dem Kapitän] gefällt das neue Segel.', 'D', 's'], ['Leise [schleicht] der Dieb davon.', 'P', 's'], ['Im Hafen sieht [man] viele Schiffe.', 'S', 's'], ['[Wegen des Sturms] bleibt der Kiosk zu.', 'U', 's'], ['Den Schlüssel hat [die Detektivin] gefunden.', 'S', 's'], ['[Den Schlüssel] hat die Detektivin gefunden.', 'A', 's']] },
+    Z: { name: 'Zeitformen', farbe: '#ffb13d', frage: 'In welcher Zeitform steht der Satz?', leicht: 'RTF',
       kat: { R: 'Präsens', T: 'Präteritum', F: 'Perfekt', Q: 'Plusquamperfekt', U: 'Futur' },
       why: { R: 'Präsens: Es geschieht jetzt oder immer wieder, zum Beispiel ich suche.', T: 'Präteritum: Vergangenheit in einem Wort, zum Beispiel ich suchte.', F: 'Perfekt: haben oder sein plus Partizip, zum Beispiel ich habe gesucht.', Q: 'Plusquamperfekt: hatte oder war plus Partizip, zum Beispiel ich hatte gesucht.', U: 'Futur: werden plus Grundform, zum Beispiel ich werde suchen.' },
-      items: [['Die Möwe [fliegt] über den Hafen.', 'R'], ['Die Möwe [flog] über den Hafen.', 'T'], ['Die Möwe [ist] über den Hafen [geflogen].', 'F'], ['Die Möwe [war] über den Hafen [geflogen].', 'Q'], ['Die Möwe [wird] über den Hafen [fliegen].', 'U'], ['Wir [suchen] die Spur.', 'R'], ['Wir [suchten] die Spur.', 'T'], ['Wir [haben] die Spur [gesucht].', 'F'], ['Wir [hatten] die Spur [gesucht].', 'Q'], ['Wir [werden] die Spur [suchen].', 'U'], ['Ruedi [verkauft] Zeitungen.', 'R'], ['Ruedi [verkaufte] Zeitungen.', 'T'], ['Ruedi [hat] Zeitungen [verkauft].', 'F'], ['Ruedi [hatte] Zeitungen [verkauft].', 'Q'], ['Ruedi [wird] Zeitungen [verkaufen].', 'U'], ['Der Zug [kam] zu spät.', 'T'], ['Ich [bin] zum Strand [gegangen].', 'F'], ['Die Kinder [werden] morgen [schwimmen].', 'U'], ['Ada [schreibt] ins Notizbuch.', 'R'], ['Der Hund [hatte] die Spur schon [gefunden].', 'Q'], ['Es [regnete] die ganze Nacht.', 'T'], ['Du [hast] den Schlüssel [verloren].', 'F'], ['Ich [lese] die Zeitung.', 'R'], ['Sie [werden] das Rätsel [lösen].', 'U']] },
-    K: { name: 'Vier Fälle', farbe: '#9b8cff', frage: 'In welchem Fall steht das markierte Satzglied?',
+      items: [['Die Möwe [fliegt] über den Hafen.', 'R'], ['Die Möwe [flog] über den Hafen.', 'T'], ['Die Möwe [ist] über den Hafen [geflogen].', 'F'], ['Die Möwe [war] über den Hafen [geflogen].', 'Q'], ['Die Möwe [wird] über den Hafen [fliegen].', 'U'], ['Wir [suchen] die Spur.', 'R'], ['Wir [suchten] die Spur.', 'T'], ['Wir [haben] die Spur [gesucht].', 'F'], ['Wir [hatten] die Spur [gesucht].', 'Q'], ['Wir [werden] die Spur [suchen].', 'U'], ['Ruedi [verkauft] Zeitungen.', 'R'], ['Ruedi [verkaufte] Zeitungen.', 'T'], ['Ruedi [hat] Zeitungen [verkauft].', 'F'], ['Ruedi [hatte] Zeitungen [verkauft].', 'Q'], ['Ruedi [wird] Zeitungen [verkaufen].', 'U'], ['Der Zug [kam] zu spät.', 'T'], ['Ich [bin] zum Strand [gegangen].', 'F'], ['Die Kinder [werden] morgen [schwimmen].', 'U'], ['Ada [schreibt] ins Notizbuch.', 'R'], ['Der Hund [hatte] die Spur schon [gefunden].', 'Q'], ['Es [regnete] die ganze Nacht.', 'T'], ['Du [hast] den Schlüssel [verloren].', 'F'], ['Ich [lese] die Zeitung.', 'R'], ['Sie [werden] das Rätsel [lösen].', 'U'],
+        ['[Fand] Ada die Lupe?', 'T', 's'], ['Morgen [fahren] wir ans Meer.', 'R', 's'], ['[Hast] du die Spur [gesehen]?', 'F', 's'], ['Bevor es dunkel wurde, [waren] wir nach Hause [gegangen].', 'Q', 's'], ['Der Zug [wird] gleich [abfahren].', 'U', 's']] },
+    K: { name: 'Vier Fälle', farbe: '#9b8cff', frage: 'In welchem Fall steht das markierte Satzglied?', leicht: 'NAD',
       kat: { N: 'Nominativ', A: 'Akkusativ', D: 'Dativ', G: 'Genitiv' },
       why: { N: 'Frage: Wer oder was? Das ist der Nominativ.', A: 'Frage: Wen oder was? Das ist der Akkusativ.', D: 'Frage: Wem? Das ist der Dativ.', G: 'Frage: Wessen? Das ist der Genitiv.' },
-      items: [['[Der Hund] bellt.', 'N'], ['Ich sehe [den Hund].', 'A'], ['Ich gebe [dem Hund] Wasser.', 'D'], ['Das ist der Napf [des Hundes].', 'G'], ['[Die Möwe] kreischt.', 'N'], ['Wir beobachten [die Möwe].', 'A'], ['Der Fischer wirft [der Möwe] einen Fisch zu.', 'D'], ['Die Federn [der Möwe] sind weiss.', 'G'], ['[Das Boot] schaukelt.', 'N'], ['Kapitän Bo putzt [das Boot].', 'A'], ['Wir helfen [dem Kapitän].', 'D'], ['Das Segel [des Bootes] ist rot.', 'G'], ['[Meine Freundin] lacht.', 'N'], ['Ich besuche [meine Freundin].', 'A'], ['Ich schenke [meiner Freundin] ein Buch.', 'D'], ['Das Velo [meiner Freundin] ist neu.', 'G'], ['Die Detektivin folgt [dem Dieb].', 'D'], ['[Der Leuchtturm] leuchtet hell.', 'N'], ['Wir suchen [einen Schlüssel].', 'A'], ['Die Tür [des Kiosks] klemmt.', 'G'], ['Ruedi dankt [den Kindern].', 'D'], ['Ich kaufe [einen Apfel].', 'A'], ['Am Abend kommt [die Polizei].', 'N'], ['Der Name [der Zeugin] ist geheim.', 'G']] }
+      items: [['[Der Hund] bellt.', 'N'], ['Ich sehe [den Hund].', 'A'], ['Ich gebe [dem Hund] Wasser.', 'D'], ['Das ist der Napf [des Hundes].', 'G'], ['[Die Möwe] kreischt.', 'N'], ['Wir beobachten [die Möwe].', 'A'], ['Der Fischer wirft [der Möwe] einen Fisch zu.', 'D'], ['Die Federn [der Möwe] sind weiss.', 'G'], ['[Das Boot] schaukelt.', 'N'], ['Kapitän Bo putzt [das Boot].', 'A'], ['Wir helfen [dem Kapitän].', 'D'], ['Das Segel [des Bootes] ist rot.', 'G'], ['[Meine Freundin] lacht.', 'N'], ['Ich besuche [meine Freundin].', 'A'], ['Ich schenke [meiner Freundin] ein Buch.', 'D'], ['Das Velo [meiner Freundin] ist neu.', 'G'], ['Die Detektivin folgt [dem Dieb].', 'D'], ['[Der Leuchtturm] leuchtet hell.', 'N'], ['Wir suchen [einen Schlüssel].', 'A'], ['Die Tür [des Kiosks] klemmt.', 'G'], ['Ruedi dankt [den Kindern].', 'D'], ['Ich kaufe [einen Apfel].', 'A'], ['Am Abend kommt [die Polizei].', 'N'], ['Der Name [der Zeugin] ist geheim.', 'G'],
+        ['Wir warten auf [den Zug].', 'A', 's'], ['Ada wohnt bei [ihrer Tante].', 'D', 's'], ['Trotz [des Regens] spielen wir.', 'G', 's'], ['[Wen] hast du gesehen?', 'A', 's'], ['[Wem] gehört das Velo?', 'D', 's']] },
+    S: { name: 'Satzarten', farbe: '#ff7eb6', frage: 'Welche Satzart ist das?', etikett: '? ! .', ohneZeichen: 2,
+      kat: { A: 'Aussagesatz', F: 'Fragesatz', B: 'Aufforderungssatz', R: 'Ausrufesatz' },
+      why: { A: 'Ein Aussagesatz teilt etwas mit. Das Verb steht an zweiter Stelle, am Ende steht ein Punkt.', F: 'Ein Fragesatz will etwas wissen. Er beginnt mit einem Fragewort oder mit dem Verb. Am Ende steht ein Fragezeichen.', B: 'Ein Aufforderungssatz will, dass jemand etwas tut. Das Verb steht in der Befehlsform am Anfang. Am Ende steht ein Ausrufezeichen oder ein Punkt.', R: 'Ein Ausrufesatz zeigt ein Gefühl wie Staunen, Freude oder Ärger. Am Ende steht ein Ausrufezeichen.' },
+      items: [['Der Leuchtturm steht am Ende der Mole.', 'A'], ['Kapitän Bo repariert sein Boot.', 'A'], ['Heute regnet es in der Altstadt.', 'A'], ['Die Möwen sitzen auf dem Dach des Kiosks.', 'A'],
+        ['Wo hast du den Schlüssel gefunden?', 'F'], ['Hat jemand die Möwe gesehen?', 'F'], ['Warum ist der Kiosk geschlossen?', 'F'], ['Kommst du mit zum Strand?', 'F'],
+        ['Was für ein schöner Sonnenuntergang!', 'R'], ['Was für eine riesige Welle!', 'R'], ['So ein Pech!', 'R'],
+        ['Komm sofort zum Hafen!', 'B'], ['Schliess die Tür leise!', 'B'], ['Pass auf die Wellen auf!', 'B'],
+        ['Wie spannend dieser Fall ist!', 'R', 's'], ['Gib mir bitte die Lupe.', 'B', 's'], ['Notiere jede Spur in dein Heft.', 'B', 's'],
+        ['Wie gross ist der Leuchtturm?', 'F', 's'], ['Wie gross der Leuchtturm ist!', 'R', 's'], ['Ich frage mich, wer das war.', 'A', 's']] },
+    R: { name: 'Wörtliche Rede', farbe: '#ff9f5a', frage: 'Wo steht der Begleitsatz?', etikett: '«…»', leicht: 'VHK',
+      kat: { V: 'Begleitsatz vorne', H: 'Begleitsatz hinten', M: 'Begleitsatz in der Mitte', K: 'Keine wörtliche Rede' },
+      why: { V: 'Der Begleitsatz steht vorne. Danach folgen ein Doppelpunkt und die wörtliche Rede in Anführungszeichen.', H: 'Die wörtliche Rede steht vorne. Danach folgen ein Komma und der Begleitsatz.', M: 'Der Begleitsatz unterbricht die wörtliche Rede. Er steht zwischen zwei Kommas.', K: 'Hier spricht niemand direkt, es gibt keine Anführungszeichen. Es wird nur erzählt, was jemand sagt.' },
+      items: [['Frau Moretti sagt: «Ich habe die Spur gesehen.»', 'V'], ['Kapitän Bo ruft: «Alle an Bord!»', 'V'], ['Ada fragt: «Wer hat das Licht ausgemacht?»', 'V'], ['Lenz meint: «Der Zug ist pünktlich.»', 'V'],
+        ['«Ich habe die Spur gesehen», sagt Frau Moretti.', 'H'], ['«Wo ist meine Lupe?», fragt der Detektiv.', 'H'], ['«Schnell, zum Hafen!», ruft Ruedi.', 'H'], ['«Das war knapp!», seufzt die Zeugin.', 'H'],
+        ['«Ich glaube», flüstert Ada, «der Dieb ist noch hier.»', 'M'], ['«Komm», sagt Kapitän Bo, «wir fahren los.»', 'M'],
+        ['Der Detektiv sucht am Strand nach Spuren.', 'K'], ['Ruedi erzählt von seinem Kiosk.', 'K'],
+        ['«Heute», erklärt Frau Tick, «gehen alle Uhren falsch.»', 'M', 's'], ['Frau Moretti sagt, dass sie die Spur gesehen hat.', 'K', 's'],
+        ['Ada fragt, wer das Licht ausgemacht hat.', 'K', 's'], ['«Hast du», fragt Lenz, «den Koffer gesehen?»', 'M', 's']] },
+    W: { name: 'Textsorten', farbe: '#7fd0ff', frage: 'Welche Textsorte ist das?', etikett: '📄 Text', lang: true, leicht: 'EBAF',
+      kat: { E: 'Erzählung', B: 'Bericht', S: 'Beschreibung', A: 'Anleitung', F: 'Brief' },
+      why: { E: 'Eine Erzählung will unterhalten. Sie ist spannend, zeigt Gefühle und steht meist im Präteritum.', B: 'Ein Bericht informiert sachlich und genau: Wer? Was? Wann? Wo? Wie? Warum? Ohne Gefühle, meist im Präteritum.', S: 'Eine Beschreibung zeigt genau, wie etwas aussieht: Grösse, Farbe, Form. Sie steht im Präsens.', A: 'Eine Anleitung erklärt Schritt für Schritt, wie man etwas macht: zuerst, dann, zum Schluss. Oft mit Materialliste.', F: 'Ein Brief ist an jemanden geschrieben. Er hat eine Anrede wie «Liebe …» und am Schluss einen Gruss mit Namen.' },
+      items: [['Es war schon dunkel, als Lina plötzlich ein Geräusch hörte. Ihr Herz klopfte wie wild. Langsam schlich sie zur Tür …', 'E'],
+        ['Plötzlich flog die Tür auf! Ein nasser Hund sprang herein und schüttelte sich mitten im Wohnzimmer. Alle kreischten vor Lachen.', 'E'],
+        ['Am Dienstag um 14 Uhr stiess beim Bahnhof Palmhafen ein Velo mit einem Lieferwagen zusammen. Verletzt wurde niemand. Die Polizei klärt ab, wie es dazu kam.', 'B'],
+        ['Gestern fand in der Turnhalle das Schulfest statt. Rund 200 Gäste kamen. Die 6. Klasse verkaufte Kuchen und sammelte 350 Franken für das Tierheim.', 'B'],
+        ['Der Leuchtturm ist etwa 30 Meter hoch und rot-weiss gestreift. Oben befindet sich eine runde Glaskuppel mit einer starken Lampe.', 'S'],
+        ['Mein Rucksack ist dunkelblau und hat zwei Seitentaschen. Vorne ist ein gelber Reissverschluss, und am Griff hängt ein kleiner Anhänger.', 'S'],
+        ['Zuerst legst du das Papier quer vor dich hin. Dann faltest du es in der Mitte. Zum Schluss knickst du die Ecken nach innen.', 'A'],
+        ['Du brauchst: 2 Eier, 100 g Mehl und 1 dl Milch. Verrühre alles zu einem glatten Teig und lass ihn 10 Minuten ruhen.', 'A'],
+        ['Gestern Nachmittag fing es beim Leuchtturm an zu brennen. Die Feuerwehr war nach zehn Minuten vor Ort und löschte den Brand. Niemand wurde verletzt.', 'B'],
+        ['Nimm zuerst eine Schere und schneide einen Kreis aus. Male ihn danach bunt an. Klebe ihn zum Schluss auf das Blatt.', 'A'],
+        ['Liebe Oma, vielen Dank für das tolle Paket! Die Ferien in Palmhafen sind wunderbar. Bis bald, deine Mia', 'F'],
+        ['Lieber Kapitän Bo, wir möchten Sie gerne zu unserem Klassenfest am Freitag einladen. Freundliche Grüsse, die Klasse 5a', 'F'],
+        ['Am Montagmorgen ging Tim wie immer zum Hafen. Doch diesmal lag dort etwas Seltsames: eine Flaschenpost mit einer geheimnisvollen Karte!', 'E', 's'],
+        ['Am Samstagmorgen fehlte im Strandkiosk eine Kiste Glace. Der Besitzer bemerkte es um 8 Uhr und meldete es der Polizei. Zeugen werden gesucht.', 'B', 's'],
+        ['Die Katze Mimi hat ein schwarzes Fell mit einem weissen Fleck auf der Brust. Ihre Augen sind grün, ihr Schwanz ist besonders buschig.', 'S', 's'],
+        ['Schraube den Deckel ab. Fülle das Glas zur Hälfte mit Wasser und gib einen Löffel Salz dazu. Beobachte, was passiert.', 'A', 's'],
+        ['Hallo Jonas, rate mal, was passiert ist! Gestern haben wir am Strand eine Flaschenpost gefunden. Ich erzähle dir alles bald. Liebe Grüsse, Lea', 'F', 's']] }
+
   },
   faelle: [
     { typ: 'N', zeit: 'morgen', wetter: 'klar', comic: ["Ein ruhiger Morgen in Palmhafen. Doch über Nacht ist etwas Seltsames passiert.", "Überall in der Stadt liegen Wörter herum. Frau Moretti hat es als Erste bemerkt.", "Ein neuer Fall für dich! Finde die Nomen, bevor der Wind sie ins Meer weht."], ende: "Geschafft! Alle Namen sind zurück, und Frau Moretti kann ihre Schilder wieder lesen.", titel: 'Die verschwundenen Namen', ort: 0, zeuge: 'Frau Moretti',
@@ -138,6 +196,19 @@ window.PH_DATEN = {
     { typ: 'K', zeit: 'nacht', wetter: 'klar', comic: ["Nacht im Hafen. Die Ladung ist völlig durcheinander.", "Kapitän Bo weiss nicht mehr, wer wem was gibt.", "Bestimme die vier Fälle mit der Frageprobe, damit jedes Paket ankommt."], ende: "Jedes Paket ist am richtigen Ort. Kapitän Bo lässt das Schiffshorn tuten!", titel: 'Der Fall der vier Fälle', ort: 1, zeuge: 'Kapitän Bo', frei: true,
       story: 'Zusatzakte! Im Hafen weiss niemand mehr, wer wem was gibt. Bestimme bei jeder Spur den Fall des markierten Satzglieds.',
       regel: 'Es gibt vier Fälle: Nominativ, Akkusativ, Dativ und Genitiv. Du erkennst sie mit der Frageprobe.',
-      probe: 'Frageprobe: Wer oder was? Nominativ. Wen oder was? Akkusativ. Wem? Dativ. Wessen? Genitiv.' }
+      probe: 'Frageprobe: Wer oder was? Nominativ. Wen oder was? Akkusativ. Wem? Dativ. Wessen? Genitiv.' },
+    { typ: 'S', zeit: 'abend', wetter: 'klar', comic: ["Abend beim Leuchtturm. Die Funksprüche kommen völlig durcheinander an.", "Leuchtturmwärterin Ada weiss nicht mehr: Ist das eine Frage, ein Befehl oder ein Hilferuf?", "Bestimme die Satzarten, damit die Schiffe sicher in den Hafen finden."], ende: "Alle Funksprüche sind wieder klar. Die Schiffe finden sicher in den Hafen!", titel: 'Das Funkrätsel', ort: 4, zeuge: 'Leuchtturmwärterin Ada', frei: true,
+      story: 'Zusatzakte! Beim Leuchtturm kommen alle Funksprüche ohne Sinn an. Bestimme bei jeder Spur die Satzart.',
+      regel: 'Es gibt vier Satzarten: Aussagesatz, Fragesatz, Aufforderungssatz und Ausrufesatz.',
+      probe: 'Tipp: Wo steht das Verb? Will der Satz etwas mitteilen, etwas wissen, dass jemand etwas tut, oder zeigt er ein Gefühl?' },
+    { typ: 'R', zeit: 'tag', wetter: 'klar', comic: ["Mittag am Strandkiosk. Alle reden gleichzeitig.", "Kioskbesitzer Ruedi hat Gesprächsfetzen aufgeschrieben, aber wer hat was gesagt?", "Finde heraus, wo der Begleitsatz steht. Dann ist klar, wer spricht."], ende: "Jetzt ist klar, wer was gesagt hat. Ruedi hängt die Gespräche stolz an die Kioskwand.", titel: 'Wer hat das gesagt?', ort: 2, zeuge: 'Kioskbesitzer Ruedi', frei: true,
+      story: 'Zusatzakte! Am Strand liegen Gesprächsfetzen herum. Bestimme bei jeder Spur, wo der Begleitsatz steht, oder ob es gar keine wörtliche Rede ist.',
+      regel: 'Die wörtliche Rede steht in Anführungszeichen «…». Der Begleitsatz sagt, wer spricht. Er kann vorne, hinten oder in der Mitte stehen.',
+      probe: 'Vorne: Ada sagt: «Hallo.» Hinten: «Hallo», sagt Ada. Mitte: «Hallo», sagt Ada, «wie geht es?»' },
+    { typ: 'W', zeit: 'morgen', wetter: 'regen', comic: ["Ein regnerischer Morgen im Café am Pier. Die Zeitung soll heute erscheinen.", "Reporterin Frau Feder ist verzweifelt: Der Wind hat alle Texte durcheinandergewirbelt!", "Ordne jedes Textstück der richtigen Textsorte zu, damit die Zeitung fertig wird."], ende: "Die Zeitung ist gedruckt! Frau Feder schreibt einen Bericht über dich.", titel: 'Das Zeitungschaos', ort: 0, zeuge: 'Reporterin Frau Feder', frei: true,
+      story: 'Zusatzakte! Die Texte der Palmhafen-Zeitung sind durcheinandergeraten. Bestimme bei jeder Spur die Textsorte.',
+      regel: 'Jede Textsorte hat eine Absicht: Eine Erzählung unterhält, ein Bericht informiert, eine Beschreibung zeigt, wie etwas aussieht, eine Anleitung erklärt, ein Brief richtet sich an jemanden.',
+      probe: 'Tipp: Achte auf die Zeitform, auf Gefühle, auf genaue Angaben (wann, wo), auf Schritte (zuerst, dann) und auf eine Anrede.' }
+
   ],
 };

@@ -53,7 +53,7 @@ input,textarea{font:700 16px Nunito,sans-serif;color:#fff;background:#120a28;bor
 .score{position:absolute;right:max(12px,env(safe-area-inset-right));top:178px;text-align:right;font-family:'Lilita One';font-size:30px;text-shadow:0 3px 0 #000a}
 .score small{display:block;font:900 13px Nunito;color:var(--sun)}.score .taler{color:#ffe9a8;font-size:12px;margin-top:2px}
 .tts{position:absolute;right:12px;top:12px;width:44px;height:44px;padding:0;border-radius:50%;background:#3a2a6e;box-shadow:0 3px 0 #24184a;font-size:20px}#dlg,#sBrief .card{position:relative}
-.stb{display:grid;grid-template-columns:110px 1fr 54px 110px;align-items:center;gap:8px;margin:4px 0}.stb i{display:block;height:14px;border-radius:7px;min-width:3px}.stb small{color:#c9bde8}
+.stb{display:grid;grid-template-columns:130px 1fr 54px minmax(110px,220px) auto;align-items:center;gap:8px;margin:4px 0}.stb i{display:block;height:14px;border-radius:7px;min-width:3px}.stb small{color:#c9bde8}
 .qr{display:flex;justify-content:center;margin:8px 0}.qr svg{width:min(220px,60vw);height:auto;border-radius:10px;background:#fff}
 mark.hl{background:#ffc53d;color:#1b1036;border-radius:6px;padding:0 4px}.big.satz{font-size:clamp(20px,4vw,30px);line-height:1.4;font-family:Nunito;font-weight:900}
 .eigBox{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}.eig b{display:block;margin-bottom:2px}.eig textarea{width:100%;min-height:54px}
@@ -71,6 +71,13 @@ body.is-touch #bJump{bottom:auto;top:70px}
 #bView{pointer-events:auto;position:absolute;left:max(12px,env(safe-area-inset-left));top:118px;min-height:40px;padding:6px 14px;font-size:14px;background:#11a9cf;box-shadow:0 4px 0 #0a6d86}
 #wanted{display:none;position:absolute;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));background:#1b1036e6;border:3px solid #3377ff;border-radius:16px;padding:4px 16px 6px;color:#ffc53d;font-size:30px;letter-spacing:4px;text-align:center;animation:blau .5s steps(1) infinite;z-index:5}#wanted small{display:block;font-size:12px;letter-spacing:3px;color:#fff}#wanted i{font-style:normal;color:#ffffff33}@keyframes blau{50%{border-color:#ff2244}}
 
+.stb .mini{padding:4px 10px;font-size:13px}
+.tTop{border:3px solid;border-radius:14px;padding:10px 14px;margin:6px 0;background:#ffffff14}
+.tList{margin:4px 0 0 18px;padding:0}.tList li{margin:3px 0}
+.tWords{display:flex;flex-wrap:wrap;gap:6px}.tWords span{border:2px solid;border-radius:10px;padding:3px 9px;background:#ffffff10}.tWords small{color:#c9bde8}
+.big.satz.lang{font-size:clamp(16px,2.6vw,21px);line-height:1.5;text-align:left}
+#cLv{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 4px}#cLv .lv{padding:6px 14px}
+@media (max-width:640px){.stb{grid-template-columns:90px 1fr 44px}.stb small,.stb .mini{grid-column:1/-1}}
 .lv.on{background:#ff5fa2;box-shadow:0 4px 0 #a8326a;outline:3px solid #fff}
 .waBox{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.wa{display:flex;align-items:center;gap:8px;padding:8px 14px;border:3px solid;border-radius:14px;background:#ffffff14;cursor:pointer;font-size:17px}.wa input{width:20px;height:20px}
 ul.rules{text-align:left;line-height:1.5;padding-left:22px}ul.rules li{margin:8px 0}
@@ -92,7 +99,8 @@ ul.rules{text-align:left;line-height:1.5;padding-left:22px}ul.rules li{margin:8p
 .w{display:inline-block;padding:0 6px;border-radius:9px;cursor:pointer;border:2px solid transparent;font-weight:800}
 .w.sel{background:#2a1b4a;color:#fff}.w.ok{background:var(--ok);color:#10351f}.w.bad{background:var(--bad);color:#fff}.w.miss{border-color:#e0a100;border-style:dashed}.w.hi{background:#ffe08a;outline:3px solid #e0a100}
 .types{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:10px}
-.types button{color:#1b1036;font-size:17px}
+.types button{color:#1b1036;font-size:17px;overflow-wrap:anywhere;hyphens:auto}
+.types.wide{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))}
 .big{font-family:'Lilita One';font-size:clamp(38px,8vw,64px);text-align:center;color:#2a1b4a;background:#f6ecd8;border-radius:16px;padding:12px;margin:14px 0}
 .morph{display:flex;justify-content:center;flex-wrap:wrap;background:#f6ecd8;border-radius:16px;padding:18px 8px;margin:14px 0;color:#2a1b4a;font-family:'Lilita One';font-size:clamp(34px,7vw,56px)}
 .morph .l{padding:0 1px}.morph .g{width:22px;cursor:pointer;position:relative;margin:0 -4px;z-index:1}
@@ -239,6 +247,7 @@ body.artOn #figArt{opacity:1;transform:none}
 <section class="scr" id="sCases"><div class="card wide">
   <div class="row" style="justify-content:space-between"><div><h2 id="cWho">Akte von …</h2><div class="mut" id="cTot">0 Punkte</div></div>
   <div class="row"><button class="cy" id="bBuero">Detektiv-Büro</button><button class="cy" id="bRank">Rangliste</button><button class="sec" id="bSave">Spielstand sichern</button><button class="sec" id="bSwitch">Profil wechseln</button></div></div>
+  <div id="cLv"></div>
   <div class="cases" id="caseGrid"></div>
   <p class="mut small">Tipp: Mit Sternen und mehr Punkten verbesserst du deinen Rang. Jeder Fall kann beliebig oft gespielt werden.</p>
 </div></section>
@@ -282,6 +291,7 @@ body.artOn #figArt{opacity:1;transform:none}
   <div class="stars" id="rStars"></div>
   <table id="rTab"></table>
   <p class="mut small" id="rBest" style="text-align:center"></p>
+  <p class="small" id="rLvTip" style="text-align:center;color:#ffd27a"></p>
   <p class="small" style="text-align:center;margin:10px 0 0"><b>Dein Punkte-Code</b> (für die Lehrperson und zum Weiterspielen auf einem anderen Gerät). Zeig den QR-Code, schreib den Code ab oder mach ein Foto:</p>
   <div class="qr" id="rQr"></div>
   <div class="code big" id="rCode"></div>
@@ -317,7 +327,9 @@ body.artOn #figArt{opacity:1;transform:none}
   <div class="fb" id="waInfo"></div>
   <h3 style="margin:14px 0 6px">Schwierigkeit</h3>
   <div class="row" id="lvBox"><button class="sec lv" data-lv="1">Leicht</button><button class="sec lv" data-lv="2">Mittel</button><button class="sec lv" data-lv="3">Schwer</button></div>
-  <p class="small mut">Leicht: 6 Wörter pro Fall, kleiner Abzug, Tipp bei Fehlern, 2 Verhörsätze, langsamere Polizei. Mittel: 8 Wörter, 3 Sätze. Schwer: 10 Wörter, mehr falsche Spuren, grösserer Abzug, 4 Sätze, schnellere Polizei.</p>
+  <p class="small mut">Leicht: 6 Wörter pro Fall, keine kniffligen Wörter (z. B. «rief», «niemand», «trotzdem»), in den Zusatzakten weniger Antworten zur Auswahl, kleiner Abzug, Tipp bei Fehlern, 2 Verhörsätze, langsamere Polizei. Mittel: 8 Wörter, 3 Sätze. Schwer: 10 Wörter, zusätzliche schwierige Wörter und Sätze, bei den Satzarten ohne Satzzeichen, mehr falsche Spuren, grösserer Abzug, 4 Sätze, schnellere Polizei.</p>
+  <label class="wa" style="border-color:#ff5fa2"><input type="checkbox" id="wahlChk"> Kinder dürfen ihre Stufe selbst wählen</label>
+  <p class="small mut">Dann wählt jedes Kind in seiner Akte leicht, mittel oder schwer. Die eingestellte Stufe gilt als Start. Nach jedem Fall bekommt das Kind einen Tipp, ob es eine Stufe höher oder tiefer probieren soll. In der Rangliste oben siehst du, auf welcher Stufe jedes Kind zuletzt gespielt hat.</p>
   <h3 style="margin:14px 0 6px">Zusatzfunktionen</h3>
   <p class="small mut">Wenn die Kinder sich zu sehr ablenken lassen, schalte hier Teile aus. Die Auswahl steckt ebenfalls im Klassen-Code.</p>
   <div id="exBox" class="waBox"></div>
@@ -342,9 +354,9 @@ body.artOn #figArt{opacity:1;transform:none}
 <script src="three.min.js"></script>
 <script src="grafik-plus.js?v=1"></script>
 <script src="qr.js"></script>
-<script src="daten.js?v=3"></script>
+<script src="daten.js?v=4"></script>
 <script src="lehrer-code.js?v=1"></script>
 <script src="bild-import.js?v=1"></script>
-<script src="spiel.js?v=8"></script>
+<script src="spiel.js?v=9"></script>
 </body>
 </html>

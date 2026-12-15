@@ -13,8 +13,28 @@
 | 5 | Partikeln | 8 Partikeln finden, dann Verhör |
 | 6 | Bosslevel Morpheme | 6 Wörter zerlegen (Vorsilbe, Wortstamm, Nachsilbe, Endung), dann den Silbendieb stellen |
 | 7 | Finale gemischt | bei 10 Spuren die Wortart bestimmen, dann Schlussverhör |
+| Zusatz | Satzglieder | markiertes Satzglied bestimmen |
+| Zusatz | Zeitformen | Zeitform eines Satzes bestimmen |
+| Zusatz | Vier Fälle | Fall des markierten Satzglieds bestimmen |
+| Zusatz | Satzarten | Aussage-, Frage-, Aufforderungs- oder Ausrufesatz (ab Stufe mittel ohne Satzzeichen) |
+| Zusatz | Wörtliche Rede | Begleitsatz vorne, hinten, in der Mitte oder keine wörtliche Rede |
+| Zusatz | Textsorten | Erzählung, Bericht, Beschreibung, Anleitung oder Brief erkennen |
 
 Ein Fall wird freigeschaltet, sobald der vorherige gelöst ist. Punkte: richtige Spur +50 (Serienbonus bis +100), falsche Spur −25, Verhör bis 100 pro Satz, dazu ein Zeitbonus. Sterne nach Genauigkeit.
+
+Zusatzakten sind immer offen.
+
+## Stufen (Differenzierung)
+
+- **Leicht:** weniger Spuren, keine kniffligen Wörter (Liste `knifflig` in `daten.js`), in den Zusatzakten weniger Antworten zur Auswahl (Feld `leicht`), Tipps bei Fehlern.
+- **Mittel:** die normale Detektivarbeit.
+- **Schwer:** mehr Spuren, zusätzliche schwierige Wörter (`woerterSchwer`) und Sätze (Einträge mit `'s'`), Satzarten ohne Satzzeichen.
+
+Die Lehrperson stellt die Stufe für die Klasse ein. Mit «Kinder dürfen ihre Stufe selbst wählen» wählt jedes Kind in seiner Akte selbst und bekommt nach jedem Fall einen Tipp, ob es eine Stufe höher oder tiefer probieren soll. Im Klassen-Code steht das als `-S`.
+
+## Auswertung für die Lehrperson
+
+Aus den Punkte-Codes zeigt die Lehrer-Ansicht: welche Wortart oder Zusatzakte die Klasse am häufigsten falsch hat (mit den Namen der Kinder, die dort Übung brauchen), die Fehlerquote pro Akte, die häufigsten Verwechslungen (z. B. «Adjektive wurden als Partikeln bestimmt») und die Wörter, die am meisten Mühe machen. Ein Knopf erstellt einen Klassen-Code nur für die schwächste Akte, ein anderer übernimmt die schwierigen Wörter als eigene Wörter.
 
 ## Steuerung
 
