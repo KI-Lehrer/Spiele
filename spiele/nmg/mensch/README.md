@@ -24,6 +24,7 @@ Im Nano-Labor warten:
 - Experimente: Herz und Puls, Atmen mit dem Zwerchfell, Muskeln im Arm (je 3 Aufträge und 3 Fragen)
 - Missionen: Weg der Nahrung, Weg der Luft, Der Blutkreislauf (Reihenfolge antippen), Organe sortieren (Organsysteme)
 - Themen (Infokarte und Quiz): Zellen, Gesund bleiben, Abwehr
+- Gelenk-Werkstatt (auch im Steckbrief «Muskeln und Gelenke»): Aufbau eines Gelenks und 6 Gelenkarten (Kugel-, Scharnier-, Sattel-, Dreh-, Ei- und flaches Gelenk), je mit Beispiel am Körper, Beispiel aus dem Alltag (z. B. Joystick, Laptop, Reiter, Bürostuhl, Eierbecher, Schublade) als Animation und einem Selbstversuch, dazu ein Gelenk-Quiz (ohne Stern, zählt nicht im Klassen-Code)
 - Puls-Quiz: 60 Sekunden gemischte Fragen
 
 ## Lehrperson
