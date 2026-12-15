@@ -84,7 +84,7 @@ window.MENSCH_DATEN = (function () {
       bew: '<b>drehen</b> um eine Achse',
       bau: 'Ein Zapfen dreht sich in einem Ring, wie eine Achse in einem Rad.',
       koerper: 'Zwischen den <b>obersten Halswirbeln</b> (Kopf drehen, «Nein» schütteln) und zwischen <b>Elle und Speiche</b> im Unterarm', alltag: 'Ein <b>Bürostuhl</b>, der sich dreht, und eine <b>Türfalle</b>, die man nach unten dreht.',
-      probier: 'Halte den Arm gestreckt und drehe die Handfläche nach oben und nach unten. Elle und Speiche drehen sich umeinander.', bild: ['Kopf von oben', 'Bürostuhl'] },
+      probier: 'Halte den Arm gestreckt und drehe die Handfläche nach oben und nach unten. Elle und Speiche drehen sich umeinander.', bild: ['Hals und Unterarm', 'Bürostuhl'] },
     { id: 'ei', n: 'Eigelenk', icon: '🥚', farbe: '#9ad1ff', kurz: 'Handgelenk',
       bew: 'in <b>zwei Richtungen</b>: beugen und strecken sowie zur Seite kippen, aber <b>nicht drehen</b>',
       bau: 'Ein <b>ovaler</b> (eiförmiger) Gelenkkopf liegt in einer ovalen Pfanne. Weil er nicht rund ist, kann er sich nicht drehen.',

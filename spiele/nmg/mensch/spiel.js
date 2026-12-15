@@ -976,14 +976,61 @@ function gAufbau(g) {
   g.font = '800 17px Nunito, system-ui, sans-serif'; g.fillStyle = '#f7f7f7'; g.textAlign = 'right'; g.fillText('Band', 95, 200);
   g.fillStyle = 'rgba(255,224,138,.7)'; g.beginPath(); g.ellipse(250, 168, 30, 5, 0, 0, Math.PI * 2); g.fill();
 }
+// 3D-Modelle der Gelenkarten (nach den Modellzeichnungen im Dossier): Knochen als Stäbe, Gelenkflächen genau geformt
+const G3 = {};
+function gelModel(id) {
+  if (G3[id]) return G3[id];
+  const mB = new THREE.MeshStandardMaterial({ color: '#efe6d2', roughness: .55 }), mK = new THREE.MeshStandardMaterial({ color: '#8fd3ff', roughness: .35, side: THREE.DoubleSide }), mM = new THREE.MeshStandardMaterial({ color: '#ff8fa3', roughness: .5 });
+  const root = new THREE.Group(), mov = new THREE.Group(); root.add(mov);
+  const rod = (len, y, r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r || .32, r || .32, len, 28), mB); m.position.y = y; return m; };
+  const mark = (y, r) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.12, .9, (r || .32) * 2.08), mM); m.position.y = y; return m; }; // Farbstreifen: so sieht man Drehungen
+  let anim;
+  if (id === 'scharnier') { // Rolle in einer Rinne: nur um eine Achse
+    root.add(rod(2.2, -1.75)); const rin = new THREE.Mesh(new THREE.CylinderGeometry(.78, .78, 1.7, 40, 1, true, Math.PI / 2, Math.PI), mK); rin.rotation.z = Math.PI / 2; rin.rotation.y = 0; root.add(rin);
+    const sock = new THREE.Mesh(new THREE.BoxGeometry(1.7, .5, 1.6), mB); sock.position.y = -.85; root.add(sock);
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(.66, .66, 1.6, 40), mB); roll.rotation.z = Math.PI / 2; mov.add(roll); mov.add(rod(2.2, 1.3)); mov.add(mark(1.2));
+    anim = t => { mov.rotation.x = -(.5 + .5 * Math.sin(t)) * 1.3; };
+  } else if (id === 'kugel') { // Kugel in einer Pfanne: alle Richtungen
+    root.add(rod(2.2, -1.85)); const cup = new THREE.Mesh(new THREE.SphereGeometry(.82, 40, 20, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mK); root.add(cup);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(.84, .5, .7, 40), mB); ring.position.y = -.95; root.add(ring);
+    mov.add(new THREE.Mesh(new THREE.SphereGeometry(.72, 40, 24), mB)); mov.add(rod(2.2, 1.5)); mov.add(mark(1.3));
+    anim = t => { mov.rotation.x = Math.sin(t) * .6; mov.rotation.z = Math.cos(t) * .6; mov.rotation.y = t * .3; };
+  } else if (id === 'ei') { // ovaler Kopf in ovaler Pfanne: zwei Richtungen, kein Drehen
+    root.add(rod(2.2, -1.85)); const cup = new THREE.Mesh(new THREE.SphereGeometry(.82, 40, 20, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mK); cup.scale.set(1.5, .8, .95); root.add(cup);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(.84, .5, .6, 40), mB); ring.scale.set(1.5, 1, .95); ring.position.y = -.85; root.add(ring);
+    const egg = new THREE.Mesh(new THREE.SphereGeometry(.72, 40, 24), mB); egg.scale.set(1.5, .8, .95); mov.add(egg); mov.add(rod(2.2, 1.4)); mov.add(mark(1.3));
+    anim = t => { mov.rotation.x = Math.sin(t) * .45; mov.rotation.z = Math.sin(t * 1.3 + 1) * .3; };
+  } else if (id === 'sattel') { // zwei Sättel quer aufeinander: zwei Richtungen
+    const sad = (top) => { const g = new THREE.BoxGeometry(1.6, 1, 1.6, 24, 2, 24), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if ((top && y > 0) || (!top && y < 0)) p.setY(i, y + .55 * (x * x - z * z) * .5); } g.computeVertexNormals(); return g; };
+    const lo = new THREE.Mesh(sad(true), mB); lo.position.y = -.5; root.add(lo); root.add(rod(2, -1.9));
+    const knor = new THREE.Mesh(new THREE.BoxGeometry(1.62, .06, 1.62, 24, 1, 24), mK); { const p = knor.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, p.getY(i) + .55 * (x * x - z * z) * .5); } knor.geometry.computeVertexNormals(); } knor.position.y = .03; root.add(knor);
+    const up = new THREE.Mesh(sad(false), mB); up.position.y = .56; mov.add(up); mov.add(rod(2, 2)); mov.add(mark(1.6));
+    anim = t => { mov.rotation.z = Math.sin(t) * .28; mov.rotation.x = Math.sin(t * 1.3 + 1) * .28; };
+  } else if (id === 'dreh') { // Zapfen dreht sich in einem Ring
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(.18, 3.8, 1.2), mB); plate.position.set(-1.05, -.3, 0); root.add(plate);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.7, .3, .5), mB); arm.position.set(-.7, .2, 0); root.add(arm);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.5, .16, 16, 40), mK); ring.rotation.x = Math.PI / 2; ring.position.y = .2; root.add(ring);
+    mov.add(rod(4.4, 0, .3)); mov.add(mark(1.3, .3)); mov.add(mark(-1.3, .3));
+    anim = t => { mov.rotation.y = Math.sin(t) * 1.6; };
+  } else { // flaches Gelenk: zwei Platten gleiten aufeinander
+    const lo = new THREE.Mesh(new THREE.BoxGeometry(2, .7, 1.5), mB); lo.position.y = -.4; root.add(lo); const k = new THREE.Mesh(new THREE.BoxGeometry(2, .06, 1.5), mK); root.add(k);
+    const up = new THREE.Mesh(new THREE.BoxGeometry(2, .7, 1.5), mB); up.position.y = .4; mov.add(up); mov.add(mark(.4, .78));
+    anim = t => { mov.position.x = Math.sin(t) * .35; mov.position.z = Math.sin(t * .8 + 1) * .15; };
+  }
+  root.rotation.x = .28; root.rotation.y = -.5;
+  return (G3[id] = { root, anim, dist: id === 'dreh' ? 10 : id === 'gleit' ? 6.8 : 9.6 });
+}
 let GELA = null;
 function gelAnim(cv, id) {
   const my = GELA = { cv, id, t0: performance.now() }, g = cv.getContext('2d'), G = GEL.find(x => x.id === id);
+  const P = previewRenderer(), M = P.fail ? null : gelModel(id);
+  if (M) { P.sc.add(M.root); P.cam.position.set(0, .8, M.dist); P.cam.lookAt(0, 0, 0); }
   const step = now => {
-    if (GELA !== my || !cv.isConnected) return;
+    if (GELA !== my || !cv.isConnected) { if (M) P.sc.remove(M.root); return; }
     const t = (now - my.t0) / 1000 * 1.6; g.clearRect(0, 0, 640, 300);
     g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(320, 20, 2, 260);
-    GDRAW[id](g, t); gTxt(g, '🧍 ' + G.bild[0], 160, 282, 17, GC.ink); gTxt(g, '🏠 ' + G.bild[1], 480, 282, 17, GC.ink);
+    GDRAW[id](g, t);
+    if (M) { M.anim(t * .8); P.r.render(P.sc, P.cam); g.clearRect(0, 0, 319, 268); g.drawImage(P.r.domElement, 25, -2, 270, 270); } gTxt(g, '🦴 Modell: ' + G.bild[0], 160, 282, 17, GC.ink); gTxt(g, '🏠 ' + G.bild[1], 480, 282, 17, GC.ink);
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
