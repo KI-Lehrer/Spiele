@@ -279,5 +279,127 @@ window.MENSCH_DATEN = (function () {
   add('muskeln', 'Welches Gelenk hast du an der Daumenwurzel?', ['Ein Sattelgelenk', 'Ein Kugelgelenk', 'Ein Drehgelenk', 'Gar keines'], 'Das Daumensattelgelenk bewegt sich wie ein Reiter im Sattel: vor, zurück und zur Seite.');
   add('muskeln', 'Was passiert beim Kopfschütteln («Nein»)?', ['Der Kopf dreht sich in einem Drehgelenk am obersten Halswirbel', 'Das Knie dreht sich', 'Der Kiefer klappt auf', 'Die Schulter kreist'], 'Zwischen den beiden obersten Halswirbeln liegt ein Drehgelenk. Es funktioniert wie ein Bürostuhl.', 1);
 
-  return { STATIONEN, THEMEN, F, GELENKE, GELENK_AUFBAU };
+
+  // ===== Erweiterung Dezember 2026: neue Wissensposten (hinten angehängt, eigene Bits im Klassen-Code) =====
+  const THEMEN2 = [
+    { id: 'verletzung', n: 'Verletzungen und Erste Hilfe', icon: '🩹', lv: 'Was tun, wenn etwas passiert?',
+      karte: ['Bei einer <b>Schürfwunde</b> ist die oberste Hautschicht abgerieben. Spüle die Wunde mit <b>sauberem Wasser</b> aus und klebe ein <b>Pflaster</b> darauf. Die Blutplättchen verschliessen die Wunde, es entsteht <b>Schorf</b>. Nicht abkratzen, darunter wächst neue Haut!',
+        'Bei einer <b>Prellung</b> wird Gewebe gequetscht, zum Beispiel bei einem Zusammenstoss. Aus winzigen Adern fliesst Blut ins Gewebe: Es gibt einen <b>blauen Fleck</b>. Bei einer <b>Verstauchung</b> wurde ein Gelenk zu weit gedreht und die <b>Bänder</b> sind überdehnt.',
+        'Bei Prellungen und Verstauchungen hilft die <b>PECH-Regel</b>: <b>P</b>ause machen, <b>E</b>is oder kaltes Tuch (nie direkt auf die Haut), <b>C</b>ompression (sanft einbinden) und <b>H</b>ochlagern.',
+        'Bei einem <b>Knochenbruch</b> schmerzt die Stelle sehr, sie schwillt an oder sieht verbogen aus. Die Stelle <b>nicht bewegen</b> und sofort <b>Hilfe holen</b>. Im Spital wird der Knochen gerichtet und mit einem <b>Gips</b> ruhiggestellt. Nach einigen Wochen ist er wieder zusammengewachsen.',
+        'Nach einem Schlag auf den Kopf mit <b>Kopfweh, Übelkeit oder Schwindel</b> kann es eine <b>Gehirnerschütterung</b> sein: hinlegen, ausruhen und eine erwachsene Person holen. Eine <b>Verbrennung</b> sofort etwa <b>10 Minuten</b> unter kühles, nicht eiskaltes Wasser halten.',
+        'Bei <b>Nasenbluten</b> den Kopf leicht nach <b>vorne</b> beugen, die Nasenflügel zusammendrücken und den Nacken kühlen. Im Notfall: Ruhe bewahren, Erwachsene holen. Die Notrufnummer der Sanität in der Schweiz ist <b>144</b>.'] },
+    { id: 'krankheit', n: 'Krankheiten', icon: '🤒', lv: 'Erkältung, Grippe, Allergie',
+      karte: ['Viele Krankheiten werden von <b>Viren</b> oder <b>Bakterien</b> ausgelöst. Sie springen mit <b>Tröpfchen</b> beim Husten und Niesen, über die <b>Hände</b> oder über verdorbenes Essen von Mensch zu Mensch. Solche Krankheiten sind <b>ansteckend</b>.',
+        'Eine <b>Erkältung</b> mit Schnupfen, Husten und Halsweh kommt von Viren. Sie geht meist nach etwa einer Woche vorbei. Die <b>Grippe</b> ist viel stärker: hohes Fieber, Gliederschmerzen, man mag kaum aufstehen. Gegen Viren helfen <b>keine Antibiotika</b>. Es helfen Ruhe, Schlaf und viel Trinken.',
+        '<b>Fieber</b> ist keine eigene Krankheit, sondern die <b>Abwehr bei der Arbeit</b>. Ab etwa <b>38 °C</b> spricht man von Fieber. Bei <b>Bauchweh und Durchfall</b> (Magen-Darm-Grippe) verliert der Körper viel Wasser. Dann ist Trinken besonders wichtig.',
+        'Eine <b>Allergie</b> ist <b>nicht ansteckend</b>. Die Körperabwehr wehrt sich zu stark gegen etwas Harmloses, zum Beispiel gegen <b>Blütenpollen</b> (Heuschnupfen), Tierhaare oder Nüsse. Manche Krankheiten dauern lange, zum Beispiel <b>Asthma</b> oder <b>Diabetes</b>. Mit der richtigen Behandlung kann man gut damit leben.',
+        'Bei <b>Karies</b> machen Bakterien im Zahnbelag aus <b>Zucker Säure</b>. Die Säure frisst Löcher in den Zahnschmelz. Vorbeugen ist besser als heilen: <b>Hände waschen</b>, <b>Zähne putzen</b>, gesund essen, genug schlafen und sich <b>impfen</b> lassen.'] },
+    { id: 'sinne', n: 'Die Sinne im Detail', icon: '👀', lv: 'Sehen, Hören, Riechen, Schmecken, Tasten',
+      karte: ['Wir haben <b>fünf Sinne</b>: Sehen (Augen), Hören (Ohren), Riechen (Nase), Schmecken (Zunge) und Tasten (Haut). Dazu kommt der <b>Gleichgewichtssinn</b> im Innenohr. Sinnesorgane nehmen <b>Reize</b> auf, zum Beispiel Licht oder Schall. <b>Nerven</b> melden sie dem <b>Gehirn</b>. Erst das Gehirn macht daraus ein Bild, einen Ton oder einen Geschmack.',
+        '<b>Auge:</b> Licht geht durch <b>Hornhaut</b>, <b>Pupille</b> und <b>Linse</b> bis zur <b>Netzhaut</b>. Für Nahes wird die Linse <b>dicker</b>, für Fernes <b>flacher</b>. So bleibt das Bild scharf. Wo der Sehnerv das Auge verlässt, gibt es keine Sehzellen. Das ist der <b>blinde Fleck</b>. Wer kurz- oder weitsichtig ist, sieht mit einer <b>Brille</b> wieder scharf.',
+        '<b>Ohr:</b> Wie laut etwas ist, misst man in <b>Dezibel (dB)</b>. Flüstern hat etwa 30 dB, ein Rockkonzert über 100 dB. Langer Lärm ab etwa 85 dB schadet dem Gehör. Mit <b>zwei Ohren</b> hörst du, aus welcher Richtung ein Geräusch kommt.',
+        '<b>Zunge:</b> Auf der Zunge sitzen Tausende <b>Geschmacksknospen</b>. Sie schmecken <b>süss, sauer, salzig, bitter</b> und <b>umami</b> (herzhaft, wie Fleischbrühe oder Käse). Alles andere, zum Beispiel ob etwas nach Erdbeere oder nach Banane schmeckt, <b>riecht</b> die Nase.',
+        '<b>Haut:</b> In den <b>Fingerspitzen</b> sitzen besonders viele Tastkörperchen. Darum können blinde Menschen die <b>Blindenschrift</b> (Brailleschrift) lesen. <b>Schmerz</b> ist ein Warnsignal. Sinne können sich auch <b>täuschen</b>, zum Beispiel bei optischen Täuschungen.'] },
+    { id: 'verdauung', n: 'Verdauung im Detail', icon: '🥨', lv: 'Nährstoffe und Verdauungssäfte',
+      karte: ['Nahrung enthält <b>Nährstoffe</b>. <b>Kohlenhydrate</b> (Brot, Teigwaren, Reis, Kartoffeln) geben schnell Energie. <b>Fette</b> (Butter, Öl, Nüsse) sind ein Energievorrat. <b>Eiweisse</b> (Fleisch, Fisch, Eier, Milch, Linsen, Tofu) sind Baustoffe für Muskeln und Zellen. Dazu braucht der Körper <b>Vitamine</b>, <b>Mineralstoffe</b>, <b>Wasser</b> und <b>Ballaststoffe</b>.',
+        'Verdauen heisst <b>zerkleinern und zerlegen</b>. Zähne und Magen zerkleinern die Nahrung. <b>Verdauungssäfte</b> zerlegen die Nährstoffe in winzige Bausteine. Sie enthalten <b>Enzyme</b>, die wie kleine Scheren arbeiten. Nur so kleine Bausteine passen durch die Darmwand ins Blut.',
+        '<b>Mund:</b> Der <b>Speichel</b> macht den Bissen rutschig und beginnt schon, Stärke zu zerlegen. Kaust du ein Stück Brot lange, schmeckt es darum süss. <b>Speiseröhre:</b> Muskelwellen schieben den Bissen nach unten, sogar im Kopfstand.',
+        '<b>Magen:</b> Der Magensaft enthält <b>Salzsäure</b>. Sie tötet Keime ab. Der Magen knetet den Speisebrei etwa <b>2 bis 4 Stunden</b> und beginnt, Eiweiss zu zerlegen. Eine Schleimschicht schützt die Magenwand vor der eigenen Säure.',
+        '<b>Dünndarm:</b> Die <b>Galle</b> aus der Leber zerteilt das Fett in kleine Tröpfchen. Der Saft der <b>Bauchspeicheldrüse</b> zerlegt alle Nährstoffe fertig. Über die Darmzotten gehen die Bausteine ins Blut. <b>Dickdarm:</b> Er holt das Wasser zurück. <b>Ballaststoffe</b> aus Vollkorn, Gemüse und Früchten halten den Darm in Schwung.'] }
+  ];
+
+  // Gelenk-Paare: Beispiele am Körper je Gelenkart (für die Zuordnung Körper ↔ Alltagsgegenstand)
+  const GELENK_KOERPER = {
+    kugel: ['Schulter', 'Hüfte'], scharnier: ['Ellbogen', 'Knie', 'Fingergelenk'], sattel: ['Daumenwurzel'],
+    dreh: ['Kopf drehen (oberste Halswirbel)', 'Unterarm drehen (Elle und Speiche)'], ei: ['Handgelenk'], gleit: ['Handwurzel', 'Fusswurzel']
+  };
+  // Symbole für Alltagsgegenstände der Gelenk-Werkstatt
+  const ALLTAG_ICON = { Joystick: '🕹️', Anhängerkupplung: '🚙', 'Kamera-Stativ': '📷', Laptop: '💻', 'Türe': '🚪', 'Wäscheklammer': '🧷', Reiter: '🏇', Velofahrer: '🚴', Kartoffelchip: '🥔', 'Bürostuhl': '🪑', 'Türfalle': '🔑', Schraubdeckel: '🫙', Eierbecher: '🥚', Autospiegel: '🚗', Schreibtischlampe: '💡', Schublade: '🗄️', 'Schiebetüre': '↔️', Spielkarten: '🃏' };
+
+  // Nano-Notfall: f = Fall, d = [richtige Diagnose, Erklärung], h = [richtige Hilfe, falsch, falsch], w = Erklärung zur Hilfe
+  const NOTFAELLE = [
+    { icon: '🛴', f: 'Lia fällt mit dem Trottinett aufs Knie. Die Haut ist aufgeschürft und blutet ein wenig.', d: 'Schürfwunde',
+      h: ['Mit sauberem Wasser ausspülen und ein Pflaster daraufkleben', 'Erde darauf streuen, damit es aufhört zu bluten', 'Den Schorf später immer wieder abkratzen'], w: 'Sauberes Wasser spült Schmutz und Keime weg. Das Pflaster schützt, bis sich Schorf gebildet hat.' },
+    { icon: '⚽', f: 'Tim knickt beim Fussball mit dem Fuss um. Der Knöchel schwillt an und schmerzt, er kann aber noch vorsichtig auftreten.', d: 'Verstauchung',
+      h: ['PECH-Regel: Pause, kühlen, sanft einbinden, hochlagern', 'Sofort weiterspielen, damit es nicht steif wird', 'Den Fuss in heisses Wasser stellen'], w: 'Pause, Eis, Compression und Hochlagern bremsen die Schwellung. Hört der Schmerz nicht auf, zum Arzt.' },
+    { icon: '🧗', f: 'Mira stürzt vom Klettergerüst. Ihr Unterarm sieht verbogen aus und schmerzt sehr stark.', d: 'Knochenbruch',
+      h: ['Den Arm nicht bewegen und sofort eine erwachsene Person holen', 'Den Arm selber wieder gerade ziehen', 'Ein Pflaster darauf kleben und weiterspielen'], w: 'Ein gebrochener Knochen muss ruhig bleiben. Erwachsene holen Hilfe, im Notfall über die Nummer 144.' },
+    { icon: '🤕', f: 'Noah prallt beim Spielen mit dem Kopf gegen einen Kollegen. Danach hat er Kopfweh, ihm ist übel und schwindlig.', d: 'Gehirnerschütterung',
+      h: ['Hinlegen, ausruhen und einer erwachsenen Person Bescheid sagen', 'Schnell herumrennen, damit der Schwindel weggeht', 'Am Bildschirm gamen zur Ablenkung'], w: 'Das Gehirn braucht Ruhe. Eine erwachsene Person entscheidet, ob ein Arzt nachschauen muss.' },
+    { icon: '🔥', f: 'Ella berührt aus Versehen das heisse Backblech. Ihre Finger sind rot und brennen.', d: 'Verbrennung',
+      h: ['Sofort etwa 10 Minuten unter kühles Wasser halten', 'Butter darauf streichen', 'Eiswürfel direkt auf die Haut drücken'], w: 'Kühles, nicht eiskaltes Wasser nimmt die Hitze aus der Haut. Butter und Eis schaden der Haut.' },
+    { icon: '👃', f: 'Luca hat plötzlich Nasenbluten.', d: 'Nasenbluten',
+      h: ['Kopf leicht nach vorne, Nasenflügel zusammendrücken, Nacken kühlen', 'Kopf weit nach hinten legen', 'Kräftig die Nase schnäuzen'], w: 'Nach vorne gebeugt läuft das Blut nicht in den Hals. Das Zusammendrücken verschliesst die Ader.' },
+    { icon: '🤧', f: 'Sara hat Schnupfen, Husten und leichtes Halsweh. Fieber hat sie keines.', d: 'Erkältung',
+      h: ['Viel trinken, ausruhen und in den Ellbogen niesen', 'Antibiotika nehmen, die töten die Viren', 'Allen die Hand geben, damit sie es nicht bekommen'], w: 'Eine Erkältung kommt von Viren. Antibiotika helfen nur gegen Bakterien. Der Körper heilt sie selbst.' },
+    { icon: '🌡️', f: 'Jonas hat 39,5 °C Fieber und Gliederschmerzen. Er mag kaum aufstehen.', d: 'Grippe',
+      h: ['Im Bett bleiben, viel trinken, bei Bedarf zum Arzt', 'Trotzdem ins Training gehen', 'Möglichst wenig trinken'], w: 'Bei hohem Fieber braucht der Körper Ruhe und viel Flüssigkeit. Wird es schlimmer, hilft der Arzt.' },
+    { icon: '🌼', f: 'Im Frühling niest Lea ständig. Ihre Augen jucken und tränen. Fieber hat sie nicht, und es kommt jedes Jahr wieder.', d: 'Allergie (Heuschnupfen)',
+      h: ['Pollen meiden, abends Haare waschen, Medikament vom Arzt', 'Zu Hause bleiben, damit sie niemanden ansteckt', 'Möglichst viel Blumen pflücken, damit sie sich gewöhnt'], w: 'Heuschnupfen ist eine Allergie gegen Blütenpollen. Sie ist nicht ansteckend.' },
+    { icon: '🚽', f: 'Ben hat Bauchweh und Durchfall. Sein Bruder hatte es gestern auch.', d: 'Magen-Darm-Grippe',
+      h: ['Viel Wasser oder Tee trinken und oft Hände waschen', 'Möglichst nichts trinken', 'Viel Schokolade essen'], w: 'Bei Durchfall verliert der Körper viel Wasser. Händewaschen schützt die anderen vor Ansteckung.' },
+    { icon: '☀️', f: 'Nach dem Ausflug ist Aarons Rücken rot, heiss und brennt.', d: 'Sonnenbrand',
+      h: ['In den Schatten, kühlen und eine kühlende Lotion auftragen', 'Gleich nochmals an die Sonne liegen', 'Die Haut kräftig rubbeln'], w: 'Die Haut wurde von der Sonne verbrannt. Das nächste Mal schützen Schatten, Kleider, Hut und Sonnencreme.' },
+    { icon: '🦷', f: 'Mias Zahn tut weh, wenn sie etwas Süsses isst. Auf dem Zahn sieht sie einen braunen Fleck.', d: 'Karies',
+      h: ['Zum Zahnarzt gehen und gut Zähne putzen', 'Mehr Süssigkeiten essen', 'Nur noch auf der anderen Seite kauen und abwarten'], w: 'Bakterien machen aus Zucker Säure. Der Zahnarzt entfernt die Karies und füllt das Loch.' }
+  ];
+
+  // Was passiert wo? (Verdauung im Detail): [Vorgang, Organ]
+  const VERDAU_ORTE = { mund: ['Mund', '👄'], speise: ['Speiseröhre', '⬇️'], magen: ['Magen', '🍽️'], duenn: ['Dünndarm', '🌀'], dick: ['Dickdarm', '💧'], leber: ['Leber', '🟤'] };
+  const VERDAU_ITEMS = [
+    ['Zähne zerkleinern die Nahrung', 'mund'], ['Speichel macht den Bissen rutschig', 'mund'], ['Speichel beginnt, Stärke zu zerlegen', 'mund'],
+    ['Muskelwellen schieben den Bissen nach unten', 'speise'], ['Der Bissen rutscht etwa 25 cm hinunter', 'speise'],
+    ['Salzsäure tötet Keime ab', 'magen'], ['Der Speisebrei wird 2 bis 4 Stunden geknetet', 'magen'], ['Eiweiss wird zum ersten Mal zerlegt', 'magen'],
+    ['Nährstoffe gehen durch die Zotten ins Blut', 'duenn'], ['Galle zerteilt das Fett in Tröpfchen', 'duenn'], ['Saft der Bauchspeicheldrüse zerlegt die Nährstoffe', 'duenn'],
+    ['Dem Rest wird Wasser entzogen', 'dick'], ['Billionen Darmbakterien helfen mit', 'dick'],
+    ['Galle wird gebildet', 'leber'], ['Giftstoffe im Blut werden abgebaut', 'leber'], ['Zucker wird als Vorrat gespeichert', 'leber']
+  ];
+
+  // Verletzungen und Erste Hilfe
+  add('verletzung', 'Was entsteht, wenn eine Schürfwunde heilt?', ['Schorf', 'Ein blauer Fleck', 'Eine Blase', 'Ein Muttermal'], 'Blutplättchen verschliessen die Wunde. Daraus wird Schorf, darunter wächst neue Haut.');
+  add('verletzung', 'Woher kommt die blaue Farbe bei einem blauen Fleck?', ['Blut aus winzigen Adern ist ins Gewebe geflossen', 'Die Haut ist erfroren', 'Farbe aus den Kleidern', 'Der Knochen ist blau geworden'], 'Bei einer Prellung reissen feine Äderchen. Das Blut im Gewebe schimmert blau, später grün und gelb.');
+  add('verletzung', 'Wofür steht das E in der PECH-Regel?', ['Eis (kühlen)', 'Essen', 'Einschlafen', 'Einreiben mit Salbe'], 'PECH heisst Pause, Eis, Compression und Hochlagern.');
+  add('verletzung', 'Was ist bei einer Verstauchung verletzt?', ['Die Bänder am Gelenk', 'Der Magen', 'Die Zähne', 'Die Haare'], 'Das Gelenk wurde zu weit gedreht und die Bänder sind überdehnt.');
+  add('verletzung', 'Was machst du bei Nasenbluten?', ['Kopf nach vorne beugen und die Nasenflügel zusammendrücken', 'Kopf weit nach hinten legen', 'Kräftig schnäuzen', 'Herumrennen'], 'Nach vorne gebeugt fliesst kein Blut in den Hals. Das Zusammendrücken stoppt die Blutung.');
+  add('verletzung', 'Wie lange soll man eine kleine Verbrennung kühlen?', ['Etwa 10 Minuten mit kühlem Wasser', 'Eine Sekunde', 'Gar nicht', 'Mit Eis eine Stunde direkt auf der Haut'], 'Etwa 10 Minuten unter kühlem, nicht eiskaltem Wasser. Eis direkt auf der Haut schadet.');
+  add('verletzung', 'Welche Nummer wählst du in der Schweiz für die Sanität (Ambulanz)?', ['144', '117', '118', '1818'], '144 ist die Sanität, 117 die Polizei, 118 die Feuerwehr.');
+  add('verletzung', 'Was hilft einem gebrochenen Knochen beim Heilen?', ['Ein Gips, der ihn ruhig hält', 'Viel Bewegung am ersten Tag', 'Ein Pflaster', 'Kräftig massieren'], 'Der Gips hält die Bruchstücke ruhig. So können sie in einigen Wochen zusammenwachsen.');
+  add('verletzung', 'Woran kannst du eine Gehirnerschütterung erkennen?', ['Kopfweh, Übelkeit und Schwindel nach einem Schlag auf den Kopf', 'Juckende Augen im Frühling', 'Ein brauner Fleck auf dem Zahn', 'Kalte Füsse'], 'Nach einem Schlag auf den Kopf sind Kopfweh, Übelkeit und Schwindel Warnzeichen. Dann braucht es Ruhe und eine erwachsene Person.');
+  add('verletzung', 'Welche Nummer erreicht das Tox Info Suisse bei einer Vergiftung?', ['145', '144', '117', '118'], 'Unter 145 hilft Tox Info Suisse rund um die Uhr, zum Beispiel wenn ein Kind etwas Giftiges verschluckt hat.', 1);
+  // Krankheiten
+  add('krankheit', 'Wie verbreiten sich Erkältungsviren?', ['Mit Tröpfchen beim Husten und Niesen und über die Hände', 'Über das Sonnenlicht', 'Durch das Lesen von Büchern', 'Nur über das Wasser im See'], 'Viren reisen in winzigen Tröpfchen und über die Hände. Darum: Hände waschen und in den Ellbogen niesen.');
+  add('krankheit', 'Helfen Antibiotika gegen eine Erkältung?', ['Nein, Antibiotika wirken nur gegen Bakterien', 'Ja, immer', 'Ja, aber nur am Abend', 'Nur, wenn man sie mit Milch trinkt'], 'Erkältungen kommen von Viren. Antibiotika wirken nur gegen Bakterien.');
+  add('krankheit', 'Ab welcher Temperatur spricht man ungefähr von Fieber?', ['Ab etwa 38 °C', 'Ab 30 °C', 'Ab 36 °C', 'Ab 45 °C'], 'Normal sind etwa 36,5 bis 37,5 °C. Ab etwa 38 °C hat man Fieber.');
+  add('krankheit', 'Warum ist Fieber nützlich?', ['Viele Erreger vermehren sich bei Wärme schlechter', 'Es macht die Knochen härter', 'Es färbt das Blut', 'Es ist gar nicht nützlich'], 'Fieber ist die Abwehr bei der Arbeit. Bei Wärme vermehren sich viele Erreger schlechter.');
+  add('krankheit', 'Ist eine Allergie ansteckend?', ['Nein, die Abwehr reagiert zu stark auf etwas Harmloses', 'Ja, durch Händeschütteln', 'Ja, durch Niesen', 'Nur im Winter'], 'Bei einer Allergie wehrt sich die Körperabwehr gegen Harmloses wie Pollen. Anstecken kann man niemanden.');
+  add('krankheit', 'Was ist beim Durchfall besonders wichtig?', ['Viel trinken', 'Möglichst wenig trinken', 'Viel Süsses essen', 'Rennen gehen'], 'Bei Durchfall verliert der Körper viel Wasser. Wasser und Tee helfen.');
+  add('krankheit', 'Wie entsteht Karies?', ['Bakterien machen aus Zucker Säure, die den Zahn angreift', 'Durch zu viel Wasser', 'Durch kaltes Wetter', 'Durch zu viel Zähneputzen'], 'Bakterien im Zahnbelag verwandeln Zucker in Säure. Zähneputzen entfernt den Belag.');
+  add('krankheit', 'Wie unterscheidet sich die Grippe von einer Erkältung?', ['Die Grippe macht hohes Fieber und Gliederschmerzen', 'Die Grippe ist immer harmloser', 'Die Grippe macht nur Schnupfen', 'Es gibt keinen Unterschied'], 'Die echte Grippe kommt plötzlich mit hohem Fieber und Gliederschmerzen. Eine Erkältung ist meist milder.');
+  add('krankheit', 'Was ist Heuschnupfen?', ['Eine Allergie gegen Blütenpollen', 'Eine Krankheit vom Heuessen', 'Ein Knochenbruch', 'Eine Erkältung im Winter'], 'Beim Heuschnupfen reagiert die Abwehr auf Blütenpollen: niesen, juckende Augen, laufende Nase.');
+  add('krankheit', 'Was bewirkt eine Impfung?', ['Die Abwehr übt mit harmlosen Teilen eines Erregers', 'Sie macht sofort krank', 'Sie ersetzt das Händewaschen für immer', 'Sie macht die Knochen stärker'], 'Bei einer Impfung lernt die Körperabwehr den Erreger kennen, ohne dass man richtig krank wird.', 1);
+  // Sinne im Detail
+  add('sinne', 'Wo werden die Reize der Sinnesorgane zu einem Bild oder Ton?', ['Im Gehirn', 'Im Magen', 'Im Herzen', 'In der Haut'], 'Sinnesorgane nehmen Reize auf. Nerven melden sie dem Gehirn, das daraus Bilder und Töne macht.');
+  add('sinne', 'Was macht die Augenlinse, wenn du etwas Nahes anschaust?', ['Sie wird dicker', 'Sie wird flacher', 'Sie wird dunkel', 'Sie fällt heraus'], 'Für Nahes wird die Linse dicker und bricht das Licht stärker. So bleibt das Bild scharf.');
+  add('sinne', 'Was ist der blinde Fleck?', ['Die Stelle, wo der Sehnerv das Auge verlässt und keine Sehzellen sind', 'Ein Fleck auf der Brille', 'Die schwarze Pupille', 'Eine Krankheit der Haut'], 'Wo der Sehnerv austritt, gibt es keine Sehzellen. Das Gehirn füllt die Lücke einfach auf.');
+  add('sinne', 'In welcher Einheit misst man, wie laut etwas ist?', ['Dezibel (dB)', 'Grad (°C)', 'Kilogramm (kg)', 'Meter (m)'], 'Lautstärke misst man in Dezibel. Flüstern hat etwa 30 dB, ein Konzert über 100 dB.');
+  add('sinne', 'Welche Geschmäcker kann die Zunge unterscheiden?', ['Süss, sauer, salzig, bitter und umami', 'Nur süss und sauer', 'Erdbeere, Banane und Apfel', 'Heiss und kalt'], 'Die Zunge schmeckt fünf Grundgeschmäcker. Ob etwas nach Erdbeere schmeckt, riecht die Nase.');
+  add('sinne', 'Warum hörst du, aus welcher Richtung ein Geräusch kommt?', ['Weil du zwei Ohren hast', 'Weil die Ohrmuschel leuchtet', 'Weil das Auge mithört', 'Das kann man gar nicht hören'], 'Der Schall kommt beim näheren Ohr etwas früher und lauter an. Das Gehirn berechnet daraus die Richtung.');
+  add('sinne', 'Womit lesen blinde Menschen die Brailleschrift?', ['Mit den Fingerspitzen', 'Mit der Nase', 'Mit den Ohren', 'Mit den Zehen'], 'In den Fingerspitzen sitzen besonders viele Tastkörperchen. Sie spüren die kleinen Punkte.');
+  add('sinne', 'Wo sitzt der Gleichgewichtssinn?', ['Im Innenohr', 'In der Zunge', 'Im Knie', 'In der Nase'], 'Im Innenohr gibt es Bogengänge mit Flüssigkeit. Sie melden, wie der Kopf sich bewegt.');
+  add('sinne', 'Was hilft, wenn jemand in der Ferne unscharf sieht (kurzsichtig ist)?', ['Eine Brille oder Kontaktlinsen', 'Mehr Salz essen', 'Die Augen fest reiben', 'Lauter Musik hören'], 'Brillengläser brechen das Licht so, dass das Bild wieder genau auf der Netzhaut scharf wird.');
+  add('sinne', 'Ab etwa wie vielen Dezibel schadet langer Lärm dem Gehör?', ['Ab etwa 85 dB', 'Ab 5 dB', 'Ab 20 dB', 'Erst ab 1000 dB'], 'Ab etwa 85 dB (lauter Strassenverkehr) schadet langer Lärm. Darum Gehörschutz oder leiser stellen.', 1);
+  // Verdauung im Detail
+  add('verdauung', 'Welcher Nährstoff gibt schnell Energie?', ['Kohlenhydrate (z. B. Brot, Teigwaren)', 'Wasser', 'Ballaststoffe', 'Salz'], 'Kohlenhydrate aus Brot, Teigwaren, Reis oder Kartoffeln liefern schnell Energie.');
+  add('verdauung', 'Wofür braucht der Körper Eiweiss?', ['Als Baustoff für Muskeln und Zellen', 'Nur damit es gut schmeckt', 'Zum Färben der Haare', 'Für gar nichts'], 'Eiweiss aus Fleisch, Fisch, Eiern, Milch oder Linsen ist der wichtigste Baustoff des Körpers.');
+  add('verdauung', 'Warum schmeckt Brot süss, wenn du es lange kaust?', ['Der Speichel zerlegt Stärke in Zucker', 'Im Brot ist versteckte Schokolade', 'Die Zähne werden süss', 'Die Zunge wird müde'], 'Schon im Mund zerlegt der Speichel die Stärke in Zucker.');
+  add('verdauung', 'Was macht die Salzsäure im Magen?', ['Sie tötet Keime ab', 'Sie macht das Essen salzig', 'Sie färbt den Magen rot', 'Sie kühlt das Essen'], 'Die Magensäure tötet viele Keime im Essen ab und hilft, Eiweiss zu zerlegen.');
+  add('verdauung', 'Was macht die Galle?', ['Sie zerteilt Fett in kleine Tröpfchen', 'Sie bildet Zähne', 'Sie pumpt Blut', 'Sie macht Speichel'], 'Die Galle aus der Leber zerteilt Fett wie Spülmittel das Öl in der Pfanne.');
+  add('verdauung', 'Was sind Enzyme in den Verdauungssäften?', ['Kleine Helfer, die Nährstoffe wie Scheren zerlegen', 'Kleine Steine im Magen', 'Bakterien im Mund', 'Teile der Zähne'], 'Enzyme zerlegen die grossen Nährstoffe in winzige Bausteine, die ins Blut passen.');
+  add('verdauung', 'Wie lange bleibt der Speisebrei etwa im Magen?', ['2 bis 4 Stunden', '2 Sekunden', '2 Wochen', '1 Jahr'], 'Der Magen knetet den Brei etwa 2 bis 4 Stunden, fettes Essen länger.');
+  add('verdauung', 'Wozu sind Ballaststoffe gut?', ['Sie halten den Darm in Schwung', 'Sie geben am meisten Energie', 'Sie machen Muskeln', 'Sie färben die Haut'], 'Ballaststoffe aus Vollkorn, Gemüse und Früchten werden kaum verdaut, halten aber den Darm in Schwung.');
+  add('verdauung', 'Welches Organ liefert Saft mit Enzymen für alle Nährstoffe in den Dünndarm?', ['Die Bauchspeicheldrüse', 'Die Lunge', 'Die Niere', 'Das Herz'], 'Die Bauchspeicheldrüse liegt hinter dem Magen. Ihr Saft zerlegt Kohlenhydrate, Fette und Eiweiss.', 1);
+  add('verdauung', 'Funktioniert Schlucken auch im Kopfstand?', ['Ja, Muskelwellen schieben den Bissen', 'Nein, nie', 'Nur mit Wasser', 'Nur bei Erwachsenen'], 'Die Speiseröhre schiebt den Bissen mit Muskelwellen weiter. Darum geht es auch im Kopfstand (aber bitte nur zum Ausprobieren mit Wasser und mit Aufsicht).');
+
+  return { STATIONEN, THEMEN, F, GELENKE, GELENK_AUFBAU, THEMEN2, GELENK_KOERPER, ALLTAG_ICON, NOTFAELLE, VERDAU_ORTE, VERDAU_ITEMS };
 })();
