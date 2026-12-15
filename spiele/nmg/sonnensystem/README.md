@@ -10,9 +10,11 @@ In der Raumstation warten:
 - Missionen: Planeten-Parade (Reihenfolge ab Sonne), Riesen und Zwerge (nach Grösse), Drei Familien (Gesteinsplanet, Gasriese oder Eisriese)
 - Labor: Tag und Nacht (Erde drehen), Mondphasen (Mond auf der Bahn verschieben), Jahreszeiten (Erde um die Sonne bewegen, Tageslänge beobachten), je 3 Aufträge und 3 Fragen
 - Forscherposten (Infokarte und Quiz): Leben im All, Finsternisse und Gezeiten, Raumfahrt, Lichtjahre und Galaxie
-- Kometen-Quiz: 60 Sekunden gemischte Fragen
+- Mission «Monde und Zwergplaneten»: 8 Monde und Zwergplaneten zuordnen (zu welchem Planeten, Asteroidengürtel oder hinter Neptun), danach 4 Fragen
+- Bilder-Quiz: 8 Fragen mit Bildern (Planeten erkennen, Planetenfamilie, Platz ab Sonne, Mondphase, Sonnen- oder Mondfinsternis, Grösse im Vergleich zur Erde), Stern ab 6 richtigen
+- Kometen-Quiz: 60 Sekunden gemischte Fragen, auch mit Bildern
 
-Im All fliegen ausserdem die ISS, Starlink und wichtige Raumsonden (Parker, Webb, Rosetta, Juno, JUICE, Europa Clipper, Cassini, New Horizons, Voyager 1 und 2). Sie haben eine Infokarte, aber kein Quiz und zählen nicht für Sterne. Die Planeten drehen sich um die eigene Achse (Venus, Uranus und Pluto rückwärts), auch im Bild des Steckbriefs.
+Im All fliegen ausserdem die ISS, Starlink und wichtige Raumsonden (Parker, Webb, Rosetta, Juno, JUICE, Europa Clipper, Cassini, New Horizons, Voyager 1 und 2). Sie haben eine Infokarte, aber kein Quiz und zählen nicht für Sterne. Ebenso kreisen 12 Monde (Phobos, Deimos, Io, Europa, Ganymed, Kallisto, Titan, Enceladus, Titania, Miranda, Triton, Charon) um ihre Planeten, dazu die Zwergplaneten Ceres, Haumea, Makemake und Eris, je mit Infokarte. Die Planeten drehen sich um die eigene Achse (Venus, Uranus und Pluto rückwärts), auch im Bild des Steckbriefs.
 
 Grössen und Abstände sind stark verkleinert. Das Spiel sagt das den Kindern.
 
@@ -23,6 +25,7 @@ Die Inhalte folgen dem Forscherheft «Unser Sonnensystem» (Level 1 bis 5), dem 
 ## Lehrperson
 
 - «Für die Lehrperson» (mit Zahlencode geschützt): Himmelskörper, Labor, Missionen und Forscherposten freigeben, Expertenfragen ein- oder ausschalten. Daraus entstehen Link, QR-Code und Klassen-Code (`SO-…`).
+- Klassen-Code: Monde und Bilder-Quiz sind Bits 21 und 22 (Flag M). Ältere Codes ohne M geben beides frei, alte Punkte-Codes bleiben gültig.
 - Kinder zeigen im Menü ihren Punkte-Code (`SP1.…`). In der Klassenübersicht einfügen oder scannen: bestes Quiz je Himmelskörper, Missionen, Labor und Forscherposten, Sterne, Kometen-Rekord und Themen mit den meisten Fehlern.
 - Kein Server, alles bleibt im Browser.
 
