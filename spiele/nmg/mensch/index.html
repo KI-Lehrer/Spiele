@@ -144,6 +144,7 @@ table.t th{color:var(--sun);font-weight:900;position:sticky;top:0;background:#0b
 .chips button i{width:24px;height:24px;border-radius:50%;display:inline-block;flex:none}
 .chips button.done{opacity:.35;pointer-events:none}
 .chips button.shake{animation:sh .35s}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pair .col{gap:8px}.pair button{min-height:46px;text-align:left;overflow-wrap:anywhere;hyphens:auto}.pair button.sel{outline:4px solid var(--sun)}.pair button.shake{animation:sh .35s}.pair button:disabled{opacity:1;cursor:default}.slots.sm span{font-size:14px}
 @keyframes sh{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 .slots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:52px;background:rgba(255,255,255,.05);border-radius:16px;padding:8px;margin:6px 0}
 .slots span{display:flex;gap:6px;align-items:center;background:#163d5a;border-radius:12px;padding:5px 10px;font:600 16px Fredoka,sans-serif}
@@ -226,9 +227,9 @@ table.t th{color:var(--sun);font-weight:900;position:sticky;top:0;background:#0b
 <script src="qr.js"></script>
 <script src="lehrer-code.js?v=1"></script>
 <script src="bild-import.js?v=1"></script>
-<script src="daten.js?v=4"></script>
+<script src="daten.js?v=5"></script>
 <script src="zugang.js?v=1"></script>
 <script>Zugang.an({ knopfVor: '#bTeach' });</script>
-<script src="spiel.js?v=17"></script>
+<script src="spiel.js?v=18"></script>
 </body>
 </html>

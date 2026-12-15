@@ -26,10 +26,10 @@ addEventListener('touchstart', () => { if (!COARSE) setTouch(true); }, { capture
 { const jb = document.getElementById('joyb'); if (jb) new MutationObserver(() => document.body.classList.toggle('joyOn', jb.style.display === 'block')).observe(jb, { attributes: true, attributeFilter: ['style'] }); }
 
 /* =================== Inhalte =================== */
-const D = window.MENSCH_DATEN, K = D.STATIONEN, FR = D.F, THEMEN = D.THEMEN;
+const D = window.MENSCH_DATEN, K = D.STATIONEN, FR = D.F, THEMEN = D.THEMEN, THEMEN2 = D.THEMEN2 || [];
 const KB = {}; K.forEach((k, i) => { k.i = i; KB[k.id] = k; });
 FR.forEach((q, i) => { q.i = i; });
-const TB = {}; THEMEN.forEach(t => { TB[t.id] = t; });
+const TB = {}; THEMEN.concat(THEMEN2).forEach(t => { TB[t.id] = t; });
 const LABS = [{ id: 'puls', n: 'Herz und Puls', icon: '💓' }, { id: 'atmung', n: 'Atmen mit dem Zwerchfell', icon: '🌬️' }, { id: 'arm', n: 'Muskeln im Arm', icon: '💪' }];
 const MISS = [
   { id: 'nahrung', n: 'Weg der Nahrung', icon: '🍎', t: 'Vom Mund bis zum Ausgang', start: '🍎 Essen', seq: ['Mund', 'Speiseröhre', 'Magen', 'Dünndarm', 'Dickdarm', 'Enddarm und After'], c: ['#ffe7d6', '#e98a6b', '#f4a259', '#f7b7a3', '#d98c7a', '#a86a5a'],
@@ -43,8 +43,21 @@ const MISS = [
     end: 'Die <b>rechte Herzhälfte</b> pumpt das Blut zur <b>Lunge</b>. Dort holt es Sauerstoff. Die <b>linke Herzhälfte</b> pumpt es durch die <b>Hauptschlagader</b> (Aorta) zu allen <b>Körperzellen</b>. Dann beginnt die Runde von vorn. Eine Runde dauert etwa eine Minute.' },
   { id: 'systeme', n: 'Organe sortieren', icon: '🧺', t: 'Welches Organsystem?' }
 ];
-const EXTRA = LABS.concat(MISS, THEMEN); // Bits 15 bis 24 im Klassen-Code
-const NB = K.length, ALL = (1 << (NB + EXTRA.length)) - 1;
+// Erweiterung (Dezember 2026): nur hinten anhängen, sonst verschieben sich die Bits alter Codes
+const LABS2 = [{ id: 'auge', n: 'Das Auge stellt scharf', icon: '👁️' }, { id: 'reaktion', n: 'Reaktion: Sinne und Nerven', icon: '⚡' }];
+const MISS2 = [
+  { id: 'gelpaar', n: 'Gelenk-Paare', icon: '🔗', t: 'Körper ↔ Alltagsgegenstand' },
+  { id: 'notfall', n: 'Nano-Notfall', icon: '🚑', t: 'Verletzungen und Krankheiten erkennen' },
+  { id: 'verdau', n: 'Was passiert wo?', icon: '🧭', t: 'Verdauung im Detail' }
+];
+const LABS_A = LABS.concat(LABS2), MISS_A = MISS.concat(MISS2), THEMEN_A = THEMEN.concat(THEMEN2);
+const EXTRA = LABS.concat(MISS, THEMEN, LABS2, MISS2, THEMEN2); // Bits 15 bis 24 (alt) und 25 bis 33 (neu) im Klassen-Code
+const NB = K.length, NBIT = NB + EXTRA.length, ALL = 2 ** NBIT - 1, OLDBITS = 25;
+// Bits ohne 32-Bit-Grenze (die Maske hat mehr als 31 Bits)
+const hasBit = (m, b) => Math.floor(m / 2 ** b) % 2 === 1;
+const NEWMASK = (() => { let m = 0; for (let b = OLDBITS; b < NBIT; b++) m += 2 ** b; return m; })();
+// Alte Klassen-Codes (ME-…) kennen die neuen Inhalte nicht: diese sind dann offen
+const upCls = c => (!c || c.v === 2) ? c : { mask: c.mask % 2 ** OLDBITS + NEWMASK, fl: c.fl || '', v: 2 };
 const ORDER = ['herz', 'blut', 'lunge', 'mund', 'magen', 'darm', 'leber', 'nieren', 'gehirn', 'auge', 'ohr', 'nase', 'haut', 'skelett', 'muskeln'];
 const GRUPPEN = [['k', 'Herz, Blut und Atmung'], ['v', 'Verdauung und Ausscheidung'], ['n', 'Nerven und Sinne'], ['b', 'Bewegung']];
 const CAPS = [{ n: 'Türkis', c: '#3fe0c5', at: 0 }, { n: 'Sonne', c: '#ffd166', at: 2 }, { n: 'Koralle', c: '#ff6b6b', at: 4 }, { n: 'Himmel', c: '#6cb8ff', at: 7 }, { n: 'Lila', c: '#c77dff', at: 11 }, { n: 'Gold', c: '#e0a800', at: 16 }]; // Farben werden mit Sternen freigespielt
@@ -53,17 +66,19 @@ const U = 1.5; // Massstab: Körper-Einheiten → Welt
 
 /* =================== Speicher =================== */
 const KEY = 'mensch_v1', TKEY = 'mensch_lehrer_v1';
-const DEF = { mask: ALL, fl: '' };
+const DEF = { mask: ALL, fl: '', v: 2 };
 const fresh = () => ({ name: '', cap: 0, b: {}, q: {}, m: {}, rec: 0, intro: false, cls: null, ton: true });
 let store = fresh();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') store = Object.assign(store, s); } catch (e) { }
 let teach = { mask: DEF.mask, fl: DEF.fl, codes: {} };
 try { const s = JSON.parse(localStorage.getItem(TKEY) || 'null'); if (s && s.codes) teach = Object.assign(teach, s); } catch (e) { }
+if (store.cls && store.cls.v !== 2) store.cls = upCls(store.cls);
+if (teach.v !== 2) { teach.mask = upCls({ mask: teach.mask, fl: teach.fl }).mask; teach.v = 2; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { } };
 const saveT = () => { try { localStorage.setItem(TKEY, JSON.stringify(teach)); } catch (e) { } };
 const cls = () => store.cls || DEF;
 const bitOf = id => KB[id] ? KB[id].i : NB + EXTRA.findIndex(x => x.id === id);
-const on = id => !!(cls().mask & (1 << bitOf(id)));
+const on = id => hasBit(cls().mask, bitOf(id));
 const expert = () => cls().fl.includes('E');
 const B = id => store.b[id];
 const passed = id => !!(B(id) && B(id).best >= PASS);
@@ -88,13 +103,15 @@ const sBeat = () => { tone(70, .12, 'sine', .12); tone(60, .14, 'sine', .1, .16)
 
 /* =================== Codes =================== */
 function chk(s) { let h = 11; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 2003; return (h % 36).toString(36); }
-// Klassen-Code: ME-<Freigabe-Maske base36>-<E oder 0>-<Prüfzeichen>. E = Expertenfragen
-function makeCls(mask, fl) { const p = mask.toString(36) + '-' + (String(fl || '').includes('E') ? 'E' : '0'); return ('ME-' + p + '-' + chk(p.toUpperCase())).toUpperCase(); }
+// Klassen-Code: ME2-<Freigabe-Maske base36>-<E oder 0>-<Prüfzeichen>. E = Expertenfragen.
+// Alte Codes ME-… (vor Dezember 2026) gelten weiter: die neuen Inhalte sind dann offen.
+function makeCls(mask, fl) { const p = mask.toString(36) + '-' + (String(fl || '').includes('E') ? 'E' : '0'); return ('ME2-' + p + '-' + chk(p.toUpperCase())).toUpperCase(); }
 function readCls(code) {
-  const m = String(code || '').trim().toUpperCase().replace(/\s+/g, '').match(/^ME-([0-9A-Z]+)-([E0])-([0-9A-Z])$/);
-  if (!m) return null; const p = m[1] + '-' + m[2]; if (chk(p) !== m[3].toLowerCase()) return null;
-  const mask = parseInt(m[1], 36); if (!mask || mask > ALL) return null;
-  return { mask, fl: m[2] === 'E' ? 'E' : '' };
+  const m = String(code || '').trim().toUpperCase().replace(/\s+/g, '').match(/^ME(2?)-([0-9A-Z]+)-([E0])-([0-9A-Z])$/);
+  if (!m) return null; const p = m[2] + '-' + m[3]; if (chk(p) !== m[4].toLowerCase()) return null;
+  const mask = parseInt(m[2], 36), fl = m[3] === 'E' ? 'E' : '';
+  if (m[1]) { if (!mask || mask > ALL) return null; return { mask, fl, v: 2 }; }
+  if (!mask || mask >= 2 ** OLDBITS) return null; return upCls({ mask, fl });
 }
 const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
@@ -105,7 +122,7 @@ function weakBodies() {
 // Punkte-Code des Kindes: MK1.<Daten>.<Prüfzeichen>, Daten = Name~Bestwert je Station (- oder 0–5)~Labor/Missionen/Posten (Bits)~Puls-Quiz-Rekord~schwierige Themen
 function myCode() {
   const bs = K.map(k => B(k.id) ? String(clamp(B(k.id).best || 0, 0, 5)) : '-').join('');
-  let mb = 0; EXTRA.forEach((x, i) => { if (doneX(x.id)) mb |= 1 << i; });
+  let mb = 0; EXTRA.forEach((x, i) => { if (doneX(x.id)) mb += 2 ** i; });
   const d = [store.name || '?', bs, mb.toString(36), store.rec || 0, weakBodies().join(',')].join('~'), p = b64e(d);
   return 'MK1.' + p + '.' + chk(p);
 }
@@ -685,7 +702,7 @@ function intro() {
 function helpGame() {
   chain('Nano', '🤖', [
     '<b>Erforschen:</b> Fliege zu einem Organ. Lies den Steckbrief und löse das Quiz. 4 von 5 richtig gibt einen ⭐. Alles, was du liest, steht danach im <b>📒 Forscherheft</b>.',
-    '<b>Nano-Labor:</b> Dort warten Missionen (Wege durch den Körper ordnen), Experimente zu Puls, Atmung und Muskeln und drei Wissensposten. Jede geschaffte Aufgabe gibt einen ⭐.',
+    '<b>Nano-Labor:</b> Dort warten Missionen (Wege durch den Körper ordnen, Gelenk-Paare finden, Notfälle lösen, Verdauung), Experimente zu Puls, Atmung, Muskeln, Auge und Reaktion und Wissensposten, zum Beispiel zu Verletzungen und Krankheiten. Jede geschaffte Aufgabe gibt einen ⭐.',
     '<b>Karte:</b> Mit 🗺️ bringt dich der Autopilot direkt zu einem Organ.',
     '<b>Farben im Körper:</b> Rot sind die Arterien, sie führen das Blut vom Herzen weg. Blau sind die Venen, sie führen es zurück. Helle Wellen zeigen, wohin das Blut fliesst. Gelb leuchten die Nerven. In Wirklichkeit ist Blut immer rot!' + (MOD ? '<br><b>Echte Formen:</b> Die Organe und Knochen stammen aus Messungen eines echten Menschen (Datenbank BodyParts3D).' : '')
   ]);
@@ -770,7 +787,7 @@ function startQuiz(o) {
 }
 function blitzPool() {
   const ids = K.filter(k => on(k.id) && B(k.id)).map(k => k.id); const use = ids.length >= 2 ? ids : K.filter(k => on(k.id)).map(k => k.id);
-  const th = THEMEN.filter(t => on(t.id) && doneX(t.id)).map(t => t.id);
+  const th = THEMEN_A.filter(t => on(t.id) && doneX(t.id)).map(t => t.id);
   return FR.filter(q => (use.includes(q.b) || th.includes(q.b) || q.b === 'all') && (!q.e || expert()));
 }
 function headText() {
@@ -859,7 +876,7 @@ function doneExtra(id, why) { if (doneX(id)) return false; store.m[id] = 1; save
 function openLabor() {
   sClick(); W.skipLab = false;
   const xs = (list, kind, sub) => list.filter(x => on(x.id)).map(x => `<button data-x="${x.id}" data-kind="${kind}"><span class="n">${x.icon} ${x.n}</span><span class="sm">${doneX(x.id) ? '⭐ geschafft' : sub(x)}</span></button>`).join('');
-  const m = xs(MISS, 'm', x => x.t), l = xs(LABS, 'l', () => 'Experiment'), th = xs(THEMEN, 't', x => x.lv);
+  const m = xs(MISS_A, 'm', x => x.t), l = xs(LABS_A, 'l', () => 'Experiment'), th = xs(THEMEN_A, 't', x => x.lv);
   let h = `<button class="sec x">✕</button><h2>🔬 Nano-Labor</h2><p class="mut sm">Hier planst du deine Forschung. Jede geschaffte Aufgabe gibt einen ⭐.</p>`;
   if (m) h += `<div class="unitH">🎯 Missionen</div><div class="grid">${m}</div>`;
   if (l) h += `<div class="unitH">🧪 Experimente</div><div class="grid">${l}</div>`;
@@ -1141,7 +1158,7 @@ function openGelenke(sel, from) {
     <div class="unitH">Weitere Gelenkarten</div>`;
   }
   h += `<div class="grid">${GEL.map(x => `<button data-g="${x.id}" class="${x.id === sel ? 'cur' : ''}"><span class="n">${x.icon} ${x.n}</span><span class="sm">${x.kurz}</span></button>`).join('')}</div>
-  <div class="btns"><button id="gQuiz">🧠 Gelenk-Quiz</button>${G ? '<button class="sec" id="gHome">🔧 Aufbau eines Gelenks</button>' : ''}<button class="sec" id="gBack">${from === 'steck' ? 'Zurück zum Steckbrief' : 'Zum Labor'}</button></div>`;
+  <div class="btns"><button id="gQuiz">🧠 Gelenk-Quiz</button>${on('gelpaar') ? '<button class="te" id="gPaar">🔗 Gelenk-Paare</button>' : ''}${G ? '<button class="sec" id="gHome">🔧 Aufbau eines Gelenks</button>' : ''}<button class="sec" id="gBack">${from === 'steck' ? 'Zurück zum Steckbrief' : 'Zum Labor'}</button></div>`;
   panel(h);
   if (G) {
     const go = () => { if ($('#gCv')) gelAnim($('#gCv'), G.id); };
@@ -1152,6 +1169,7 @@ function openGelenke(sel, from) {
   $('#pCard').querySelectorAll('[data-g]').forEach(b => b.onclick = () => openGelenke(b.dataset.g, from));
   if ($('#gHome')) $('#gHome').onclick = () => openGelenke(null, from);
   $('#gBack').onclick = () => { sClick(); GELA = null; if (from === 'steck') { closePanel(); openSteck('muskeln'); } else openLabor(); };
+  if ($('#gPaar')) $('#gPaar').onclick = () => { sClick(); GELA = null; openGelPaar(); };
   $('#gQuiz').onclick = () => {
     sClick(); GELA = null; showScr('panel', false);
     startQuiz({ mode: 'thema', id: 'gelenke', qs: pickQs(bodyPool('gelenke'), QN), title: '🧠 🦴 Gelenk-Quiz', done: ok => nano(`<b>${ok} von ${QN}</b> richtig. ${ok >= PASS ? 'Du kennst dich mit Gelenken aus! 🦴' : 'Schau dir die Gelenkarten nochmals an.'}`, [['Zur Gelenk-Werkstatt', () => openGelenke(null, from)], ['Weiterfliegen', null, 'sec']]) });
@@ -1162,6 +1180,9 @@ function openGelenke(sel, from) {
 const dot = c => `<i style="background:radial-gradient(circle at 35% 35%,#fff8 0,${c} 45%,#0006 100%)"></i>`;
 function openMission(id) {
   if (id === 'systeme') return openSysteme();
+  if (id === 'gelpaar') return openGelPaar();
+  if (id === 'notfall') return openNotfall();
+  if (id === 'verdau') return openVerdau();
   const M = MISS.find(x => x.id === id), seq = M.seq, st = { step: 0, err: 0 };
   const chips = shuffle(seq.map((n, i) => i));
   panel(`<button class="sec x">✕</button><h2>${M.icon} ${M.n}</h2><p>${M.intro}</p>
@@ -1214,6 +1235,122 @@ function openSysteme() {
     if (ok) doneExtra('systeme', `Mission «${M.n}» geschafft!`); else { $('#fFb').className = 'fb bad'; $('#fFb').textContent = `${err} Fehler. Für den Stern dürfen es höchstens 2 sein.`; }
     if ($('#fAgain')) $('#fAgain').onclick = () => { sClick(); openSysteme(); };
     $('#fBack').onclick = () => openLabor();
+  }
+}
+
+/* =================== Neue Missionen (Dezember 2026) =================== */
+// Gelenk-Paare: Körperstelle und Alltagsgegenstand mit der gleichen Gelenkart verbinden
+function openGelPaar() {
+  const M = MISS2.find(x => x.id === 'gelpaar'), GK = D.GELENK_KOERPER || {}, AI = D.ALLTAG_ICON || {};
+  const pools = GEL.map(g => ({ g, body: shuffle((GK[g.id] || [g.bild[0]]).slice()), obj: shuffle([g.bild[1]].concat((g.mehr || []).map(m => m[0]))) }));
+  const RUNDEN = 2, st = { r: 0, err: 0, sel: null, left: 0 };
+  panel(`<button class="sec x">✕</button><h2>${M.icon} ${M.n}</h2><p>Welche Körperstelle bewegt sich gleich wie welcher Gegenstand? Tippe links eine Körperstelle an und dann rechts den passenden Gegenstand.</p>
+  <div class="sm mut" id="gpR"></div><div class="pair"><div><div class="unitH">🧍 Am Körper</div><div class="col" id="gpL"></div></div><div><div class="unitH">🏠 Im Alltag</div><div class="col" id="gpO"></div></div></div>
+  <div class="fb" id="gpFb"></div><div class="col" id="gpDone"></div><div id="gpEnd"></div>`);
+  function runde() {
+    const items = pools.map(p => ({ g: p.g, b: p.body[st.r % p.body.length], o: p.obj[st.r % p.obj.length] }));
+    st.left = items.length; st.sel = null;
+    $('#gpR').textContent = `Runde ${st.r + 1} von ${RUNDEN}`;
+    $('#gpL').innerHTML = shuffle(items.slice()).map(it => `<button class="sec" data-gb="${it.g.id}">${esc(it.b)}</button>`).join('');
+    $('#gpO').innerHTML = shuffle(items.slice()).map(it => `<button class="sec" data-go="${it.g.id}" data-name="${esc(it.o)}">${AI[it.o] || '🏠'} ${esc(it.o)}</button>`).join('');
+    const all = $('#pCard').querySelectorAll('[data-gb],[data-go]');
+    all.forEach(b => b.onclick = () => {
+      if (b.disabled) return; sClick();
+      if (!st.sel || (st.sel.dataset.gb !== undefined) === (b.dataset.gb !== undefined)) { if (st.sel) st.sel.classList.remove('sel'); st.sel = b; b.classList.add('sel'); return; }
+      const a = st.sel, bb = a.dataset.gb !== undefined ? a : b, oo = a === bb ? b : a; a.classList.remove('sel'); st.sel = null;
+      if (bb.dataset.gb === oo.dataset.go) {
+        const G = GEL.find(g => g.id === bb.dataset.gb); sOk();
+        [bb, oo].forEach(x => { x.disabled = true; x.classList.remove('sec'); x.style.background = G.farbe; x.style.color = '#0a1a28'; });
+        $('#gpFb').className = 'fb ok'; $('#gpFb').textContent = `${praise()} Beides ist ein ${G.n}.`;
+        $('#gpDone').insertAdjacentHTML('afterbegin', `<div class="helpbox" style="margin:0">${G.icon} <b>${esc(bb.textContent)} ↔ ${esc(oo.dataset.name)}</b>: ${G.n}, bewegt sich ${G.bew}.</div>`);
+        if (--st.left === 0) { st.r++; if (st.r < RUNDEN) setTimeout(() => { if ($('#gpL')) { $('#gpDone').innerHTML = ''; runde(); } }, 1200); else finish(); }
+      } else {
+        sBad(); st.err++; [bb, oo].forEach(x => { x.classList.remove('shake'); void x.offsetWidth; x.classList.add('shake'); });
+        const G = GEL.find(g => g.id === bb.dataset.gb);
+        $('#gpFb').className = 'fb bad'; $('#gpFb').innerHTML = `Passt nicht. ${esc(bb.textContent)} ist ein <b>${G.n}</b>: Es bewegt sich ${G.bew}.`;
+      }
+    });
+  }
+  function finish() {
+    const ok = st.err <= 3;
+    $('#gpFb').className = 'fb ' + (ok ? 'ok' : 'bad');
+    $('#gpFb').textContent = ok ? `Alle Paare gefunden${st.err ? ` mit ${st.err} Fehler${st.err > 1 ? 'n' : ''}` : ' ohne Fehler'}!` : `Fertig, aber mit ${st.err} Fehlern. Für den Stern dürfen es höchstens 3 sein.`;
+    $('#gpEnd').innerHTML = `<div class="btns">${ok ? '' : '<button id="gpAgain">Nochmals</button>'}<button class="sec" id="gpGel">🦴 Gelenk-Werkstatt</button><button class="sec" id="gpBack">Zum Labor</button></div>`;
+    if (ok) doneExtra('gelpaar', `Mission «${M.n}» geschafft!`);
+    if ($('#gpAgain')) $('#gpAgain').onclick = () => { sClick(); openGelPaar(); };
+    $('#gpGel').onclick = () => openGelenke(null, 'labor');
+    $('#gpBack').onclick = () => openLabor();
+  }
+  runde();
+}
+// Nano-Notfall: Was ist passiert? Was hilft?
+function openNotfall() {
+  const M = MISS2.find(x => x.id === 'notfall'), NF = D.NOTFAELLE || [], N = 6;
+  const cases = shuffle(NF.slice()).slice(0, N), st = { i: 0, step: 0, err: 0 };
+  panel(`<button class="sec x">✕</button><h2>${M.icon} ${M.n}</h2><p class="sm">Nano hat Notrufe aus der Schule empfangen. Lies jeden Fall genau: Was ist wohl passiert und was hilft?</p>
+  <div class="prog" id="nfProg"></div><div id="nfArea"></div><div class="fb" id="nfFb"></div><div id="nfHelp"></div><div class="btns" id="nfBtns"></div>`);
+  const prog = () => { $('#nfProg').innerHTML = cases.map((_, j) => `<i class="${j < st.i ? 'on' : j === st.i ? 'cur' : ''}"></i>`).join(''); };
+  function show() {
+    const c = cases[st.i]; prog(); $('#nfFb').textContent = ''; $('#nfHelp').innerHTML = ''; $('#nfBtns').innerHTML = '';
+    let opts, q;
+    if (st.step === 0) { const other = shuffle(NF.filter(x => x.d !== c.d).map(x => x.d)).slice(0, 2); opts = shuffle([c.d].concat(other).map(t => ({ t, ok: t === c.d }))); q = '🩺 Was ist wohl passiert?'; }
+    else { opts = shuffle(c.h.map((t, j) => ({ t, ok: j === 0 }))); q = `🩹 ${c.d}: Was hilft jetzt?`; }
+    $('#nfArea').innerHTML = `<div class="helpbox" style="font-size:19px"><span style="font-size:30px">${c.icon}</span> ${esc(c.f)}</div><div class="qq">${q}</div><div class="mc">${opts.map((o, j) => `<button data-j="${j}">${esc(o.t)}</button>`).join('')}</div>`;
+    let tries = 0;
+    $('#nfArea').querySelectorAll('[data-j]').forEach(b => b.onclick = () => {
+      const o = opts[+b.dataset.j]; if (b.disabled) return;
+      if (o.ok) {
+        sOk(); b.classList.add('ok'); $('#nfArea').querySelectorAll('[data-j]').forEach(x => { x.disabled = !x.classList.contains('ok'); });
+        $('#nfFb').className = 'fb ok'; $('#nfFb').textContent = tries ? 'Jetzt stimmt es!' : praise();
+        if (st.step === 1) $('#nfHelp').innerHTML = `<div class="helpbox">${esc(c.w)}</div>`;
+        const last = st.step === 1 && st.i === cases.length - 1, b2 = el('button', null, last ? 'Fertig' : 'Weiter');
+        b2.onclick = () => { sClick(); if (st.step === 0) st.step = 1; else { st.step = 0; st.i++; } if (st.i >= cases.length) finish(); else show(); };
+        $('#nfBtns').appendChild(b2);
+      } else {
+        sBad(); b.classList.add('bad'); b.disabled = true; tries++; st.err++;
+        $('#nfFb').className = 'fb bad'; $('#nfFb').textContent = st.step === 0 ? 'Lies den Fall nochmals genau. Was passt zu den Zeichen?' : 'Das hilft nicht. Versuch es nochmals!';
+      }
+    });
+  }
+  function finish() {
+    const ok = st.err <= 3; prog(); $('#nfProg').innerHTML = cases.map(() => '<i class="on"></i>').join('');
+    $('#nfArea').innerHTML = `<div class="helpbox">🚨 <b>Im Notfall:</b> Ruhe bewahren, eine erwachsene Person holen und die verletzte Person nicht allein lassen. Notrufnummern in der Schweiz: <b>144</b> Sanität, <b>117</b> Polizei, <b>118</b> Feuerwehr, <b>145</b> Vergiftungen (Tox Info Suisse).</div>`;
+    $('#nfHelp').innerHTML = '';
+    $('#nfFb').className = 'fb ' + (ok ? 'ok' : 'bad');
+    $('#nfFb').textContent = ok ? `Alle ${cases.length} Notfälle gelöst${st.err ? ` mit ${st.err} Fehler${st.err > 1 ? 'n' : ''}` : ' ohne Fehler'}!` : `Fertig, aber mit ${st.err} Fehlern. Für den Stern dürfen es höchstens 3 sein.`;
+    $('#nfBtns').innerHTML = `${ok ? '' : '<button id="nfAgain">Nochmals</button>'}<button class="sec" id="nfInfo">🩹 Wissensposten lesen</button><button class="sec" id="nfBack">Zum Labor</button>`;
+    if (ok) doneExtra('notfall', `Mission «${M.n}» geschafft!`);
+    if ($('#nfAgain')) $('#nfAgain').onclick = () => { sClick(); openNotfall(); };
+    $('#nfInfo').onclick = () => openThema(on('verletzung') ? 'verletzung' : 'krankheit');
+    $('#nfBack').onclick = () => openLabor();
+  }
+  show();
+}
+// Was passiert wo? Vorgänge der Verdauung dem richtigen Organ zuordnen
+function openVerdau() {
+  const M = MISS2.find(x => x.id === 'verdau'), O = D.VERDAU_ORTE || {}, q = shuffle((D.VERDAU_ITEMS || []).slice()).slice(0, 10); let i = 0, err = 0;
+  const draw = () => {
+    if (i >= q.length) return finish();
+    $('#vdArea').innerHTML = `<div class="chips"><button style="font-size:20px;pointer-events:none">${esc(q[i][0])}</button></div><div class="row" style="justify-content:center">${Object.entries(O).map(([k, f]) => `<button class="sec" data-v="${k}">${f[1]} ${f[0]}</button>`).join('')}</div>`;
+    $('#vdArea').querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+      const [t, right] = q[i], ok = b.dataset.v === right;
+      if (ok) { sOk(); $('#vdFb').className = 'fb ok'; $('#vdFb').textContent = `${praise()} ${O[right][0]}.`; }
+      else { sBad(); err++; $('#vdFb').className = 'fb bad'; $('#vdFb').textContent = `«${t}» passiert in: ${O[right][0]}.`; }
+      $('#vd' + right).insertAdjacentHTML('beforeend', `<span>${esc(t)}</span>`);
+      i++; draw();
+    });
+  };
+  panel(`<button class="sec x">✕</button><h2>${M.icon} ${M.n}</h2><p>Auf dem Weg durch den Körper passiert mit dem Essen viel. Wo geschieht das? Tippe das richtige Organ an.</p>
+  <div id="vdArea"></div><div class="fb" id="vdFb"></div>
+  <div class="row" style="align-items:flex-start">${Object.entries(O).map(([k, f]) => `<div style="flex:1;min-width:140px"><div class="unitH">${f[1]} ${f[0]}</div><div class="slots sm" id="vd${k}"></div></div>`).join('')}</div><div id="vdEnd"></div>`);
+  draw();
+  function finish() {
+    const ok = err <= 2;
+    $('#vdArea').innerHTML = '<div class="helpbox">Im <b>Mund</b> wird zerkleinert, im <b>Magen</b> geknetet und desinfiziert. Im <b>Dünndarm</b> zerlegen Galle und Verdauungssäfte die Nährstoffe fertig, sie gehen ins Blut. Der <b>Dickdarm</b> holt das Wasser zurück. Die <b>Leber</b> bildet Galle und verarbeitet die Nährstoffe aus dem Blut.</div>';
+    $('#vdEnd').innerHTML = `<div class="btns">${ok ? '' : '<button id="vdAgain">Nochmals</button>'}<button class="sec" id="vdBack">Zum Labor</button></div>`;
+    if (ok) doneExtra('verdau', `Mission «${M.n}» geschafft!`); else { $('#vdFb').className = 'fb bad'; $('#vdFb').textContent = `${err} Fehler. Für den Stern dürfen es höchstens 2 sein.`; }
+    if ($('#vdAgain')) $('#vdAgain').onclick = () => { sClick(); openVerdau(); };
+    $('#vdBack').onclick = () => openLabor();
   }
 }
 
@@ -1339,9 +1476,91 @@ const LABDEF = {
     ]
   }
 };
+// ===== Neue Experimente (Dezember 2026) =====
+const eyeWant = s => s.near ? .85 : .2, eyeSharp = s => Math.abs(s.k - eyeWant(s)) < .12;
+LABDEF.auge = {
+  start: { l: .5, near: false, k: .5 }, anim: false,
+  intro: 'Hier siehst du ein Auge im Schnitt von der Seite. Mit den Reglern stellst du das <b>Licht</b> und die Dicke der <b>Linse</b> ein. Die gelben Linien zeigen, wie das Licht ins Auge fällt.',
+  draw(g, s) {
+    labBg(g); const cx = 440, cy = 170, R = 125, pup = 8 + (1 - s.l) * 34, lx = 352, lrx = 8 + s.k * 22, ret = cx + R - 8;
+    // Licht
+    g.fillStyle = `rgba(255,220,120,${s.l * .18})`; g.fillRect(0, 0, LW, 330); txt(g, s.l > .6 ? '☀️' : s.l < .3 ? '🌙' : '⛅', 30, 36, '#fff', 30);
+    // Gegenstand
+    const ox = s.near ? 200 : 70, oh = s.near ? 34 : 22; txt(g, s.near ? '📖' : '🌲', ox, cy - oh, '#fff', s.near ? 40 : 30, 'center'); txt(g, s.near ? 'nah' : 'fern', ox, cy + 26, '#b9d4e6', 16, 'center');
+    // Augapfel
+    g.fillStyle = '#f4f0ea'; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill(); g.fillStyle = '#0d2236'; g.beginPath(); g.arc(cx, cy, R - 10, 0, TAU); g.fill();
+    g.strokeStyle = '#e8384f'; g.lineWidth = 7; g.beginPath(); g.arc(cx, cy, R - 14, -1.1, 1.1); g.stroke(); txt(g, 'Netzhaut', cx + R + 8, cy - 70, '#ff8a9a', 16);
+    g.strokeStyle = '#ffd166'; g.lineWidth = 10; g.beginPath(); g.moveTo(cx + R - 6, cy + 6); g.lineTo(cx + R + 60, cy + 34); g.stroke(); txt(g, 'Sehnerv', cx + R + 20, cy + 62, '#ffd166', 16);
+    g.strokeStyle = 'rgba(160,220,255,.8)'; g.lineWidth = 5; g.beginPath(); g.arc(cx - 40, cy, R - 20, Math.PI - .75, Math.PI + .75); g.stroke(); txt(g, 'Hornhaut', 300, cy + 96, '#a0dcff', 16, 'right');
+    // Iris und Pupille
+    g.fillStyle = '#4f8fd0'; g.fillRect(lx - 22, cy - 82, 10, 82 - pup); g.fillRect(lx - 22, cy + pup, 10, 82 - pup); txt(g, 'Iris', lx - 17, cy - 96, '#7fb6ea', 16, 'center');
+    txt(g, `Pupille ${Math.round(pup / 42 * 8)} mm`, 300, cy + 118, '#f2fbff', 16, 'right');
+    // Linse
+    g.fillStyle = 'rgba(200,235,255,.85)'; g.beginPath(); g.ellipse(lx, cy, lrx, 56, 0, 0, TAU); g.fill(); txt(g, 'Linse', lx + 14, cy - 66, '#cfeaff', 16, 'left');
+    // Lichtstrahlen von der Spitze des Gegenstands
+    const sy = cy - oh, fx = Math.max(lx + 40, ret - (s.k - eyeWant(s)) * 520), fy = cy + oh * .7;
+    g.strokeStyle = `rgba(255,209,102,${.35 + s.l * .6})`; g.lineWidth = 2.5;
+    for (const dy of [-pup * .8, 0, pup * .8]) { const py = cy + dy; g.beginPath(); g.moveTo(ox + 14, sy); g.lineTo(lx, py); const t = (ret - lx) / Math.max(20, fx - lx); g.lineTo(ret, py + (fy - py) * t); g.stroke(); }
+    if (fx < ret - 4) { g.fillStyle = '#ffd166'; g.beginPath(); g.arc(fx, fy, 4, 0, TAU); g.fill(); }
+    const sharp = eyeSharp(s); txt(g, sharp ? '✔ Bild scharf' : '✖ Bild unscharf', 600, 30, sharp ? '#7be08f' : '#ff8a9a', 22, 'center');
+    // Regler
+    const slider = (y, v, a, b, lab, c1, c2) => { g.fillStyle = 'rgba(255,255,255,.12)'; rr(g, 160, y - 7, 480, 14, 7); g.fill(); const gr = g.createLinearGradient(160, 0, 640, 0); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; rr(g, 160, y - 7, 480 * v, 14, 7); g.fill(); g.fillStyle = '#ffd166'; g.beginPath(); g.arc(160 + 480 * v, y, 15, 0, TAU); g.fill(); txt(g, lab, 20, y, '#f2fbff', 18); txt(g, a, 160, y + 24, '#b9d4e6', 14); txt(g, b, 640, y + 24, '#b9d4e6', 14, 'right'); };
+    slider(352, s.l, 'dunkel', 'hell', '💡 Licht', '#24496a', '#ffd166'); slider(405, s.k, 'flach', 'dick', '🔍 Linse', '#6cb8ff', '#3fe0c5');
+  },
+  drag(s, x, y) { if (y < 320) return; const v = clamp((x - 160) / 480, 0, 1); if (y < 380) s.l = v; else s.k = v; },
+  btns: [['🌲 Fern', s => { s.near = false; }], ['📖 Nah', s => { s.near = true; }], ['➖ Linse flacher', s => { s.k = clamp(s.k - .1, 0, 1); }], ['➕ Linse dicker', s => { s.k = clamp(s.k + .1, 0, 1); }]],
+  info(s) { const p = s.l < .3 ? 'Es ist dunkel: Die <b>Pupille ist gross</b>, damit viel Licht hineinkommt.' : s.l > .7 ? 'Es ist hell: Die <b>Pupille ist klein</b> und schützt die Netzhaut vor zu viel Licht.' : 'Mittleres Licht: Die Pupille ist mittelgross.'; return p + ' ' + (eyeSharp(s) ? `Die Linse passt: Das Bild ist <b>scharf</b> auf der Netzhaut (und steht auf dem Kopf).` : s.k > eyeWant(s) ? 'Die Linse ist zu <b>dick</b>: Die Strahlen treffen sich schon vor der Netzhaut.' : 'Die Linse ist zu <b>flach</b>: Die Strahlen treffen sich erst hinter der Netzhaut.'); },
+  tasks: [
+    { t: 'Es wird Nacht. Stelle das <b>Licht ganz dunkel</b> und schau, was die Pupille macht.', ok: s => s.l < .15, hint: () => 'Ziehe den Licht-Regler ganz nach links.' },
+    { t: 'Jetzt scheint die Sonne grell. Stelle das <b>Licht ganz hell</b>.', ok: s => s.l > .85, hint: () => 'Ziehe den Licht-Regler ganz nach rechts.' },
+    { t: 'Du liest ein Buch nah vor den Augen. Tippe auf <b>📖 Nah</b> und stelle die <b>Linse</b> so ein, dass das Bild <b>scharf</b> ist.', ok: s => s.near && eyeSharp(s), hint: s => !s.near ? 'Tippe zuerst auf 📖 Nah.' : s.k < eyeWant(s) ? 'Noch unscharf. Mach die Linse dicker.' : 'Noch unscharf. Mach die Linse etwas flacher.' }
+  ],
+  qs: () => [
+    { q: 'Was macht die Pupille im Dunkeln?', a: ['Sie wird gross, damit mehr Licht hineinkommt', 'Sie wird klein', 'Sie schliesst sich ganz', 'Sie wird rot'], w: 'Im Dunkeln öffnet die Iris die Pupille weit. So gelangt mehr Licht auf die Netzhaut.' },
+    { q: 'Wie verändert sich die Linse, wenn du etwas Nahes anschaust?', a: ['Sie wird dicker', 'Sie wird flacher', 'Sie wird kleiner und dunkel', 'Gar nicht'], w: 'Ein kleiner Muskel lässt die Linse dicker werden. Sie bricht das Licht dann stärker.' },
+    { q: 'Wie steht das Bild auf der Netzhaut?', a: ['Auf dem Kopf, das Gehirn dreht es um', 'Genau richtig herum', 'Seitlich gekippt', 'Es gibt kein Bild'], w: 'Die Linse dreht das Bild um. Das Gehirn zeigt es uns trotzdem richtig herum.' }
+  ]
+};
+LABDEF.reaktion = {
+  start: { ph: 'idle', n: 0, best: 0, last: 0, go: 0, shown: 0, sig: 0 }, anim: true,
+  intro: 'Wie schnell reagierst du? Tippe auf das Feld, um zu starten. Sobald es <b>grün</b> wird, tippst du so schnell wie möglich nochmals. Dein Signal macht dabei einen weiten Weg durch den Körper.',
+  tap(s) {
+    const now = performance.now();
+    if (s.ph === 'wait') { s.ph = 'early'; sBad(); return; }
+    if (s.ph === 'go') { s.last = Math.round(now - s.shown); s.n++; s.best = s.best ? Math.min(s.best, s.last) : s.last; s.ph = 'res'; s.sig = now; sOk(); return; }
+    s.ph = 'wait'; s.go = now + 1500 + Math.random() * 2500;
+  },
+  draw(g, s) {
+    const now = performance.now(); if (s.ph === 'wait' && now >= s.go) { s.ph = 'go'; s.shown = now; }
+    labBg(g);
+    const col = { idle: '#1d4a6a', wait: '#8a3328', go: '#1f8a4a', res: '#1d4a6a', early: '#8a6a12' }[s.ph];
+    g.fillStyle = col; rr(g, 20, 20, 400, 400, 26); g.fill();
+    const big = { idle: 'Tippe hier zum Start', wait: 'Warte auf Grün …', go: 'JETZT tippen!', res: `${s.last} ms`, early: 'Zu früh! 😅' }[s.ph];
+    txt(g, big, 220, 190, '#fff', s.ph === 'res' ? 56 : 30, 'center');
+    if (s.ph === 'res' || s.ph === 'early') txt(g, 'Tippe für den nächsten Versuch', 220, 250, '#d8ecf7', 18, 'center');
+    txt(g, `Versuche: ${s.n}`, 220, 330, '#d8ecf7', 18, 'center'); if (s.best) txt(g, `Bester Wert: ${s.best} ms`, 220, 360, '#ffd166', 20, 'center');
+    // Weg des Signals
+    const P = [[560, 50, '👁️ Auge'], [560, 120, '🧠 Gehirn'], [560, 200, '🦴 Rückenmark'], [560, 280, '⚡ Nerv im Arm'], [560, 360, '💪 Muskel im Finger']];
+    g.strokeStyle = 'rgba(255,209,102,.35)'; g.lineWidth = 6; g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x - 70, y) : g.moveTo(x - 70, y)); g.stroke();
+    P.forEach(([x, y, t]) => { g.fillStyle = '#ffd166'; g.beginPath(); g.arc(x - 70, y, 9, 0, TAU); g.fill(); txt(g, t, x - 50, y, '#f2fbff', 17); });
+    if (s.ph === 'res') { const k = Math.min(1, (now - s.sig) / 900), seg = k * (P.length - 1), i = Math.min(P.length - 2, Math.floor(seg)), f = seg - i; const y = P[i][1] + (P[i + 1][1] - P[i][1]) * f; g.fillStyle = '#fff'; g.shadowColor = '#ffd166'; g.shadowBlur = 18; g.beginPath(); g.arc(490, y, 10, 0, TAU); g.fill(); g.shadowBlur = 0; }
+  },
+  btns: [['👆 Tippen', s => LABDEF.reaktion.tap(s)]],
+  info(s) { return s.ph === 'res' ? `<b>${s.last} ms</b> (Millisekunden, 1000 ms = 1 Sekunde). Das Auge sieht Grün, der Sehnerv meldet es dem <b>Gehirn</b>. Das Gehirn schickt den Befehl über das <b>Rückenmark</b> und die <b>Nerven</b> zum <b>Muskel</b> im Finger.` : s.ph === 'early' ? 'Du warst zu schnell! Warte, bis das Feld grün ist.' : 'Die meisten Menschen brauchen etwa 200 bis 350 Millisekunden.'; },
+  tasks: [
+    { t: 'Mache einen ersten <b>Reaktionstest</b>: Starte und tippe, sobald es grün wird.', ok: s => s.n >= 1, hint: () => 'Tippe auf das Feld, warte auf Grün und tippe dann sofort.' },
+    { t: 'Mache insgesamt <b>3 gültige Versuche</b>. Wird dein Wert besser?', ok: s => s.n >= 3, hint: s => `Du hast ${s.n} von 3 Versuchen.` },
+    { t: 'Schaffst du einmal <b>unter 400 Millisekunden</b>?', ok: s => s.best > 0 && s.best < 400, hint: s => s.best ? `Dein bester Wert: ${s.best} ms. Konzentrier dich und versuch es nochmals!` : 'Mache zuerst einen Versuch.' }
+  ],
+  qs: () => [
+    { q: 'Welchen Weg nimmt das Signal, wenn du auf Grün reagierst?', a: ['Auge → Gehirn → Rückenmark → Nerv → Muskel', 'Muskel → Auge → Herz', 'Ohr → Magen → Finger', 'Das Signal bleibt im Auge'], w: 'Das Auge meldet dem Gehirn, das Gehirn schickt den Befehl über Rückenmark und Nerven zum Muskel.' },
+    { q: 'Warum ist ein Reflex (Hand weg von der heissen Platte) schneller?', a: ['Das Rückenmark antwortet, ohne auf das Gehirn zu warten', 'Die Hand denkt selber', 'Das Herz schlägt schneller', 'Reflexe sind gar nicht schneller'], w: 'Beim Reflex schaltet das Rückenmark direkt um. Der Weg ist kürzer, das Gehirn erfährt es erst danach.' },
+    { q: 'Was macht die Reaktion langsamer?', a: ['Müdigkeit und Ablenkung, zum Beispiel durch das Handy', 'Ausgeschlafen sein', 'Ruhige Konzentration', 'Ein Glas Wasser'], w: 'Wer müde oder abgelenkt ist, reagiert langsamer. Darum im Verkehr nie aufs Handy schauen!' }
+  ]
+};
 let LAB = null;
 function openLab(id) {
-  const L = LABDEF[id], X = LABS.find(x => x.id === id);
+  const L = LABDEF[id], X = LABS_A.find(x => x.id === id);
   LAB = { id, L, s: JSON.parse(JSON.stringify(L.start)), step: 0, p: {} };
   panel(`<button class="sec x">✕</button><h2>🧪 Experiment: ${X.icon} ${X.n}</h2><p class="sm" style="margin:6px 0 10px">${L.intro}</p>
   <div class="lab two"><div><canvas id="lCv" width="${LW}" height="${LH}"></canvas></div>
@@ -1349,8 +1568,8 @@ function openLab(id) {
   const cv = $('#lCv');
   const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * LW, (e.clientY - r.top) / r.height * LH]; };
   let down = false;
-  cv.addEventListener('pointerdown', e => { down = true; try { cv.setPointerCapture(e.pointerId); } catch (er) { } const [x, y] = pos(e); L.drag(LAB.s, x, y); labDraw(0); });
-  cv.addEventListener('pointermove', e => { if (!down || !LAB) return; const [x, y] = pos(e); L.drag(LAB.s, x, y); if (!L.anim) labDraw(0); });
+  cv.addEventListener('pointerdown', e => { down = true; try { cv.setPointerCapture(e.pointerId); } catch (er) { } const [x, y] = pos(e); if (L.tap) L.tap(LAB.s, x, y); else L.drag(LAB.s, x, y); labDraw(0); });
+  cv.addEventListener('pointermove', e => { if (!down || !LAB || !L.drag) return; const [x, y] = pos(e); L.drag(LAB.s, x, y); if (!L.anim) labDraw(0); });
   const up = () => { down = false; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   $('#pCard').querySelectorAll('[data-lb]').forEach(b => b.onclick = () => { sClick(); L.btns[+b.dataset.lb][1](LAB.s); labDraw(0); });
   $('#lCheck').onclick = labCheck;
@@ -1376,7 +1595,7 @@ function labCheck() {
   } else { sBad(); $('#lFb').className = 'fb bad'; $('#lFb').textContent = t.hint(s); }
 }
 function labQuiz() {
-  const id = LAB.id, X = LABS.find(x => x.id === id), qs = LAB.L.qs(); LAB = null; showScr('panel', false); UI = null;
+  const id = LAB.id, X = LABS_A.find(x => x.id === id), qs = LAB.L.qs(); LAB = null; showScr('panel', false); UI = null;
   startQuiz({ mode: 'lab', qs, title: `🧪 ${X.n}: Fragen`, done: ok => {
     if (doneExtra(id, `Experiment «${X.n}» geschafft!`)) nano(`Starke Forschung! Du hast das Experiment <b>${X.n}</b> geschafft und ${ok} von ${qs.length} Fragen gleich richtig beantwortet. ⭐`, [['Zum Labor', openLabor], ['Weiterfliegen', null, 'sec']]);
     else nano(`${ok} von ${qs.length} Fragen gleich richtig. Gut geübt!`, [['Zum Labor', openLabor], ['Weiterfliegen', null, 'sec']]);
@@ -1477,7 +1696,7 @@ function openMenu(tab) {
   } else if (tab === 'code') {
     const c = myCode(); h += `<p>Zeige diesen Code deiner Lehrperson. Sie sieht dann, was du schon erforscht hast.</p><div class="row" style="align-items:flex-start"><div class="qr">${qrSvg(c)}</div><div style="flex:1;min-width:200px"><div class="code" id="mCode">${esc(c)}</div><div class="row" style="margin-top:8px"><button id="mCopy">Kopieren</button></div></div></div>`;
   } else if (tab === 'klasse') {
-    const c = cls(), list = K.filter(k => c.mask & (1 << k.i)).map(k => k.n).concat(EXTRA.filter(x => c.mask & (1 << bitOf(x.id))).map(x => x.n));
+    const c = cls(), list = K.filter(k => hasBit(c.mask, k.i)).map(k => k.n).concat(EXTRA.filter(x => hasBit(c.mask, bitOf(x.id))).map(x => x.n));
     h += `<p>Im Moment offen: <b>${list.join(', ')}</b>${expert() ? ' · mit Expertenfragen' : ''}</p><p>Hat dir deine Lehrperson einen Klassen-Code gegeben? Tippe ihn hier ein:</p><div class="row"><input id="mCls" placeholder="ME-…" style="flex:1;min-width:160px"><button id="mClsOk">Übernehmen</button></div><div class="fb" id="mClsFb"></div>`;
   } else {
     h += `<div class="col"><label class="chk"><input type="checkbox" id="oTon" ${store.ton ? 'checked' : ''}> Töne</label><label class="chk">Grafik: <select id="oGq" style="font:inherit;padding:6px 10px;border-radius:10px;margin-left:8px">${[['auto', 'Automatisch (empfohlen)'], ['hoch', 'Hoch'], ['mittel', 'Mittel (für Tablet und Handy)'], ['einfach', 'Einfach (für langsame Geräte)']].map(([v, t]) => `<option value="${v}" ${gqPref() === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><span class="sm mut">Im Moment: ${GQ.stufe}. Eine Änderung lädt das Spiel neu, dein Spielstand bleibt.</span><button class="co" id="oReset">Spielstand löschen und neu beginnen</button></div>`;
@@ -1505,13 +1724,13 @@ function openTeacher(tab) {
   sClick(); tab = tab || 'set'; showScr('title', false);
   let h = `<button class="sec x">✕</button><h2>👩‍🏫 Für die Lehrperson</h2><div class="row" style="margin:10px 0"><button class="${tab === 'set' ? 'co' : 'sec'}" data-tab="set">Inhalte freigeben</button><button class="${tab === 'cls' ? 'co' : 'sec'}" data-tab="cls">Klassenübersicht</button><button class="${tab === 'info' ? 'co' : 'sec'}" data-tab="info">So funktioniert es</button></div>`;
   if (tab === 'set') {
-    const box = (bit, t) => `<label class="chk"><input type="checkbox" data-r="${bit}" ${teach.mask & (1 << bit) ? 'checked' : ''}>${t}</label>`;
+    const box = (bit, t) => `<label class="chk"><input type="checkbox" data-r="${bit}" ${hasBit(teach.mask, bit) ? 'checked' : ''}>${t}</label>`;
     h += `<p class="sm mut">Wähle, was die Kinder erforschen sollen. Daraus entsteht ein Link, ein QR-Code und ein Klassen-Code. Die Kinder öffnen den Link einmal (oder tippen den Code im Menü ein). Nicht freigegebene Organe sind im Spiel sichtbar, aber gesperrt.</p>
     <div class="unitH">Organe <button class="sec" data-all="b" style="min-height:34px;padding:4px 10px;font-size:14px">alle</button> <button class="sec" data-none="b" style="min-height:34px;padding:4px 10px;font-size:14px">keine</button></div>
     ${GRUPPEN.map(([gid, gn]) => `<div class="sm mut" style="margin:8px 0 4px">${gn}</div><div class="chks">${K.filter(k => k.gr === gid).map(k => box(k.i, k.icon + ' ' + k.n)).join('')}</div>`).join('')}
-    <div class="unitH">Experimente</div><div class="chks">${LABS.map(x => box(bitOf(x.id), x.icon + ' ' + x.n)).join('')}</div>
-    <div class="unitH">Missionen</div><div class="chks">${MISS.map(x => box(bitOf(x.id), x.icon + ' ' + x.n)).join('')}</div>
-    <div class="unitH">Wissensposten</div><div class="chks">${THEMEN.map(x => box(bitOf(x.id), x.icon + ' ' + x.n)).join('')}</div>
+    <div class="unitH">Experimente</div><div class="chks">${LABS_A.map(x => box(bitOf(x.id), x.icon + ' ' + x.n)).join('')}</div>
+    <div class="unitH">Missionen</div><div class="chks">${MISS_A.map(x => box(bitOf(x.id), x.icon + ' ' + x.n)).join('')}</div>
+    <div class="unitH">Wissensposten</div><div class="chks">${THEMEN_A.map(x => box(bitOf(x.id), x.icon + ' ' + x.n)).join('')}</div>
     <div class="unitH">Schwierigkeit</div>
     <label class="chk"><input type="checkbox" id="fE" ${teach.fl.includes('E') ? 'checked' : ''}> Expertenfragen dazunehmen (mehr Zahlen und Fachbegriffe, z. B. Zapfen und Stäbchen, Rückenmark, Antibiotika)</label>
     <div id="tOut"></div>`;
@@ -1522,7 +1741,7 @@ function openTeacher(tab) {
     h += `<div class="col" style="font-weight:600">
     <p><b>Ziel (Lehrplan 21, NMG.1 «Identität, Körper, Gesundheit», Zyklus 2):</b> Die Kinder kennen wichtige Organe, ihre Lage und Aufgabe, ordnen sie Organsystemen zu und erklären einfache Zusammenhänge: Weg der Nahrung, Weg der Luft, Blutkreislauf, Puls und Bewegung, Atmen mit dem Zwerchfell, Muskeln als Gegenspieler.</p>
     <p><b>Erforschen:</b> Die Kinder fliegen mit einer Nano-Kapsel durch einen Hologramm-Körper zu 15 Stationen: Herz, Blut und Adern, Lunge, Mund und Zähne, Magen, Darm, Leber, Nieren und Blase, Gehirn und Nerven, Auge, Ohr, Nase, Haut, Skelett, Muskeln und Gelenke. Zu jeder Station gibt es einen Steckbrief mit drehendem 3D-Modell und ein Quiz mit ${QN} Fragen. Mit ${PASS} richtigen Antworten beim ersten Versuch gibt es einen Stern. Beim ersten Fehler dürfen sie nochmals wählen, beim zweiten erklärt das Spiel die Lösung. Fragen, die oft falsch sind, kommen öfter.</p>
-    <p><b>Nano-Labor:</b> Vier Missionen (Weg der Nahrung, Weg der Luft, Blutkreislauf ordnen, Organe den Organsystemen zuordnen), drei Experimente (Puls bei Schlafen, Sitzen, Gehen und Rennen; Atmen mit dem Zwerchfell; Bizeps und Trizeps im Arm) mit je drei Aufträgen und drei Fragen und drei Wissensposten (Zellen, Gesund bleiben, Körperabwehr). Im Puls-Quiz beantworten die Kinder 60 Sekunden lang gemischte Fragen.</p>
+    <p><b>Nano-Labor:</b> Sieben Missionen (Weg der Nahrung, Weg der Luft, Blutkreislauf ordnen, Organe den Organsystemen zuordnen, Gelenk-Paare Körper ↔ Alltagsgegenstand, Nano-Notfall mit Verletzungen und Krankheiten, «Was passiert wo?» zur Verdauung), fünf Experimente (Puls bei Schlafen, Sitzen, Gehen und Rennen; Atmen mit dem Zwerchfell; Bizeps und Trizeps im Arm; Pupille und Linse im Auge; Reaktionstest mit dem Weg des Signals) mit je drei Aufträgen und drei Fragen und sieben Wissensposten (Zellen, Gesund bleiben, Körperabwehr, Verletzungen und Erste Hilfe, Krankheiten, Sinne im Detail, Verdauung im Detail). Im Puls-Quiz beantworten die Kinder 60 Sekunden lang gemischte Fragen.</p><p><b>Klassen-Codes:</b> Neue Codes beginnen mit ME2-. Ältere Codes (ME-…) gelten weiter, die neuen Inhalte sind dann offen.</p>
     <p><b>Modell:</b> Im Hologramm zeigt das Spiel Arterien rot und Venen blau, wie in Schulbüchern. Das Spiel sagt den Kindern, dass Blut in Wirklichkeit immer rot ist. Grössen und Lagen sind vereinfacht.</p>
     <p><b>Datenschutz:</b> Alles bleibt im Browser des Kindes. Es gibt keinen Server und keine Anmeldung. Die Lehrperson sieht den Stand nur über den Punkte-Code, den das Kind zeigt.</p></div>`;
   }
@@ -1530,14 +1749,14 @@ function openTeacher(tab) {
   $('#pCard').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { stopScan(); openTeacher(b.dataset.tab); });
   if (tab === 'set') {
     const out = () => {
-      let m = 0; $('#pCard').querySelectorAll('[data-r]').forEach(c => { if (c.checked) m |= 1 << +c.dataset.r; });
+      let m = 0; $('#pCard').querySelectorAll('[data-r]').forEach(c => { if (c.checked) m += 2 ** +c.dataset.r; });
       const fl = $('#fE').checked ? 'E' : '';
       teach.mask = m; teach.fl = fl; saveT();
-      if (!(m & ((1 << NB) - 1))) { $('#tOut').innerHTML = '<p class="fb bad">Wähle mindestens ein Organ.</p>'; return; }
+      if (!(m % 2 ** NB)) { $('#tOut').innerHTML = '<p class="fb bad">Wähle mindestens ein Organ.</p>'; return; }
       const code = makeCls(m, fl), link = location.href.split('?')[0].split('#')[0] + '?k=' + code;
       $('#tOut').innerHTML = `<div class="unitH">Für die Kinder</div><div class="row" style="align-items:flex-start"><div class="qr">${qrSvg(link)}</div><div class="col" style="flex:1;min-width:220px"><div>Link:</div><div class="code">${esc(link)}</div><div>Klassen-Code:</div><div class="code">${code}</div><div class="row"><button id="tCopyL">Link kopieren</button><button class="sec" id="tMine">Auf diesem Gerät verwenden</button></div></div></div>`;
       $('#tCopyL').onclick = () => { copy(link); toast('Link kopiert'); };
-      $('#tMine').onclick = () => { applyCls({ mask: m, fl }); toast('Auf diesem Gerät übernommen'); };
+      $('#tMine').onclick = () => { applyCls({ mask: m, fl, v: 2 }); toast('Auf diesem Gerät übernommen'); };
     };
     $('#pCard').querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = out);
     $('#pCard').querySelectorAll('[data-all],[data-none]').forEach(b => b.onclick = () => { const v = !!b.dataset.all; for (const k of K) $(`[data-r="${k.i}"]`).checked = v; out(); });
@@ -1562,8 +1781,8 @@ function renderClass() {
   const col = v => v === '-' ? '#1d3a52' : +v >= PASS ? '#1f8a4a' : +v >= 3 ? '#8a6a12' : '#7a3328';
   let h = `<table class="t"><thead><tr><th>Name</th>${K.map(k => `<th title="${k.n}">${k.icon}</th>`).join('')}${EXTRA.map(x => `<th title="${x.n}">${x.icon}</th>`).join('')}<th>⭐</th><th>⏱️</th><th style="text-align:left">Noch üben</th></tr></thead><tbody>`;
   for (const o of list) {
-    let st = 0; for (const c of o.bs) if (c !== '-' && +c >= PASS) st++; EXTRA.forEach((x, i) => { if (o.mb & (1 << i)) st++; });
-    h += `<tr><td><b>${esc(o.n)}</b></td>${K.map((k, i) => { const v = o.bs[i]; return `<td title="${k.n}: ${v === '-' ? 'noch nicht erforscht' : 'bestes Quiz ' + v + ' von ' + QN}"><span class="cell" style="background:${col(v)}">${v === '-' ? '' : v}</span></td>`; }).join('')}${EXTRA.map((x, i) => `<td title="${x.n}">${o.mb & (1 << i) ? '✔' : ''}</td>`).join('')}<td>${st}</td><td>${o.rec}</td><td style="text-align:left">${esc(o.weak.split(',').filter(Boolean).map(w => KB[w] ? KB[w].n : TB[w] ? TB[w].n : w === 'all' ? 'Allgemeines' : w === 'gelenke' ? 'Gelenke' : w).join(', '))}</td></tr>`;
+    let st = 0; for (const c of o.bs) if (c !== '-' && +c >= PASS) st++; EXTRA.forEach((x, i) => { if (hasBit(o.mb, i)) st++; });
+    h += `<tr><td><b>${esc(o.n)}</b></td>${K.map((k, i) => { const v = o.bs[i]; return `<td title="${k.n}: ${v === '-' ? 'noch nicht erforscht' : 'bestes Quiz ' + v + ' von ' + QN}"><span class="cell" style="background:${col(v)}">${v === '-' ? '' : v}</span></td>`; }).join('')}${EXTRA.map((x, i) => `<td title="${x.n}">${hasBit(o.mb, i) ? '✔' : ''}</td>`).join('')}<td>${st}</td><td>${o.rec}</td><td style="text-align:left">${esc(o.weak.split(',').filter(Boolean).map(w => KB[w] ? KB[w].n : TB[w] ? TB[w].n : w === 'all' ? 'Allgemeines' : w === 'gelenke' ? 'Gelenke' : w).join(', '))}</td></tr>`;
   }
   h += `</tbody></table><p class="sm mut">Zahl = bestes Quiz (von ${QN}). Grün ab ${PASS} (Stern), gelb 3, rot weniger, leer = noch nicht erforscht. ✔ = Experiment, Mission oder Wissensposten geschafft. «Noch üben» = Themen mit den meisten Fehlern.</p>`;
   e.innerHTML = h;
@@ -1851,7 +2070,7 @@ function detailPick(r) {
 
 /* =================== Start =================== */
 function titleInfo() {
-  const c = cls(), n = K.filter(k => c.mask & (1 << k.i)).length;
+  const c = cls(), n = K.filter(k => hasBit(c.mask, k.i)).length;
   $('#tInfo').innerHTML = `${n} von ${NB} Organen freigegeben${expert() ? ' · mit Expertenfragen' : ''}` + (store.name ? `<br>Spielstand von <b>${esc(store.name)}</b>: ${totalStars()} ⭐` : '');
   $('#bPlay').textContent = store.name ? 'Weiterspielen' : "Los geht's!";
   if (store.name && !$('#tName').value) $('#tName').value = store.name;

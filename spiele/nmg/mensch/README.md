@@ -21,15 +21,15 @@ Die Kinder steuern eine winzige Nano-Kapsel über einen durchsichtigen Körper. 
 Stationen: Herz, Blut und Adern, Lunge, Mund und Zähne, Magen, Darm, Leber, Nieren, Gehirn und Nerven, Auge, Ohr, Nase und Zunge, Haut, Skelett, Muskeln und Gelenke.
 
 Im Nano-Labor warten:
-- Experimente: Herz und Puls, Atmen mit dem Zwerchfell, Muskeln im Arm (je 3 Aufträge und 3 Fragen)
-- Missionen: Weg der Nahrung, Weg der Luft, Der Blutkreislauf (Reihenfolge antippen), Organe sortieren (Organsysteme)
-- Themen (Infokarte und Quiz): Zellen, Gesund bleiben, Abwehr
+- Experimente: Herz und Puls, Atmen mit dem Zwerchfell, Muskeln im Arm, Das Auge stellt scharf (Pupille und Linse einstellen), Reaktion (Reaktionstest mit dem Weg des Signals vom Auge über Gehirn und Rückenmark zum Muskel), je 3 Aufträge und 3 Fragen
+- Missionen: Weg der Nahrung, Weg der Luft, Der Blutkreislauf (Reihenfolge antippen), Organe sortieren (Organsysteme), Gelenk-Paare (Körperstelle und Alltagsgegenstand mit gleicher Gelenkart verbinden, 2 Runden), Nano-Notfall (6 Fälle zu Verletzungen und Krankheiten: Was ist passiert? Was hilft?), Was passiert wo? (Vorgänge der Verdauung dem Organ zuordnen)
+- Themen (Infokarte und Quiz): Zellen, Gesund bleiben, Abwehr, Verletzungen und Erste Hilfe, Krankheiten, Die Sinne im Detail, Verdauung im Detail. Alle Texte sind selbst geschrieben.
 - Gelenk-Werkstatt (auch im Steckbrief «Muskeln und Gelenke»): Aufbau eines Gelenks und 6 Gelenkarten mit echten Knochen (oder Modell) und je 3 Alltagsbeispielen (Kugel-, Scharnier-, Sattel-, Dreh-, Ei- und flaches Gelenk), je mit Beispiel am Körper, Beispiel aus dem Alltag (z. B. Joystick, Laptop, Reiter, Bürostuhl, Eierbecher, Schublade) als Animation und einem Selbstversuch, dazu ein Gelenk-Quiz (ohne Stern, zählt nicht im Klassen-Code)
 - Puls-Quiz: 60 Sekunden gemischte Fragen
 
 ## Lehrperson
 
-- «Für die Lehrperson» (mit Zahlencode geschützt, gleicher Code wie in den anderen Spielen): Stationen, Experimente, Missionen und Themen freigeben, Expertenfragen ein- oder ausschalten. Daraus entstehen Link, QR-Code und Klassen-Code (`ME-…`).
+- «Für die Lehrperson» (mit Zahlencode geschützt, gleicher Code wie in den anderen Spielen): Stationen, Experimente, Missionen und Themen freigeben, Expertenfragen ein- oder ausschalten. Daraus entstehen Link, QR-Code und Klassen-Code (`ME2-…`). Ältere Codes (`ME-…`) gelten weiter, die neuen Inhalte sind dann offen.
 - Kinder zeigen im Menü ihren Punkte-Code (`MK1.…`). In der Klassenübersicht einfügen oder scannen.
 - Kein Server, alles bleibt im Browser.
 
