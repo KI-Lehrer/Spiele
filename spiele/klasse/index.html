@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d1a3a">
+<meta name="robots" content="noindex">
+<title>Klassenübersicht · Spiele zum Lernen</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:"Trebuchet MS",system-ui,-apple-system,"Segoe UI",sans-serif;color:#fffaf0;min-height:100vh;
+    background:radial-gradient(1200px 600px at 10% -10%,#3b2f7a 0%,transparent 60%),#1d1a3a;
+    padding:env(safe-area-inset-top) 14px calc(24px + env(safe-area-inset-bottom))}
+  a{color:#ffc93c}
+  header{max-width:1200px;margin:0 auto;padding:22px 2px 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  header h1{margin:0;font-size:clamp(24px,5vw,36px);flex:1}
+  header h1 span{color:#ffc93c}
+  .zur{font-weight:700;text-decoration:none;padding:8px 14px;border-radius:999px;background:#ffffff1a;color:#fff}
+  main{max-width:1200px;margin:0 auto;display:grid;gap:16px}
+  .box{background:#14122b;border-radius:20px;padding:16px 18px;box-shadow:0 8px 24px #0005}
+  .box h2{margin:0 0 6px;font-size:20px}
+  .mut{opacity:.78}
+  .sm{font-size:14px}
+  textarea{width:100%;min-height:84px;font:15px ui-monospace,Menlo,monospace;border-radius:12px;border:2px solid #4b3a86;background:#0f0d22;color:#fff;padding:10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  button{font:inherit;font-weight:800;font-size:16px;min-height:44px;padding:8px 16px;border-radius:14px;border:0;cursor:pointer;background:#ffc93c;color:#1d1a3a}
+  button.sec{background:#3a2a6e;color:#fff}
+  button.mini{min-height:30px;padding:2px 8px;font-size:13px;border-radius:9px;background:#ffffff14;color:#fff}
+  button:focus-visible,a:focus-visible{outline:3px solid #ffc93c;outline-offset:2px}
+  .fb{min-height:22px;margin-top:8px;font-weight:700}
+  .fb.ok{color:#8ff0a4}.fb.bad{color:#ff9b9b}
+  .drop{border:2px dashed transparent;border-radius:16px;transition:border-color .15s}
+  .drop.ueber,.drop.drag{border-color:#ffc93c}
+  .tscroll{overflow:auto;border-radius:14px;max-height:70vh}
+  table{border-collapse:separate;border-spacing:0;width:100%;min-width:760px;font-size:14px}
+  th,td{padding:8px 10px;text-align:left;vertical-align:top;border-bottom:1px solid #ffffff14}
+  thead th{position:sticky;top:0;background:#2a2154;z-index:2;font-size:14px;white-space:nowrap;cursor:pointer;user-select:none}
+  thead th .sym{font-size:18px;margin-right:4px}
+  tbody th{position:sticky;left:0;background:#14122b;z-index:1;font-size:15px;white-space:nowrap}
+  thead th:first-child{left:0;z-index:3}
+  tbody tr:hover th,tbody tr:hover td{background:#1d1840}
+  .zelle{min-width:150px}
+  .balken{height:10px;border-radius:6px;background:#ffffff1a;overflow:hidden;margin:2px 0 4px}
+  .balken i{display:block;height:100%;border-radius:6px}
+  .pz{font-weight:800}
+  .info{opacity:.85;font-size:13px;line-height:1.35}
+  .schwer{color:#ffb38a;font-size:13px;margin-top:2px}
+  .leer{opacity:.35}
+  .alt{font-size:12px;opacity:.6}
+  .hilfe{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+  .hilfe .k{background:#1d1840;border-radius:14px;padding:12px 14px}
+  .hilfe h3{margin:0 0 6px;font-size:16px}
+  .hilfe ol{margin:0;padding-left:20px}
+  .hilfe li{margin:3px 0}
+  details summary{cursor:pointer;font-weight:700}
+  .spiele{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .spiele span{background:#ffffff14;border-radius:999px;padding:4px 10px;font-size:13px}
+  [hidden]{display:none!important}
+  #inhalt{display:grid;gap:16px}
+  #gesperrt{text-align:center;padding:40px 10px}
+  @media print{
+    body{background:#fff;color:#000;padding:0}
+    header .zur,.nodruck,#eingabe,#gesperrt{display:none!important}
+    .box{box-shadow:none;background:#fff;padding:0}
+    .tscroll{max-height:none;overflow:visible}
+    table{min-width:0;font-size:11px}
+    thead th,tbody th{position:static;background:#eee;color:#000}
+    tbody th{background:#fff}
+    .balken{border:1px solid #999}
+    .schwer{color:#a33}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Klassen<span>übersicht</span></h1>
+  <a class="zur" href="../">← Alle Spiele</a>
+</header>
+<main>
+  <section class="box" id="gesperrt">
+    <p>Dieser Bereich ist für die Lehrperson.</p>
+    <button id="bOffen">🔒 Lehrer-Code eingeben</button>
+  </section>
+  <div id="inhalt" hidden>
+    <section class="box drop" id="eingabe">
+      <h2>Punkte-Codes einlesen</h2>
+      <p class="mut sm">Die Kinder öffnen in jedem Spiel ihren Punkte-Code (Text oder QR) und schicken ihn dir. Füge hier beliebig viele Codes aus allen Spielen auf einmal ein. Ein Screenshot mit QR-Codes geht auch: Knopf, Bild hineinziehen oder Ctrl/Cmd+V. Neuere Codes ersetzen ältere desselben Kindes. Alles bleibt nur in diesem Browser.</p>
+      <textarea id="tIn" placeholder="PH-…   ZP1.…   EP1.…   SP1.…   MK1.…" aria-label="Punkte-Codes"></textarea>
+      <div class="row">
+        <button id="bLesen">Einlesen</button>
+        <button class="sec" id="bBild">🖼️ Screenshot einfügen</button>
+      </div>
+      <div class="fb" id="fb" role="status" aria-live="polite"></div>
+      <div class="spiele" id="spielListe"></div>
+    </section>
+    <section class="box">
+      <div class="row nodruck" style="margin-top:0;justify-content:space-between">
+        <h2 style="margin:0">Alle Kinder</h2>
+        <div class="row" style="margin-top:0">
+          <button class="sec" id="bCsv">⬇︎ Tabelle (CSV)</button>
+          <button class="sec" id="bDruck">🖨️ Drucken</button>
+          <button class="sec" id="bLeer">Liste leeren</button>
+        </div>
+      </div>
+      <p class="mut sm nodruck" style="margin:6px 0 10px">Kinder mit gleichem Vornamen werden zusammengefasst. Tipp auf eine Spalte zum Sortieren. Der Balken zeigt, wie weit das Kind im Spiel ist (Sterne, Bestwerte und erledigte Aufgaben). Orange: Themen, die ihm noch schwerfallen.</p>
+      <div class="tscroll" id="tabelle"></div>
+    </section>
+    <section class="box">
+      <h2>Wo braucht die Klasse Hilfe?</h2>
+      <p class="mut sm" style="margin:0 0 10px">Die Themen, die bei den meisten Kindern noch unsicher sind, je Spiel.</p>
+      <div class="hilfe" id="hilfe"></div>
+    </section>
+  </div>
+</main>
+<script src="lehrer-code.js?v=1"></script>
+<script src="bild-import.js?v=1"></script>
+<!-- Namen der Themen direkt aus den Spielen, damit die Übersicht immer zum Spiel passt -->
+<script src="../palmhafen/daten.js" onerror="void 0"></script>
+<script src="../zahlental/aufgaben.js" onerror="void 0"></script>
+<script src="../zahlental/kapitel.js" onerror="void 0"></script>
+<script src="../sonnensystem/daten.js" onerror="void 0"></script>
+<script src="../mensch/daten.js" onerror="void 0"></script>
+<script src="uebersicht.js?v=1"></script>
+</body>
+</html>
