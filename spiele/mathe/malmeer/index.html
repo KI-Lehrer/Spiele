@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Die Brücken von Malmeer</title>
-<meta name="claude:search" content="Ein 3D-Einmaleins-Spiel im Browser für die 3. und 4. Klasse. Man läuft mit einer Figur über sonnige Inseln, jede richtige Rechnung baut ein Brett für eine Brücke zur nächsten Insel. Mit kleinem und grossem Einmaleins, Hilfe am Punktfeld, Reihen-Lauf, Blitz-Runde und Klassen-Code für die Lehrperson. Lernspiel, Rechenspiel, Kopfrechnen.">
+<meta name="claude:search" content="Ein 3D-Einmaleins-Spiel im Browser für die 3. und 4. Klasse. Man läuft mit einer Figur über sonnige Inseln, jede richtige Rechnung baut ein Brett für eine Brücke zur nächsten Insel. Mit kleinem und grossem Einmaleins, Hilfe am Punktfeld, Reihen-Lauf, Blitz-Runde, Knacknüsse für die schwierigen Reihen, Tempo-Runden mit eigenem Rekord, Teilen mit Rest und Klassen-Code für die Lehrperson. Lernspiel, Rechenspiel, Kopfrechnen.">
 <meta name="description" content="Ein 3D-Einmaleins-Spiel für die 3. und 4. Klasse. Jede richtige Rechnung baut ein Brett für eine Brücke zur nächsten Insel. Kleines und grosses Einmaleins, mit Hilfe am Punktfeld und Klassen-Code für die Lehrperson.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -79,6 +79,11 @@ input,textarea{font:700 17px Nunito,sans-serif;color:var(--ink);background:#062a
 .qq{font:700 clamp(38px,9vw,60px) Fredoka,sans-serif;text-align:center;margin:6px 0 4px;letter-spacing:.02em;white-space:nowrap}
 .qq .ans{display:inline-block;min-width:1.6em;border-bottom:5px solid var(--sun);color:var(--sun);padding:0 .1em}
 .qq .ans.ok{color:var(--ok);border-color:var(--ok)}.qq .ans.bad{color:var(--bad);border-color:var(--bad)}
+.qq.long{font-size:clamp(28px,7vw,52px)}.qq .rw{font-size:.6em;color:var(--mut);margin:0 .1em}
+.qq .ans.act{background:rgba(255,201,60,.18);border-radius:8px 8px 0 0;animation:blink 1.1s infinite}.qq .ans[data-slot]{cursor:pointer}
+@keyframes blink{50%{border-color:rgba(255,201,60,.35)}}
+.pill{background:rgba(255,255,255,.08);border:2px solid var(--line);border-radius:12px;padding:4px 10px;font-size:15px}
+.tabs button{min-height:42px;padding:6px 14px}
 .pad{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:8px}
 .pad button{min-height:54px;font:700 26px Fredoka,sans-serif;background:#1d6474;color:var(--ink);box-shadow:0 3px 0 #0d3f4b;padding:4px}
 .pad button.ok{background:var(--sun);color:#3a2600;box-shadow:0 3px 0 #c2901a;font-size:21px}
@@ -182,6 +187,6 @@ table.t th{color:var(--sun);font-weight:900;position:sticky;top:0;background:#0a
 <script src="qr.js"></script>
 <script src="lehrer-code.js?v=1"></script>
 <script src="bild-import.js?v=1"></script>
-<script src="spiel.js?v=5"></script>
+<script src="spiel.js?v=6"></script>
 </body>
 </html>
