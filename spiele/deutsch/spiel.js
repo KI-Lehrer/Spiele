@@ -2239,6 +2239,11 @@ $('#eigClear').onclick = () => { store.eigen = null; save(); applyEigen(); eigen
 $('#lvBox').onclick = e => { const b = e.target.closest('[data-lv]'); if (!b) return; store.lvl = +b.dataset.lv; save(); waDraw(); };
 $('#waCopy').onclick = () => copyText(window.self !== window.top ? $('#waCode').textContent : $('#waLink').textContent, $('#waFb'));
 $('#bTeacher').onclick = () => LehrerCode.pruefen(() => { teacherDraw(); eigenDraw(); $('#tFb').textContent = ''; showScreen('sTeacher'); });
+if (window.BildImport) BildImport.binden({
+  knopf: $('#tBild'), bereich: $('#sTeacher .card'),
+  melden: t => { $('#tFb').textContent = t; },
+  einlesen: texte => { const namen = [], falsch = texte.filter(t => !readCodes(t).length).length; texte.forEach(t => readCodes(t).forEach(c => { store.teacher[(c.name + '|' + c.klasse).toLowerCase()] = c; namen.push(c.name); })); save(); teacherDraw(); return { namen, falsch }; }
+});
 $('#tAdd').onclick = () => {
   const r = readCodes($('#tCodes').value); r.forEach(c => { store.teacher[(c.name + '|' + c.klasse).toLowerCase()] = c; }); save();
   $('#tFb').textContent = r.length ? r.length + ' Codes eingelesen.' : 'Keine gültigen Codes gefunden.'; $('#tCodes').value = ''; teacherDraw();
