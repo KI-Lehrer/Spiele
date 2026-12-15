@@ -14,7 +14,10 @@
      karten:        Selektor der Fenster, die vorgelesen werden (Standard '.scr.on .card')
      eigeneStimme:  true, wenn das Spiel selbst vorliest (Palmhafen). Dann setzt Zugang nur die Schrift
                     und meldet Änderungen über onVorlesen(an).
-     clips:         true, wenn im Ordner stimme/index.json mit Aufnahmen liegt (Format wie Palmhafen)
+     clips:         true, wenn im Ordner stimme/ Aufnahmen liegen: stimme/index.json ordnet jedem Satz
+                    (Schlüssel wie vkey unten) eine Datei stimme/<name>.mp3 zu. Jede Datei wird erst
+                    beim Vorlesen geladen. Fehlt ein Satz, liest die Gerätestimme. Erzeugt werden die
+                    Aufnahmen mit werkzeug/stimme (ElevenLabs, Stimme Katja).
 
    Vorlesen: Ist es eingeschaltet, erscheint in jedem offenen Fenster ein Lautsprecher-Knopf 🔈.
    Mit «Automatisch vorlesen» wird jedes neue Fenster gleich vorgelesen. Gelesen wird mit
@@ -87,9 +90,19 @@
       u.onend = u.onerror = ende; speechSynthesis.speak(u); setTimeout(ende, 2000 + text.length * 140);
     });
   }
-  const vkey = s => s.replace(/[«»"„“‹›]/g, '').replace(/\s+/g, ' ').trim().replace(/^[\s.,!?:;…–-]+|[\s.,!?:;…]+$/g, '').toLowerCase();
+  // Schlüssel eines Satzes im Stimm-Verzeichnis (gleiche Regel wie das Bauskript werkzeug/stimme)
+  const vkey = s => s.replace(/\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}\uFE0F\u200D⭐★☆✓✔✗✘]/gu, '').replace(/[«»"„“‹›()]/g, '').replace(/\s+/g, ' ').trim().replace(/^[\s.,!?:;…–·•-]+|[\s.,!?:;…·•–-]+$/g, '').toLowerCase();
+  const ABK = /(?:^|[\s(])(?:z\.|z\. ?B\.|B\.|ca\.|bzw\.|usw\.|etc\.|Nr\.|Min\.|Std\.|Sek\.|evtl\.|d\.|h\.|u\.|a\.|v\.|Chr\.|Mio\.|Mrd\.|km\.|Jh\.|St\.|\d{1,2}\.)$/;
+  function dekodiere(buf) {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    return new Promise((ok, no) => AC.decodeAudioData(buf, ok, no));
+  }
   function clip(text) {
     if (!VOX) return null; const f = VOX[vkey(text)]; if (!f) return null;
+    if (!puffer[f] && f.indexOf('/') < 0) {
+      // eine Datei pro Satz: stimme/<f>.mp3, wird erst beim Vorlesen geladen
+      puffer[f] = fetch('stimme/' + f + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(b => b ? dekodiere(b) : null).catch(() => null);
+    }
     if (!puffer[f]) {
       const [p, n] = f.split('/');
       if (!pakete[p]) pakete[p] = fetch('stimme/p' + p + '.json').then(r => r.json()).catch(() => { delete pakete[p]; return {}; });
@@ -122,7 +135,9 @@
     const out = [];
     for (const zeile of text.split(/\n+/)) {
       const z = zeile.trim(); if (!z) continue;
-      for (const s of z.split(/(?<=[.!?:…])\s+/)) { const t = s.trim(); if (t && /[\p{L}\d]/u.test(t)) out.push(t); }
+      const teile = [];
+      for (const s of z.split(/(?<=[.!?:…])\s+/)) { if (teile.length && ABK.test(teile[teile.length - 1])) teile[teile.length - 1] += ' ' + s; else teile.push(s); }
+      for (const s of teile) { const t = s.trim(); if (t && /[\p{L}\d]/u.test(t)) out.push(t); }
     }
     return out;
   }
@@ -242,6 +257,6 @@
     lies: () => Object.assign({}, E),
     setze(neu) { E = Object.assign(E, neu || {}); speichern(); anwenden(); },
     beiAenderung(f) { hoerer.push(f); },
-    _text: textVon, _sprechbar: sprechbar // für Tests
+    _text: textVon, _sprechbar: sprechbar, _saetze: saetze, _vkey: vkey // für Tests
   };
 })();
