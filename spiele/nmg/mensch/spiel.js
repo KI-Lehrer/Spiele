@@ -1020,17 +1020,40 @@ function gelModel(id) {
   root.rotation.x = .28; root.rotation.y = -.5;
   return (G3[id] = { root, anim, dist: id === 'dreh' ? 10 : id === 'gleit' ? 6.8 : 9.6 });
 }
+// Echte Knochen je Gelenkart (BodyParts3D, CC BY 4.0, modelle/gelenke.json, Zehntelmillimeter um den Drehpunkt)
+let GELJ = null, GELV = 'echt'; const G3E = {};
+const GEL_ECHT = { kugel: 'Schulter', scharnier: 'Knie', sattel: 'Daumenwurzel', dreh: 'oberste Halswirbel', ei: 'Handgelenk', gleit: 'Handwurzel' };
+function gelLoad() { if (!GELJ) GELJ = fetch('modelle/gelenke.json').then(r => r.ok ? r.json() : null).catch(() => null); return GELJ; }
+function gelEcht(id, J) {
+  if (G3E[id]) return G3E[id]; const d = J && J[id]; if (!d) return null;
+  const mF = new THREE.MeshStandardMaterial({ color: '#e9dfc8', roughness: .6, side: THREE.DoubleSide }), mM = new THREE.MeshStandardMaterial({ color: '#ffcf8a', roughness: .5, emissive: '#3a2200', emissiveIntensity: .25, side: THREE.DoubleSide });
+  const root = new THREE.Group(), body = new THREE.Group(), mov = new THREE.Group(); root.add(body); body.add(mov);
+  const mesh = (q, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setIndex(q.i); g.computeVertexNormals(); return new THREE.Mesh(g, m); };
+  d.fix.forEach(q => body.add(mesh(q, mF))); d.mov.forEach(q => mov.add(mesh(q, mM)));
+  const box = new THREE.Box3().setFromObject(body), c = box.getCenter(V(0, 0, 0)), r = box.getSize(V(0, 0, 0)).length() / 2, k = 2.4 / r;
+  body.scale.setScalar(k); body.position.copy(c).multiplyScalar(-k);
+  const view = { kugel: [.1, .15], scharnier: [.1, -1.45], sattel: [.2, 2.6], dreh: [.75, 0], ei: [.1, -1.2], gleit: [.25, 2.9] }[id]; root.rotation.set(view[0], view[1], 0);
+  const anim = {
+    kugel: t => { mov.rotation.z = .35 + .45 * (.5 + .5 * Math.sin(t)); mov.rotation.x = -.45 * Math.cos(t); },
+    scharnier: t => { mov.rotation.x = (.5 + .5 * Math.sin(t)) * 1.5; },
+    sattel: t => { mov.rotation.x = .3 * Math.sin(t); mov.rotation.z = .3 * Math.sin(t * 1.3 + 1); },
+    dreh: t => { mov.rotation.y = .6 * Math.sin(t); },
+    ei: t => { mov.rotation.x = -.6 * Math.sin(t); mov.rotation.z = .25 * Math.sin(t * 1.3 + 1); },
+    gleit: t => { mov.position.set(30 * Math.sin(t), 20 * Math.sin(t * .8 + 1), 0); }
+  }[id];
+  return (G3E[id] = { root, anim, dist: 9.2 });
+}
 let GELA = null;
 function gelAnim(cv, id) {
   const my = GELA = { cv, id, t0: performance.now() }, g = cv.getContext('2d'), G = GEL.find(x => x.id === id);
-  const P = previewRenderer(), M = P.fail ? null : gelModel(id);
+  const P = previewRenderer(), echt = !P.fail && GELV === 'echt' && GELJ && GELJ.val ? gelEcht(id, GELJ.val) : null, M = P.fail ? null : echt || gelModel(id);
   if (M) { P.sc.add(M.root); P.cam.position.set(0, .8, M.dist); P.cam.lookAt(0, 0, 0); }
   const step = now => {
     if (GELA !== my || !cv.isConnected) { if (M) P.sc.remove(M.root); return; }
     const t = (now - my.t0) / 1000 * 1.6; g.clearRect(0, 0, 640, 300);
     g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(320, 20, 2, 260);
     GDRAW[id](g, t);
-    if (M) { M.anim(t * .8); P.r.render(P.sc, P.cam); g.clearRect(0, 0, 319, 268); g.drawImage(P.r.domElement, 25, -2, 270, 270); } gTxt(g, '🦴 Modell: ' + G.bild[0], 160, 282, 17, GC.ink); gTxt(g, '🏠 ' + G.bild[1], 480, 282, 17, GC.ink);
+    if (M) { M.anim(t * .8); P.r.render(P.sc, P.cam); g.clearRect(0, 0, 319, 268); g.drawImage(P.r.domElement, 25, -2, 270, 270); } gTxt(g, echt ? '🦴 Echte Knochen: ' + GEL_ECHT[id] : '🔧 Modell: ' + G.bild[0], 160, 282, 17, GC.ink); gTxt(g, '🏠 ' + G.bild[1], 480, 282, 17, GC.ink);
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -1044,14 +1067,18 @@ function openGelenke(sel, from) {
     <div class="lab gel"><canvas id="gAuf" width="640" height="300"></canvas></div><div class="col" style="margin-top:6px">${GEL_AUF.map(f => `<div class="helpbox" style="margin:0">${f}</div>`).join('')}</div>
     <div class="unitH">Gelenkarten: tippe eine an</div>`;
   } else {
-    h += `<div class="unitH" style="margin-top:0">${G.icon} ${G.n}: bewegt sich ${G.bew}</div><div class="lab gel"><canvas id="gCv" width="640" height="300"></canvas></div>
+    h += `<div class="unitH" style="margin-top:0">${G.icon} ${G.n}: bewegt sich ${G.bew}</div><div class="row" style="margin:0 0 6px"><button class="${GELV === 'echt' ? '' : 'sec'}" id="gEcht">🦴 Echte Knochen</button><button class="${GELV === 'modell' ? '' : 'sec'}" id="gMod">🔧 Modell</button></div><div class="lab gel"><canvas id="gCv" width="640" height="300"></canvas></div>
     <div class="col" style="margin-top:6px"><div class="helpbox" style="margin:0">🔧 <b>So ist es gebaut:</b> ${G.bau}</div><div class="helpbox" style="margin:0">🧍 <b>Am Körper:</b> ${G.koerper}</div><div class="helpbox" style="margin:0">🏠 <b>Im Alltag:</b> ${G.alltag}</div><div class="helpbox" style="margin:0">✋ <b>Probier es aus:</b> ${G.probier}</div></div>
     <div class="unitH">Weitere Gelenkarten</div>`;
   }
   h += `<div class="grid">${GEL.map(x => `<button data-g="${x.id}" class="${x.id === sel ? 'cur' : ''}"><span class="n">${x.icon} ${x.n}</span><span class="sm">${x.kurz}</span></button>`).join('')}</div>
   <div class="btns"><button id="gQuiz">🧠 Gelenk-Quiz</button>${G ? '<button class="sec" id="gHome">🔧 Aufbau eines Gelenks</button>' : ''}<button class="sec" id="gBack">${from === 'steck' ? 'Zurück zum Steckbrief' : 'Zum Labor'}</button></div>`;
   panel(h);
-  if (G) gelAnim($('#gCv'), G.id); else { GELA = null; gAufbau($('#gAuf').getContext('2d')); }
+  if (G) {
+    const go = () => { if ($('#gCv')) gelAnim($('#gCv'), G.id); };
+    if (GELV === 'echt' && !(GELJ && GELJ.val)) { go(); gelLoad().then(v => { GELJ.val = v; if (v && GELA && GELA.id === G.id) go(); }); } else go();
+    $('#gEcht').onclick = () => { GELV = 'echt'; openGelenke(G.id, from); }; $('#gMod').onclick = () => { GELV = 'modell'; openGelenke(G.id, from); };
+  } else { GELA = null; gAufbau($('#gAuf').getContext('2d')); }
   $('#pCard').querySelectorAll('[data-g]').forEach(b => b.onclick = () => openGelenke(b.dataset.g, from));
   if ($('#gHome')) $('#gHome').onclick = () => openGelenke(null, from);
   $('#gBack').onclick = () => { sClick(); GELA = null; if (from === 'steck') { closePanel(); openSteck('muskeln'); } else openLabor(); };

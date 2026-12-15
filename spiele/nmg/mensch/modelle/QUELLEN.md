@@ -36,3 +36,7 @@ Die Skripte `werkzeug/baue-modelle.mjs` und `werkzeug/baue-detail.mjs` (feines M
 Die Hülle der Frau (`huelle__haut_w` in `koerper.glb` und `koerper-leicht.glb`) stammt aus **MakeHuman**: das Grundnetz `base.obj` mit den Zielen «female-young» (drei Herkunftsgruppen gemittelt) und 100 % «maxcup». Quelle: https://github.com/makehumancommunity/makehuman, Lizenz der Daten: **CC0 1.0** (gemeinfrei, siehe `LICENSE.ASSETS.md` dort).
 
 Bearbeitung: auf die gleiche Grösse gebracht wie die Haut aus BodyParts3D; Arme und Beine mit dem MakeHuman-Skelett (`default.mhskel`, `default_weights.mhw`) so gedreht, dass sie über dem BodyParts3D-Skelett liegen; vereinfacht. Skripte: `werkzeug/frau.mjs`, `werkzeug/mh.mjs`. Die Organe und das Skelett innen sind bei beiden Figuren dieselben (BodyParts3D).
+
+## Gelenke (Gelenk-Werkstatt)
+
+`gelenke.json` enthält echte Knochen aus **BodyParts3D 4.0** (DBCLS, **CC BY 4.0**, Fassung «Human Atlas» wie oben), je Gelenkart nur der Teil nahe am Gelenk: Schulterblatt, Schlüsselbein und Oberarmknochen (Kugelgelenk), Oberschenkel, Kniescheibe, Schienbein und Wadenbein (Scharniergelenk), Handwurzel und Daumen (Sattelgelenk), Atlas und Axis (Drehgelenk), Elle, Speiche und Hand (Eigelenk), Handwurzelknochen (flache Gelenke). Die Bewegung im Spiel ist vereinfacht nachgestellt. Skript: `werkzeug/baue-gelenke.mjs`. Die schematischen Modelle («Modell») sind selbst gezeichnet, nach den Modellzeichnungen im Unterrichtsdossier.
