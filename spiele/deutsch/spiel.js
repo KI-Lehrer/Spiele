@@ -34,8 +34,8 @@ const KEY = 'palmhafen-akten.v1';
 let canSave = true, store = { profiles: {}, current: null, teacher: {} };
 try { const raw = localStorage.getItem(KEY); if (raw) store = Object.assign(store, JSON.parse(raw)); localStorage.setItem(KEY + '.t', '1'); } catch (e) { canSave = false; }
 // Auswahl der Lehrperson: welche Wortarten und Fälle gespielt werden (N V A P T, M = Morpheme, X = Finale)
-const WA_ALL = 'NVAPTMXGZK', WA_OLD = 'NVAPTMX';
-const cleanWA = v => [...new Set(String(v || '').toUpperCase().replace(/[^NVAPTMXGZK]/g, ''))].join('');
+const WA_ALL = 'NVAPTMXGZKSRW', WA_OLD = 'NVAPTMX', WA_PREV = 'NVAPTMXGZK';
+const cleanWA = v => [...new Set(String(v || '').toUpperCase().replace(/[^NVAPTMXGZKSRW]/g, ''))].join('');
 { const m = (location.search + '&' + location.hash).match(/[?&#]wortarten=([A-Za-z,]+)/); if (m && cleanWA(m[1])) { store.wa = cleanWA(m[1]); store.waNew = 1; } }
 const waOn = t => (store.wa || WA_ALL).includes(t);
 // Zusatzfunktionen, die die Lehrperson ausschalten kann: F Fliegen, B Boote, P Polizei, A Ausleihen
@@ -50,9 +50,21 @@ const selTypes = () => Object.keys(D.wortarten).filter(waOn);
 const caseOn = i => { const t = D.faelle[i].typ; return waOn(t) && (t !== 'X' || selTypes().length >= 2); };
 const visCases = () => D.faelle.map((f, i) => i).filter(caseOn);
 // Schwierigkeit: 1 leicht, 2 mittel, 3 schwer
-{ const m = (location.search + '&' + location.hash).match(/[?&#]stufe=([123])/); if (m) { store.lvl = +m[1]; store.waNew = 1; } }
+{ const q = location.search + '&' + location.hash, m = q.match(/[?&#]stufe=([123])/), w = q.match(/[?&#]wahl=([01])/); if (m) { store.lvl = +m[1]; store.waNew = 1; } if (w) { store.wahl = +w[1]; store.waNew = 1; } }
 const LVS = { 1: { name: 'leicht', need: 6, needX: 8, needM: 4, bad: 10, oth: 7, verh: 2, pol: .8, hint: true }, 2: { name: 'mittel', need: 8, needX: 10, needM: 6, bad: 25, oth: 12, verh: 3, pol: 1 }, 3: { name: 'schwer', need: 10, needX: 12, needM: 8, bad: 40, oth: 18, verh: 4, pol: 1.15 } };
-const LV = () => LVS[store.lvl] || LVS[2];
+// Darf ein Kind seine Stufe selbst wählen (Einstellung der Lehrperson), gilt die Stufe aus seinem Profil
+const lvNum = () => { const p = store.wahl && store.profiles[store.current]; return (p && LVS[p.lvl] ? p.lvl : 0) || (LVS[store.lvl] ? store.lvl : 2); };
+const LV = () => LVS[lvNum()];
+// Wörter je Stufe: leicht ohne knifflige Wörter, schwer mit zusätzlichen schwierigen Wörtern
+function pool(t) {
+  let l = D.woerter[t]; const e = store.eigen, n = lvNum();
+  if (n === 1) { const k = (D.knifflig || {})[t] || [], f = l.filter(w => !k.includes(w)); if (f.length >= 12) l = f; }
+  else if (n === 3 && !(e && e.nur)) l = [...new Set(l.concat((D.woerterSchwer || {})[t] || []))];
+  return l;
+}
+// Zusatzakten je Stufe: leicht weniger Antworten, schwer zusätzliche knifflige Sätze
+const katOf = t => { const S = D.satz[t]; return lvNum() === 1 && S.leicht ? Object.fromEntries(Object.entries(S.kat).filter(([k]) => S.leicht.includes(k))) : S.kat; };
+const satzItems = t => { const S = D.satz[t], kat = katOf(t), n = lvNum(); return S.items.filter(i => kat[i[1]] && (n === 3 || i[2] !== 's')); };
 const needOf = f => f.typ === 'M' ? LV().needM : f.typ === 'X' ? LV().needX : LV().need;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { canSave = false; } };
 if (store.waNew) { delete store.waNew; save(); }
@@ -79,9 +91,10 @@ function newProfile(name, klasse) {
 }
 function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36).slice(0, 5); }
 function makeCode(p) {
-  const pay = b64e({ n: p.name, k: p.klasse, b: p.best, s: p.stars, t: p.taler || 0, e: p.st || {} });
+  const pay = b64e({ n: p.name, k: p.klasse, b: p.best, s: p.stars, t: p.taler || 0, e: p.st || {}, v: topN(p.vw, 8), w: topN(p.fw, 8), l: p.lvlLast || lvNum() });
   return 'PH-' + pay + '.' + hash(pay + 'palm');
 }
+const cleanCnt = (o, re) => o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k, n]) => re.test(k) && +n > 0).slice(0, 12).map(([k, n]) => [k, Math.min(999, +n)])) : {};
 function readCodes(text) {
   const out = []; const re = /PH-([A-Za-z0-9_-]+)\.([a-z0-9]+)/g; let m;
   while ((m = re.exec(text))) {
@@ -89,7 +102,7 @@ function readCodes(text) {
     try {
       let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
       const o = JSON.parse(decodeURIComponent(escape(atob(b))));
-      if (typeof o.n === 'string' && Array.isArray(o.b)) out.push({ name: o.n.slice(0, 16), klasse: String(o.k || '').slice(0, 16), best: o.b.map(x => +x || 0).slice(0, NL), stars: (o.s || []).map(x => Math.min(3, +x || 0)).slice(0, NL), taler: Math.max(0, +o.t || 0), st: o.e && typeof o.e === 'object' ? Object.fromEntries(Object.entries(o.e).filter(([k, a]) => (D.wortarten[k] || D.satz[k]) && Array.isArray(a)).map(([k, a]) => [k, [+a[0] || 0, +a[1] || 0]])) : {} });
+      if (typeof o.n === 'string' && Array.isArray(o.b)) out.push({ name: o.n.slice(0, 16), klasse: String(o.k || '').slice(0, 16), best: o.b.map(x => +x || 0).slice(0, NL), stars: (o.s || []).map(x => Math.min(3, +x || 0)).slice(0, NL), taler: Math.max(0, +o.t || 0), st: o.e && typeof o.e === 'object' ? Object.fromEntries(Object.entries(o.e).filter(([k, a]) => (D.wortarten[k] || D.satz[k]) && Array.isArray(a)).map(([k, a]) => [k, [+a[0] || 0, +a[1] || 0]])) : {}, vw: cleanCnt(o.v, /^[A-Z](\.[A-Z])?>[A-Z]$/), fw: cleanCnt(o.w, /^[^<>&"]{1,30}\/[A-Z]$/), lvl: LVS[o.l] ? +o.l : 0 });
     } catch (e) {}
   }
   return out;
@@ -1789,15 +1802,15 @@ function startCase(i) {
     const nm = LV().needM, ws = shuffle(D.morpheme).slice(0, nm + 2); L.bossWords = ws.slice(nm);
     freeSpots(nm, 18).forEach((p, k) => addClue(p.x, p.z, { morph: ws[k] }, '???', 0xb26bff));
   } else if (D.satz[f.typ]) {
-    const its = shuffle(D.satz[f.typ].items); L.items = its;
+    const its = shuffle(satzItems(f.typ)); L.items = its;
     const spots = freeSpots(LV().need + 3, 12, exOn('B') ? 2 : 0, REGIONS[f.typ]);
-    spots.forEach((p, k) => { const it = its[k % its.length]; addClue(p.x, p.z, { satz: it, typ: f.typ }, satzLabel(it[0]), 0x3dd6a5); });
+    spots.forEach((p, k) => { const it = its[k % its.length]; addClue(p.x, p.z, { satz: it, typ: f.typ }, satzLabel(it[0]) || D.satz[f.typ].etikett || '…', 0x3dd6a5); });
   } else if (f.typ === 'X') {
     const types = selTypes(); const spots = freeSpots(LV().needX + 4, 12, exOn('B') ? 3 : 0, REGIONS.X);
-    spots.forEach((p, k) => { const ty = types[k % types.length]; const w = pick(D.woerter[ty]); addClue(p.x, p.z, { word: w, typ: ty }, w); });
+    spots.forEach((p, k) => { const ty = types[k % types.length]; const w = pick(pool(ty)); addClue(p.x, p.z, { word: w, typ: ty }, w); });
   } else {
-    const good = shuffle(D.woerter[f.typ]).slice(0, LV().need + 5);
-    const oth = selTypes().filter(t => t !== f.typ), others = shuffle((oth.length ? oth : Object.keys(D.wortarten).filter(t => t !== f.typ)).flatMap(t => shuffle(D.woerter[t]).slice(0, 6).map(w => ({ w, t })))).slice(0, LV().oth);
+    const good = shuffle(pool(f.typ)).slice(0, LV().need + 5);
+    const oth = selTypes().filter(t => t !== f.typ), others = shuffle((oth.length ? oth : Object.keys(D.wortarten).filter(t => t !== f.typ)).flatMap(t => shuffle(pool(t)).slice(0, 6).map(w => ({ w, t })))).slice(0, LV().oth);
     const spots = freeSpots(good.length + others.length, 11, exOn('B') ? 3 : 0, REGIONS[f.typ]);
     spots.forEach((p, k) => { const d = k < good.length ? { word: good[k], typ: f.typ } : others[k - good.length] && { word: others[k - good.length].w, typ: others[k - good.length].t }; if (d) addClue(p.x, p.z, d, d.word); });
   }
@@ -1962,7 +1975,14 @@ const WHY = {
   T: w => '«' + w + '» ist unveränderlich: nicht konjugierbar, nicht steigerbar, ohne Artikel.'
 };
 // Statistik pro Wortart: [richtig, falsch]
-function stat(t, ok) { if (!L || !t || !(D.wortarten[t] || D.satz[t])) return; L.st = L.st || {}; const a = L.st[t] = L.st[t] || [0, 0]; a[ok ? 0 : 1]++; }
+// dazu Verwechslungen (richtig>gewählt) und Wörter, die Mühe machen
+function stat(t, ok, vw, word) {
+  if (!L || !t || !(D.wortarten[t] || D.satz[t])) return; L.st = L.st || {}; const a = L.st[t] = L.st[t] || [0, 0]; a[ok ? 0 : 1]++;
+  if (ok) return;
+  if (vw && vw.split('>')[0] !== vw.split('>')[1]) { L.vw = L.vw || {}; L.vw[vw] = (L.vw[vw] || 0) + 1; }
+  if (word) { const w = String(word).replace(/[.,!?«»]/g, ''); if (w) { L.fw = L.fw || {}; L.fw[w + '/' + t] = (L.fw[w + '/' + t] || 0) + 1; } }
+}
+const topN = (o, n) => Object.fromEntries(Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, n));
 function openCheck(c, d) {
   const f = L.f, w = d.word; c.userData.skip = true;
   if (ST.veh) { ST.veh.speed = 0; ST.veh.vx = ST.veh.vz = 0; }
@@ -1971,11 +1991,11 @@ function openCheck(c, d) {
   const done = (msg, col, next) => { $('#cBtns').remove(); $('#fb').innerHTML = '<span style="color:' + col + '">' + msg + '</span>'; sayIf($('#fb').textContent); $('#nx').innerHTML = '<button id="go">Weiter</button>'; $('#go').onclick = () => { closeDlg(); next(); }; $('#go').focus(); updHud(); };
   $('#cYes').onclick = () => {
     if (d.typ === f.typ) { stat(f.typ, true); L.streak++; L.right++; L.found++; const p = 50 + Math.min(5, L.streak - 1) * 10; L.score += p; addTaler(5); sGood(); removeClue(c); done('Richtig! +' + p + ' Punkte, +5 Taler. ' + esc(WHY[d.typ](w)), 'var(--ok)', afterFind); }
-    else { stat(d.typ, false); L.streak = 0; L.wrong++; L.score = Math.max(0, L.score - LV().bad); sBad(); removeClue(c); done('Falsche Spur! −' + LV().bad + '. «' + esc(w) + '» ist ' + esc(art(d.typ)) + '. ' + esc(WHY[d.typ](w)), '#ff8a8a', () => {}); }
+    else { stat(d.typ, false, d.typ + '>' + f.typ, w); L.streak = 0; L.wrong++; L.score = Math.max(0, L.score - LV().bad); sBad(); removeClue(c); done('Falsche Spur! −' + LV().bad + '. «' + esc(w) + '» ist ' + esc(art(d.typ)) + '. ' + esc(WHY[d.typ](w)), '#ff8a8a', () => {}); }
   };
   $('#cNo').onclick = () => {
     if (d.typ !== f.typ) { stat(d.typ, true); L.score += 10; sGood(); removeClue(c); done('Gut erkannt! +10. «' + esc(w) + '» ist ' + esc(art(d.typ)) + '. ' + esc(WHY[d.typ](w)), 'var(--ok)', () => {}); }
-    else { stat(f.typ, false); L.streak = 0; sBad(); done('Doch! «' + esc(w) + '» ist ' + esc(art(f.typ)) + '. ' + esc(WHY[f.typ](w)) + ' Die Spur bleibt liegen, du kannst sie nochmals prüfen.', '#ffc53d', () => {}); }
+    else { stat(f.typ, false, null, w); L.streak = 0; sBad(); done('Doch! «' + esc(w) + '» ist ' + esc(art(f.typ)) + '. ' + esc(WHY[f.typ](w)) + ' Die Spur bleibt liegen, du kannst sie nochmals prüfen.', '#ffc53d', () => {}); }
   };
   $('#cYes').focus();
 }
@@ -1983,15 +2003,16 @@ const satzLabel = s => (s.match(/\[([^\]]+)\]/g) || []).map(x => x.slice(1, -1))
 const satzHtml = s => esc(s).replace(/\[([^\]]+)\]/g, '<mark class="hl">$1</mark>');
 function openSatz(item, t, verh, done, head) {
   const S = D.satz[t], [s, k] = item, f = D.faelle.find(x => x.typ === t);
-  dlg('<div class="mut">' + (head || 'SPUR UNTERSUCHEN') + '</div><h2>' + esc(S.frage) + '</h2><div class="big satz">' + satzHtml(s) + '</div><div class="types">' + Object.entries(S.kat).map(([c, n]) => '<button data-k="' + c + '" style="background:' + S.farbe + ';color:#1b1036;box-shadow:0 4px 0 #0005">' + esc(n) + '</button>').join('') + '</div><p class="small" id="pHelp" style="display:none">' + esc(f.probe) + '</p><div class="row" id="cBtns"><button id="cHelp" class="sec">Probe zeigen</button></div><div class="fb" id="fb"></div><div class="row" id="nx"></div>');
+  const hide = S.ohneZeichen && lvNum() >= S.ohneZeichen, shown = hide ? s.replace(/[.?!]+$/, '') + ' _' : s;
+  dlg('<div class="mut">' + (head || 'SPUR UNTERSUCHEN') + '</div><h2>' + esc(S.frage) + '</h2>' + (hide ? '<p class="small mut">Das Satzzeichen am Ende fehlt. Du musst die Satzart ohne es erkennen.</p>' : '') + '<div class="big satz' + (S.lang ? ' lang' : '') + '">' + satzHtml(shown) + '</div><div class="types' + (Object.values(katOf(t)).some(n => n.length > 13) ? ' wide' : '') + '">' + Object.entries(katOf(t)).map(([c, n]) => '<button data-k="' + c + '" style="background:' + S.farbe + ';color:#1b1036;box-shadow:0 4px 0 #0005">' + esc(n) + '</button>').join('') + '</div><p class="small" id="pHelp" style="display:none">' + esc(f.probe) + '</p><div class="row" id="cBtns"><button id="cHelp" class="sec">Probe zeigen</button></div><div class="fb" id="fb"></div><div class="row" id="nx"></div>');
   $('#cHelp').onclick = () => { $('#pHelp').style.display = ''; $('#cHelp').remove(); sayIf(f.probe); };
   $('#dlg .types').onclick = e => {
     const b = e.target.closest('button[data-k]'); if (!b) return; $('#dlg .types').onclick = null; if ($('#cBtns')) $('#cBtns').remove();
-    const ok = b.dataset.k === k; stat(t, ok);
+    const ok = b.dataset.k === k; stat(t, ok, t + '.' + k + '>' + b.dataset.k);
     if (verh) { const pts = ok ? 100 : 0; L.score += pts; L.inter += pts; L.interMax += 100; }
     else { L.found++; if (ok) { L.right++; L.streak++; const p = 60 + Math.min(5, L.streak - 1) * 10; L.score += p; addTaler(5); } else { L.wrong++; L.streak = 0; } }
     (ok ? sGood : sBad)(); b.style.outline = '4px solid ' + (ok ? 'var(--ok)' : 'var(--bad)');
-    $('#fb').innerHTML = ok ? '<span style="color:var(--ok)">Richtig! ' + esc(S.why[k]) + '</span>' : '<span style="color:#ff8a8a">Leider nicht. Richtig ist: ' + esc(S.kat[k]) + '. ' + esc(S.why[k]) + '</span>';
+    $('#fb').innerHTML = ok ? '<span style="color:var(--ok)">Richtig! ' + esc(S.why[k]) + '</span>' : '<span style="color:#ff8a8a">Leider nicht. Richtig ist: ' + esc(S.kat[k]) + '. ' + esc(S.why[k]) + '</span>'; if (hide) $('#fb').innerHTML += '<div class="small" style="margin-top:6px">Mit Satzzeichen: <b>' + esc(s) + '</b></div>';
     sayIf($('#fb').textContent); updHud();
     $('#nx').innerHTML = '<button id="go">Weiter</button>'; $('#go').onclick = () => { closeDlg(); done(); }; $('#go').focus();
   };
@@ -2002,7 +2023,7 @@ function openClassify(word, typ, done) {
   dlg('<div class="mut">SPUR UNTERSUCHEN</div><h2>Welche Wortart ist das?</h2><div class="big">' + esc(word) + '</div><div class="types">' + typeBtns() + '</div><div class="fb" id="fb"></div><div class="row" id="nx"></div>');
   $('#dlg .types').onclick = e => {
     const b = e.target.closest('button[data-t]'); if (!b) return;
-    $('#dlg .types').onclick = null; const ok = b.dataset.t === typ; L.found++; stat(typ, ok);
+    $('#dlg .types').onclick = null; const ok = b.dataset.t === typ; L.found++; stat(typ, ok, typ + '>' + b.dataset.t, word);
     if (ok) { L.right++; L.streak++; const p = 60 + Math.min(5, L.streak - 1) * 10; L.score += p; addTaler(5); sGood(); $('#fb').innerHTML = '<span style="color:var(--ok)">Richtig! +' + p + '. ' + esc(WHY[typ](word)) + '</span>'; sayIf($('#fb').textContent); }
     else { L.wrong++; L.streak = 0; sBad(); $('#fb').innerHTML = '<span style="color:#ff8a8a">Leider nicht. «' + esc(word) + '» ist ' + esc(art(typ)) + '. ' + esc(WHY[typ](word)) + '</span>'; sayIf($('#fb').textContent); }
     b.style.outline = '4px solid ' + (ok ? 'var(--ok)' : 'var(--bad)');
@@ -2065,7 +2086,7 @@ function openWitness() {
     $('#q').onclick = e => { const s = e.target.closest('.w'); if (!s) return; const i = +s.dataset.i; sel.has(i) ? sel.delete(i) : sel.add(i); s.classList.toggle('sel'); tone(600, .04); };
     $('#chk').onclick = () => {
       $('#q').onclick = null; let tp = 0, fp = 0, n = 0;
-      words.forEach((w, i) => { const el = $('#q [data-i="' + i + '"]'); el.classList.remove('sel'); const want = w.t === f.typ; if (want) n++; if (want && sel.has(i)) { tp++; el.classList.add('ok'); } else if (!want && sel.has(i)) { fp++; el.classList.add('bad'); } else if (want) el.classList.add('miss'); });
+      words.forEach((w, i) => { const el = $('#q [data-i="' + i + '"]'); el.classList.remove('sel'); const want = w.t === f.typ; if (want) n++; if (want && sel.has(i)) { tp++; el.classList.add('ok'); stat(f.typ, true); } else if (!want && sel.has(i)) { fp++; el.classList.add('bad'); stat(w.t, false, w.t + '>' + f.typ, w.w); } else if (want) { el.classList.add('miss'); stat(f.typ, false, null, w.w); } });
       const pts = Math.round(100 * Math.max(0, tp - fp) / n); L.score += pts; L.inter += pts; L.interMax += 100;
       (tp === n && !fp ? sGood : sBad)();
       $('#fb').innerHTML = (tp === n && !fp ? '<span style="color:var(--ok)">Alles richtig! +100</span>' : '<span style="color:#ffd27a">+' + pts + ' · Grün = richtig, Rot = falsch, gestrichelt = übersehen</span>');
@@ -2083,7 +2104,7 @@ function mixSentence(words, next) {
     dlg('<div class="mut">VERHÖR · WORT ' + (j + 1) + '/3</div><h2>Welche Wortart ist das markierte Wort?</h2><div class="quote">«' + words.map((w, i) => '<span class="w' + (i === cur ? ' hi' : '') + '">' + esc(w.w) + '</span>').join(' ') + '»</div><div class="types">' + typeBtns() + '</div><div class="fb" id="fb"></div><div class="row" id="nx"></div>');
     $('#dlg .types').onclick = e => {
       const b = e.target.closest('button[data-t]'); if (!b) return; $('#dlg .types').onclick = null;
-      const ok = b.dataset.t === words[cur].t; if (ok) { got++; sGood(); } else sBad();
+      const ok = b.dataset.t === words[cur].t; stat(words[cur].t, ok, words[cur].t + '>' + b.dataset.t, words[cur].w); if (ok) { got++; sGood(); } else sBad();
       b.style.outline = '4px solid ' + (ok ? 'var(--ok)' : 'var(--bad)');
       $('#fb').innerHTML = ok ? '<span style="color:var(--ok)">Richtig!</span>' : '<span style="color:#ff8a8a">«' + esc(words[cur].w.replace(/[.,!?]/g, '')) + '» ist ' + esc(art(words[cur].t)) + '.</span>'; sayIf($('#fb').textContent);
       j++; $('#nx').innerHTML = '<button id="go">Weiter</button>'; $('#go').onclick = step; $('#go').focus();
@@ -2100,7 +2121,9 @@ function finish() {
   const acc = f.typ === 'M' ? interAcc : (findAcc + interAcc) / 2;
   const stars = acc >= .9 ? 3 : acc >= .7 ? 2 : 1;
   const p = prof(); const old = p.best[L.i]; p.best[L.i] = Math.max(old, L.score); p.stars[L.i] = Math.max(p.stars[L.i], stars);
-  p.st = p.st || {}; Object.entries(L.st || {}).forEach(([t, [r, w]]) => { const a = p.st[t] = p.st[t] || [0, 0]; a[0] += r; a[1] += w; }); save(); addTaler(stars * 10);
+  p.st = p.st || {}; Object.entries(L.st || {}).forEach(([t, [r, w]]) => { const a = p.st[t] = p.st[t] || [0, 0]; a[0] += r; a[1] += w; });
+  for (const k of ['vw', 'fw']) { p[k] = p[k] || {}; Object.entries(L[k] || {}).forEach(([x, n]) => { p[k][x] = (p[k][x] || 0) + n; }); p[k] = topN(p[k], 30); }
+  p.lvlLast = lvNum(); save(); addTaler(stars * 10);
   $('#rCode').textContent = makeCode(p); $('#rQr').innerHTML = qrSvg(makeCode(p));
   const pE = prof(); pE.seenE = pE.seenE || []; const outro = f.ende && !pE.seenE[L.i] ? outroShot() : null; if (outro) { pE.seenE[L.i] = 1; save(); }
   removeGold(); removeThief();
@@ -2109,6 +2132,7 @@ function finish() {
   $('#rStars').innerHTML = '★'.repeat(stars) + '<i>' + '★'.repeat(3 - stars) + '</i>';
   $('#rTab').innerHTML = [['Spuren richtig', L.right + ' von ' + (L.right + L.wrong)], ['Verhör', Math.round(interAcc * 100) + ' %'], ['Zeitbonus', '+' + timeBonus], ...(L.crashes ? [['Zusammenstösse', L.crashes + ' (−' + L.crashes * 20 + ')']] : []), ...(L.police ? [['Polizeikontrollen', L.police + ' (−' + L.fines + ')']] : []), ...(L.thief ? [['Wortdieb erwischt', L.thief + '×']] : []), ['Detektiv-Taler', taler() + ' (+' + stars * 10 + ' für die Sterne)'], ['Punkte', '<b>' + L.score + '</b>']].map(r => '<tr><td>' + r[0] + '</td><td class="r">' + r[1] + '</td></tr>').join('');
   $('#rBest').textContent = L.score > old ? 'Neuer Bestwert für diesen Fall!' : 'Dein Bestwert bleibt ' + old + ' Punkte.';
+  const ln = lvNum(); $('#rLvTip').textContent = !store.wahl ? '' : acc >= .9 && ln < 3 ? 'Stark! Du kannst die Stufe ' + LVS[ln + 1].name + ' ausprobieren. Du wählst sie in deiner Akte.' : acc < .5 && ln > 1 ? 'Tipp: Auf der Stufe ' + LVS[ln - 1].name + ' übst du in Ruhe weiter. Du wählst sie in deiner Akte.' : '';
   $('#rNext').style.display = visCases().some(j => j > L.i) ? '' : 'none';
   if (outro) playComic([outro], f.titel, () => showScreen('sResult'), 'Weiter'); else showScreen('sResult');
 }
@@ -2132,15 +2156,15 @@ $('#bStart').onclick = () => {
 };
 $('#bLoad').onclick = () => { $('#loadFb').textContent = ''; showScreen('sLoad'); };
 function classCode() {
-  const pt = ['WA', store.wa || WA_ALL, store.lvl || 2]; if (store.off) pt.push('O' + store.off); if (store.zeit) pt.push('M' + store.zeit); if (store.fokus) pt.push('F');
+  const pt = ['WA', store.wa || WA_ALL, store.lvl || 2]; if (store.off) pt.push('O' + store.off); if (store.zeit) pt.push('M' + store.zeit); if (store.fokus) pt.push('F'); if (store.wahl) pt.push('S');
   return pt.join('-') + (store.eigen ? '-E' + packEigen(store.eigen) : '');
 }
 function applyClassCode(t) {
   t = t.trim().replace(/\s+/g, ''); if (!/^WA-[A-Za-z]+/i.test(t)) return false;
   const ei = t.search(/-E[A-Za-z0-9_]/), pre = ei > 0 ? t.slice(0, ei) : t, eg = ei > 0 ? unpackEigen(t.slice(ei + 2)) : null;
   const pt = pre.split('-'), wa = cleanWA(pt[1]); if (!wa) return false;
-  const o = { wa: wa === WA_ALL || wa === WA_OLD ? '' : wa, lvl: store.lvl || 2, off: '', zeit: 0, fokus: 0 };
-  for (const x of pt.slice(2)) { if (/^[123]$/.test(x)) o.lvl = +x; else if (/^O[A-Za-z]*$/i.test(x)) o.off = cleanEx(x.slice(1)); else if (/^M\d+$/i.test(x)) o.zeit = Math.min(240, +x.slice(1)); else if (/^F$/i.test(x)) o.fokus = 1; else return false; }
+  const o = { wa: wa === WA_ALL || wa === WA_OLD || wa === WA_PREV ? '' : wa, lvl: store.lvl || 2, off: '', zeit: 0, fokus: 0, wahl: 0 };
+  for (const x of pt.slice(2)) { if (/^[123]$/.test(x)) o.lvl = +x; else if (/^O[A-Za-z]*$/i.test(x)) o.off = cleanEx(x.slice(1)); else if (/^M\d+$/i.test(x)) o.zeit = Math.min(240, +x.slice(1)); else if (/^F$/i.test(x)) o.fokus = 1; else if (/^S$/i.test(x)) o.wahl = 1; else return false; }
   Object.assign(store, o); store.eigen = eg; store.lesson = 0; save(); applyEigen(); applyExtras(); return true;
 }
 $('#bLoadGo').onclick = () => {
@@ -2148,7 +2172,7 @@ $('#bLoadGo').onclick = () => {
   const r = readCodes($('#iCode').value);
   if (!r.length) { $('#loadFb').textContent = 'Dieser Code ist ungültig. Bitte genau kopieren.'; return; }
   const c = r[0]; const id = newProfile(c.name, c.klasse); const p = store.profiles[id];
-  c.best.forEach((v, i) => p.best[i] = v); c.stars.forEach((v, i) => p.stars[i] = v); p.taler = c.taler; p.st = c.st; save(); openCases();
+  c.best.forEach((v, i) => p.best[i] = v); c.stars.forEach((v, i) => p.stars[i] = v); p.taler = c.taler; p.st = c.st; p.vw = c.vw; p.fw = c.fw; if (c.lvl) p.lvl = p.lvlLast = c.lvl; save(); openCases();
 };
 function openCases() {
   const p = prof(); if (!p) return openTitle();
@@ -2161,11 +2185,18 @@ function openCases() {
     const tag = f.typ === 'M' ? ['Morpheme', '#b26bff'] : f.typ === 'X' ? ['Alles gemischt', '#ff8a3d'] : D.satz[f.typ] ? [D.satz[f.typ].name, D.satz[f.typ].farbe] : [wa.mehrzahl, wa.farbe];
     return '<button class="case' + (open ? '' : ' lock') + (f.boss ? ' boss' : '') + '" data-c="' + i + '"><span class="n">' + (f.frei ? 'ZUSATZAKTE' : 'FALL ' + (n + 1)) + (f.boss ? ' · BOSS' : '') + '</span><h3>' + esc(f.titel) + '</h3><span class="tag" style="background:' + tag[1] + '">' + tag[0] + '</span><span class="st">' + (open ? '★'.repeat(p.stars[i]) + '<i>' + '★'.repeat(3 - p.stars[i]) + '</i>' : '🔒') + '</span>' + (p.best[i] ? '<span class="n">Bestwert ' + p.best[i] + '</span>' : '') + '</button>';
   }).join('');
+  lvPickDraw();
   showScreen('sCases');
 }
+// Stufe: Kinder wählen selbst, falls die Lehrperson es erlaubt
+function lvPickDraw() {
+  const n = lvNum();
+  $('#cLv').innerHTML = store.wahl ? '<span class="small">Deine Stufe:</span>' + [1, 2, 3].map(k => '<button class="sec lv' + (k === n ? ' on' : '') + '" data-plv="' + k + '">' + ['', 'Leicht', 'Mittel', 'Schwer'][k] + '</button>').join('') + '<span class="small mut">' + ['', 'Weniger Spuren, weniger Antworten zur Auswahl, Tipps bei Fehlern.', 'Die normale Detektivarbeit.', 'Mehr Spuren, knifflige Wörter und Sätze, grösserer Abzug.'][n] + '</span>' : '<span class="small mut">Stufe: ' + LVS[n].name + ' (von deiner Lehrperson eingestellt)</span>';
+}
+$('#cLv').onclick = e => { const b = e.target.closest('[data-plv]'); const p = prof(); if (!b || !p) return; p.lvl = +b.dataset.plv; save(); tone(660, .06); lvPickDraw(); };
 $('#caseGrid').onclick = e => { const b = e.target.closest('[data-c]'); if (b) openBrief(+b.dataset.c); };
 $('#bSwitch').onclick = openTitle;
-function briefSteps(f) { const nd = needOf(f); return 'Stufe ' + LV().name + '. ' + (f.typ === 'M' ? 'Ablauf: Finde ' + nd + ' verschlüsselte Botschaften in der Stadt und zerlege sie. Dann stellst du den Silbendieb.' : f.typ === 'X' ? 'Ablauf: Untersuche ' + nd + ' Spuren und bestimme jeweils die Wortart. Danach folgt das Schlussverhör.' : D.satz[f.typ] ? 'Ablauf: Untersuche ' + nd + ' Spuren und bestimme jeweils: ' + Object.values(D.satz[f.typ].kat).join(', ') + '. Danach verhörst du ' + f.zeuge + '.' : 'Ablauf: Lauf oder fahr durch die Stadt und sammle ' + nd + ' ' + D.wortarten[f.typ].mehrzahl + '. Falsche Wörter geben Abzug. Danach verhörst du ' + f.zeuge + '.'); }
+function briefSteps(f) { const nd = needOf(f); return 'Stufe ' + LV().name + '. ' + (f.typ === 'M' ? 'Ablauf: Finde ' + nd + ' verschlüsselte Botschaften in der Stadt und zerlege sie. Dann stellst du den Silbendieb.' : f.typ === 'X' ? 'Ablauf: Untersuche ' + nd + ' Spuren und bestimme jeweils die Wortart. Danach folgt das Schlussverhör.' : D.satz[f.typ] ? 'Ablauf: Untersuche ' + nd + ' Spuren und bestimme jeweils: ' + Object.values(katOf(f.typ)).join(', ') + '. Danach verhörst du ' + f.zeuge + '.' : 'Ablauf: Lauf oder fahr durch die Stadt und sammle ' + nd + ' ' + D.wortarten[f.typ].mehrzahl + '. Falsche Wörter geben Abzug. Danach verhörst du ' + f.zeuge + '.'); }
 function openBrief(i) {
   const f = D.faelle[i]; L = { i };
   $('#bNum').textContent = (f.frei ? 'ZUSATZAKTE' : 'FALL ' + (visCases().indexOf(i) + 1)) + (f.boss ? ' · BOSSLEVEL' : '');
@@ -2186,7 +2217,7 @@ $('#bAbort').onclick = () => { clearClues(); openCases(); };
 function rankRows(list, teach) {
   list.sort((a, b) => total(b) - total(a) || starsOf(b) - starsOf(a));
   if (!list.length) return '<p class="mut">Noch keine Einträge.</p>';
-  return '<table><tr><th>Rang</th><th>Name</th><th>Klasse</th><th class="r">Sterne</th><th class="r">Punkte</th>' + (teach ? '<th>Übungsbedarf</th>' : '') + '</tr>' + list.map((p, i) => '<tr><td>' + (i + 1) + '.</td><td>' + esc(p.name) + '</td><td>' + esc(p.klasse) + '</td><td class="r">' + starsOf(p) + '</td><td class="r"><b>' + total(p) + '</b></td>' + (teach ? '<td class="small">' + (esc(needs(p).join(', ')) || '–') + '</td>' : '') + '</tr>').join('') + '</table>';
+  return '<table><tr><th>Rang</th><th>Name</th><th>Klasse</th><th class="r">Sterne</th><th class="r">Punkte</th>' + (teach ? '<th>Stufe</th><th>Übungsbedarf</th>' : '') + '</tr>' + list.map((p, i) => '<tr><td>' + (i + 1) + '.</td><td>' + esc(p.name) + '</td><td>' + esc(p.klasse) + '</td><td class="r">' + starsOf(p) + '</td><td class="r"><b>' + total(p) + '</b></td>' + (teach ? '<td class="small">' + (p.lvl ? LVS[p.lvl].name : '–') + '</td><td class="small">' + (esc(needs(p).join(', ')) || '–') + '</td>' : '') + '</tr>').join('') + '</table>';
 }
 $('#bRank').onclick = () => { $('#rankDev').innerHTML = rankRows(Object.values(store.profiles)); $('#myCode').textContent = makeCode(prof()); $('#myQr').innerHTML = qrSvg(makeCode(prof())); $('#copyFb').textContent = ''; tab(0); showScreen('sRank'); };
 function tab(n) { $('#tDev').classList.toggle('off', n !== 0); $('#tCls').classList.toggle('off', n !== 1); $('#rankDev').style.display = n ? 'none' : ''; $('#rankCls').style.display = n ? '' : 'none'; }
@@ -2194,24 +2225,57 @@ $('#tDev').onclick = () => tab(0); $('#tCls').onclick = () => tab(1);
 async function copyText(t, fb) { try { await navigator.clipboard.writeText(t); fb.textContent = 'Kopiert!'; } catch (e) { fb.textContent = 'Bitte den Text markieren und kopieren.'; } }
 $('#bCopy').onclick = () => copyText($('#myCode').textContent, $('#copyFb'));
 // Lehrperson
-const needs = p => Object.entries(p.st || {}).filter(([t, [r, w]]) => r + w >= 3 && w / (r + w) >= .3).sort((a, b) => b[1][1] / (b[1][0] + b[1][1]) - a[1][1] / (a[1][0] + a[1][1])).map(([t, [r, w]]) => (D.wortarten[t] ? D.wortarten[t].mehrzahl : D.satz[t] ? D.satz[t].name : t) + ' ' + Math.round(w / (r + w) * 100) + ' % falsch');
+const needs = p => Object.entries(p.st || {}).filter(([t, [r, w]]) => r + w >= 3 && w / (r + w) >= .3).sort((a, b) => b[1][1] / (b[1][0] + b[1][1]) - a[1][1] / (a[1][0] + a[1][1])).map(([t, [r, w]]) => typName(t) + ' ' + Math.round(w / (r + w) * 100) + ' % falsch');
+// Name einer Wortart oder Zusatzakte und einer Antwort darin
+const typName = t => D.wortarten[t] ? D.wortarten[t].mehrzahl : D.satz[t] ? D.satz[t].name : t;
+const typFarbe = t => D.wortarten[t] ? D.wortarten[t].farbe : D.satz[t] ? D.satz[t].farbe : '#ccc';
+const vwText = (k, n) => { const m = k.match(/^([A-Z])(?:\.([A-Z]))?>([A-Z])$/); if (!m) return ''; const [, t, r, c] = m;
+  return r ? (D.satz[t] ? D.satz[t].name + ': ' + D.satz[t].kat[r] + ' statt ' + D.satz[t].kat[c] + ' gewählt' : '') : (D.wortarten[t] && D.wortarten[c] ? D.wortarten[t].mehrzahl + ' für ' + D.wortarten[c].mehrzahl + ' gehalten' : ''); };
+const vwFix = k => { const m = k.match(/^([A-Z])(?:\.([A-Z]))?>([A-Z])$/); if (!m) return ''; const [, t, r, c] = m; return r ? D.satz[t] && D.satz[t].kat[r] + ' wurde als ' + D.satz[t].kat[c] + ' bestimmt' : D.wortarten[t] && D.wortarten[c] && D.wortarten[t].mehrzahl + ' wurden als ' + D.wortarten[c].mehrzahl + ' bestimmt'; };
 function teacherDraw() {
   const l = Object.values(store.teacher);
   $('#tTable').innerHTML = rankRows(l, true);
-  const sum = {}; l.forEach(p => Object.entries(p.st || {}).forEach(([t, [r, w]]) => { const a = sum[t] = sum[t] || [0, 0]; a[0] += r; a[1] += w; }));
-  $('#tStat').innerHTML = Object.keys(sum).length ? '<h3 style="margin:14px 0 6px">Klasse: Fehlerquote pro Wortart</h3>' + Object.entries(D.wortarten).concat(Object.entries(D.satz).map(([t, v]) => [t, { mehrzahl: v.name, farbe: v.farbe }])).filter(([t]) => sum[t]).map(([t, v]) => { const [r, w] = sum[t], q = Math.round(w / Math.max(1, r + w) * 100); return '<div class="stb"><span>' + v.mehrzahl + '</span><i style="width:' + q + '%;background:' + v.farbe + '"></i><b>' + q + ' %</b><small>' + (r + w) + ' Antworten</small></div>'; }).join('') : '';
+  const sum = {}, kids = {}, vw = {}, fw = {};
+  l.forEach(p => {
+    Object.entries(p.st || {}).forEach(([t, [r, w]]) => { const a = sum[t] = sum[t] || [0, 0]; a[0] += r; a[1] += w; if (r + w >= 3 && w / (r + w) >= .3) (kids[t] = kids[t] || []).push(p.name); });
+    Object.entries(p.vw || {}).forEach(([k, n]) => { vw[k] = (vw[k] || 0) + n; });
+    Object.entries(p.fw || {}).forEach(([k, n]) => { const o = fw[k] = fw[k] || [0, 0]; o[0] += n; o[1]++; });
+  });
+  const rows = Object.keys(sum).map(t => { const [r, w] = sum[t]; return { t, r, w, q: Math.round(w / Math.max(1, r + w) * 100) }; }).filter(x => x.r + x.w > 0).sort((a, b) => b.q - a.q || b.w - a.w);
+  if (!rows.length) { $('#tStat').innerHTML = l.length ? '<p class="mut small">Noch keine Antworten in den Codes. Sobald die Kinder Fälle spielen, erscheint hier die Auswertung.</p>' : ''; return waDraw(); }
+  const top = rows.find(x => x.r + x.w >= 5) || rows[0];
+  let h = '<h3 style="margin:14px 0 6px">Auswertung der Klasse</h3>';
+  h += '<div class="tTop" style="border-color:' + typFarbe(top.t) + '"><b>Am häufigsten falsch: ' + esc(typName(top.t)) + ' (' + top.q + ' % falsch)</b><br><span class="small">' + (kids[top.t] ? kids[top.t].length + (kids[top.t].length === 1 ? ' Kind braucht' : ' Kinder brauchen') + ' hier Übung: ' + esc(kids[top.t].join(', ')) + '.' : 'Kein Kind liegt über 30 % Fehlern.') + '</span>' +
+    '<div class="row" style="margin-top:8px"><button class="cy" data-uebe="' + top.t + '">Übungs-Code nur für ' + esc(typName(top.t)) + '</button></div></div>';
+  h += '<h3 style="margin:14px 0 6px">Fehlerquote pro Wortart und Zusatzakte</h3>' + rows.map(x => '<div class="stb"><span>' + esc(typName(x.t)) + '</span><i style="width:' + x.q + '%;background:' + typFarbe(x.t) + '"></i><b>' + x.q + ' %</b><small>' + (x.r + x.w) + ' Antworten' + (kids[x.t] ? ' · ' + kids[x.t].length + (kids[x.t].length === 1 ? ' Kind' : ' Kinder') + ' mit Übungsbedarf' : '') + '</small><button class="sec mini" data-uebe="' + x.t + '" title="Klassen-Code nur für diese Akte">üben</button></div>').join('');
+  const vl = Object.entries(vw).filter(([k]) => vwText(k)).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (vl.length) h += '<h3 style="margin:14px 0 6px">Häufigste Verwechslungen</h3><ul class="tList">' + vl.map(([k, n]) => '<li>' + esc(vwFix(k)) + ' <b>' + n + '×</b></li>').join('') + '</ul>';
+  const wl = Object.entries(fw).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1]).slice(0, 12);
+  if (wl.length) h += '<h3 style="margin:14px 0 6px">Wörter, die Mühe machen</h3><p class="small mut">In Klammern die richtige Wortart, dahinter wie oft falsch und bei wie vielen Kindern.</p><div class="tWords">' + wl.map(([k, [n, c]]) => { const i = k.lastIndexOf('/'), t = k.slice(i + 1); return '<span style="border-color:' + typFarbe(t) + '">' + esc(k.slice(0, i)) + ' <small>(' + esc(D.wortarten[t] ? D.wortarten[t].name : typName(t)) + ') ' + n + '× · ' + c + (c === 1 ? ' Kind' : ' Kinder') + '</small></span>'; }).join('') + '</div>' +
+    '<div class="row" style="margin-top:8px"><button class="cy" id="tWordsUse">Diese Wörter als eigene Wörter übernehmen</button></div>';
+  $('#tStat').innerHTML = h;
+  $('#tStat').onclick = e => {
+    const b = e.target.closest('[data-uebe]');
+    if (b) { const t = b.dataset.uebe; store.wa = t; save(); waDraw(); $('#tFb').textContent = 'Klassen-Code für «' + typName(t) + '» erstellt. Er steht unten bei «Klassen-Code».'; $('#waCode').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (e.target.id === 'tWordsUse') {
+      const e0 = store.eigen || { w: {}, s: [], nur: false }, w = JSON.parse(JSON.stringify(e0.w || {})); let n = 0;
+      wl.forEach(([k]) => { const i = k.lastIndexOf('/'), t = k.slice(i + 1), x = k.slice(0, i); if (D.wortarten[t]) { w[t] = w[t] || []; if (!w[t].includes(x)) { w[t].push(x); n++; } } });
+      store.eigen = cleanEigen({ w, s: e0.s || [], nur: !!e0.nur }); save(); applyEigen(); eigenDraw(); waDraw();
+      $('#tFb').textContent = n ? n + ' Wörter zu den eigenen Wörtern hinzugefügt. Sie kommen jetzt häufiger im Spiel vor und stecken im Klassen-Code.' : 'Diese Wörter sind schon bei den eigenen Wörtern.';
+    }
+  };
   waDraw();
 }
 function waDraw() {
   const items = Object.entries(D.wortarten).map(([k, v]) => [k, v.mehrzahl, v.farbe]).concat([['M', 'Morpheme (Boss)', '#b26bff'], ['X', 'Finale (gemischt)', '#ff8a3d']], Object.entries(D.satz).map(([k, v]) => [k, v.name + ' (Zusatzakte)', v.farbe]));
   $('#waBox').innerHTML = items.map(([k, n, c]) => '<label class="wa" style="border-color:' + c + '"><input type="checkbox" data-wa="' + k + '"' + (waOn(k) ? ' checked' : '') + '> ' + esc(n) + '</label>').join('');
-  const cur = store.wa || WA_ALL, lv = store.lvl || 2, off = store.off || '', link = location.href.split(/[?#]/)[0] + '?wortarten=' + cur + '&stufe=' + lv + (off ? '&aus=' + off : '') + (store.zeit ? '&zeit=' + store.zeit : '') + (store.fokus ? '&fokus=1' : '') + (store.eigen ? '&eigen=' + packEigen(store.eigen) : '');
+  const cur = store.wa || WA_ALL, lv = store.lvl || 2, off = store.off || '', link = location.href.split(/[?#]/)[0] + '?wortarten=' + cur + '&stufe=' + lv + (off ? '&aus=' + off : '') + (store.zeit ? '&zeit=' + store.zeit : '') + (store.fokus ? '&fokus=1' : '') + (store.wahl ? '&wahl=1' : '') + (store.eigen ? '&eigen=' + packEigen(store.eigen) : '');
   $('#exBox').innerHTML = [['F', 'Fliegen (Flugzeug, Helikopter, Fallschirm)'], ['B', 'Boote und Wörter auf dem Wasser'], ['P', 'Polizei-Verfolgungen'], ['A', 'Fahrzeuge ausleihen']].map(([k, n]) => '<label class="wa" style="border-color:#23d5ff"><input type="checkbox" data-ex="' + k + '"' + (exOn(k) ? ' checked' : '') + '> ' + n + '</label>').join('');
   document.querySelectorAll('#lvBox button').forEach(b => b.classList.toggle('on', +b.dataset.lv === lv));
   const framed = window.self !== window.top; // im Artifact stimmt die eigene Adresse nicht mit dem Link überein
   $('#waLinkRow').style.display = framed ? 'none' : ''; $('#waCopy').textContent = framed ? 'Code kopieren' : 'Link kopieren';
   $('#waLink').textContent = link; const cc = classCode(); $('#waCode').textContent = cc; $('#waCode').style.fontSize = cc.length > 40 ? '13px' : '20px'; $('#waQr').innerHTML = qrSvg(cc);
-  $('#zeitSel').value = String(store.zeit || 0); $('#fokusChk').checked = !!store.fokus; $('#exBox').style.opacity = store.fokus ? .45 : 1;
+  $('#zeitSel').value = String(store.zeit || 0); $('#fokusChk').checked = !!store.fokus; $('#wahlChk').checked = !!store.wahl; $('#exBox').style.opacity = store.fokus ? .45 : 1;
   $('#waInfo').textContent = visCases().length + ' von ' + NL + ' Fällen sind eingeschaltet.' + (waOn('X') && selTypes().length < 2 ? ' Das Finale braucht mindestens zwei Wortarten.' : '');
 }
 $('#waBox').onchange = () => {
@@ -2221,6 +2285,7 @@ $('#waBox').onchange = () => {
 };
 $('#exBox').onchange = () => { store.off = EX_ALL.split('').filter(k => !document.querySelector('#exBox input[data-ex="' + k + '"]').checked).join(''); save(); applyExtras(); waDraw(); };
 $('#zeitSel').onchange = () => { store.zeit = +$('#zeitSel').value; store.lesson = 0; save(); waDraw(); };
+$('#wahlChk').onchange = () => { store.wahl = $('#wahlChk').checked ? 1 : 0; save(); waDraw(); };
 $('#fokusChk').onchange = () => { store.fokus = $('#fokusChk').checked ? 1 : 0; save(); applyExtras(); waDraw(); };
 function eigenDraw() {
   const e = store.eigen || { w: {}, s: [], nur: false };
@@ -2828,7 +2893,7 @@ function openBuero(from) {
     return '<div class="note' + (st ? ' done' : '') + '" style="--r:' + rot + 'deg"><i class="pinH"></i><span class="n">' + (f.frei ? 'ZUSATZAKTE' : 'FALL ' + (n + 1)) + '</span><b>' + esc(f.titel) + '</b><span class="st">' + (st ? '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i>' : 'offen') + '</span>' + (st ? '<span class="stamp">GELÖST</span>' : '') + (p.gold && p.gold[i] ? '<span class="gl">' + SECRET[i] + '</span>' : '') + '</div>'; }).join('') + '<svg class="thread" id="boThread"></svg>';
   const g = goldCount(p);
   $('#boGold').innerHTML = SECRET.split('').map((c, i) => '<span class="' + (p.gold && p.gold[i] ? 'on' : '') + '">' + (p.gold && p.gold[i] ? c : '?') + '</span>').join('');
-  $('#boGoldInfo').textContent = g >= SECRET.length ? 'Lösungswort geknackt! Die goldene Krone wartet in der Garderobe.' : 'In jedem Fall ist ein goldener Buchstabe versteckt. ' + g + ' von ' + SECRET.length + ' gefunden.';
+  $('#boGoldInfo').textContent = g >= SECRET.length ? 'Lösungswort geknackt! Die goldene Krone wartet in der Garderobe.' : 'In den ersten zehn Akten ist je ein goldener Buchstabe versteckt. ' + g + ' von ' + SECRET.length + ' gefunden.';
   $('#hud').classList.remove('on'); showScreen('sBuero'); sWin();
   requestAnimationFrame(() => { const box = $('#boPin').getBoundingClientRect(), pts = [...document.querySelectorAll('#boPin .note.done .pinH')].map(e => { const r = e.getBoundingClientRect(); return (r.left - box.left + r.width / 2) + ',' + (r.top - box.top + r.height / 2); });
     $('#boThread').innerHTML = pts.length > 1 ? '<polyline points="' + pts.join(' ') + '" />' : ''; });
@@ -3202,5 +3267,5 @@ function frame(now) {
 });
 
 /* Zugriff für Tests und Trailer */
-window.PH = { setAmbience, openBuero, openLook, closeLook, introComic, playComic, spawnThief, get thief() { return thief; }, get goldL() { return goldL; }, OFFICE, applyLook, placeGold, CABRIO, get camOv() { return camOv; }, lookOf, cellAt, solidsAt, voxCorpus, openSatz, jumpNext, timeUp, applyClassCode, classCode, lessonLeft, speak, vsegs, boatUpdate, boatOK, freeSpots, flyUpdate, jumpOut, roofAt, resetVeh, chute, nearPed, askWay, nearTraffic, borrowAsk, borrowDo, returnBorrowed, walkers, BORROW, scene, POL, RC, violation, updatePolice, checkRules, caught, clearPolice, NODES, EDGES, nearestRoad, lightOf, axisOf, update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos };
+window.PH = { setAmbience, openBuero, openLook, closeLook, introComic, playComic, spawnThief, get thief() { return thief; }, get goldL() { return goldL; }, OFFICE, applyLook, placeGold, CABRIO, get camOv() { return camOv; }, lookOf, cellAt, solidsAt, voxCorpus, openSatz, jumpNext, timeUp, applyClassCode, classCode, lessonLeft, speak, vsegs, boatUpdate, boatOK, freeSpots, flyUpdate, jumpOut, roofAt, resetVeh, chute, nearPed, askWay, nearTraffic, borrowAsk, borrowDo, returnBorrowed, walkers, BORROW, scene, POL, RC, violation, updatePolice, checkRules, caught, clearPolice, NODES, EDGES, nearestRoad, lightOf, axisOf, update, keys, mouse, updateLife, blocked, cam: v => camOv = v, hero, vehicles, traffic, peds, enterVeh, leaveVeh, nearVeh, animPerson, posePerson, toast, openMorph, openClassify, ST, startCase, collect, clues: () => clues, openWitness, finish, openCases, openTitle, get L() { return L; }, store, makeCode, readCodes, newProfile, camPos, lvNum, katOf, satzItems, pool, stat, teacherDraw, eigenDraw, showScreen, closeDlg, prof, NL };
 }
