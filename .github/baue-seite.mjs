@@ -18,6 +18,14 @@ for (const s of spiele) {
   fs.rmSync(path.join(ziel, s.pfad, 'README.md'), { force: true });
 }
 
+// Klassenübersicht (Punkte aller Spiele) und gemeinsame Einstellung «Schrift und Vorlesen»
+fs.cpSync('spiele/klasse', path.join(ziel, 'klasse'), { recursive: true });
+fs.copyFileSync('spiele/zugang.js', path.join(ziel, 'zugang.js'));
+for (const s of spiele) {
+  const z = path.join(s.ordner, 'zugang.js');
+  if (fs.existsSync(z) && fs.readFileSync(z, 'utf8') !== fs.readFileSync('spiele/zugang.js', 'utf8')) console.warn(`Hinweis: ${z} weicht von spiele/zugang.js ab`);
+}
+
 const html = fs.readFileSync('spiele/startseite/index.html', 'utf8')
   .replace('/*SPIELE*/[]', JSON.stringify(spiele.map(({ ordner, ...rest }) => rest)).replace(/</g, '\\u003c'));
 fs.writeFileSync(path.join(ziel, 'index.html'), html);

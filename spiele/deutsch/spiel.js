@@ -2669,7 +2669,12 @@ function optUI() {
   ['#tTts', '#tTts2'].forEach(id => { const e = $(id); if (e) { e.textContent = 'Vorlesen: ' + (store.tts ? 'an' : 'aus'); e.classList.toggle('off', !store.tts); } });
   ['#tLow', '#tLow2'].forEach(id => { const e = $(id); if (e) { e.textContent = 'Grafik: ' + (store.low ? 'einfach' : 'schön'); e.classList.toggle('off', !!store.low); } });
 }
-['#tTts', '#tTts2'].forEach(id => $(id).addEventListener('click', () => { store.tts = !store.tts; save(); optUI(); if (store.tts) speak('Vorlesen ist eingeschaltet.'); }));
+['#tTts', '#tTts2'].forEach(id => $(id).addEventListener('click', () => { store.tts = !store.tts; save(); optUI(); if (window.Zugang) Zugang.setze({ vorlesen: store.tts, gesetzt: true }); if (store.tts) speak('Vorlesen ist eingeschaltet.'); }));
+// Gemeinsame Einstellung «Schrift und Vorlesen» aller Spiele (zugang.js): Vorlesen hier übernehmen
+if (window.Zugang) {
+  const z = Zugang.lies(); if (z.gesetzt && !!z.vorlesen !== !!store.tts) { store.tts = !!z.vorlesen; save(); optUI(); }
+  Zugang.beiAenderung(e => { if (!!e.vorlesen !== !!store.tts) { store.tts = !!e.vorlesen; save(); optUI(); if (store.tts) speak('Vorlesen ist eingeschaltet.'); else stopSpeak(); } });
+}
 ['#tLow', '#tLow2'].forEach(id => $(id).addEventListener('click', () => { store.low = !store.low; save(); optUI(); toast('Grafik: ' + (store.low ? 'einfach' : 'schön'), 'Die Seite lädt neu, dein Spielstand bleibt erhalten.'); setTimeout(() => location.reload(), 900); }));
 $('#bBriefTts').addEventListener('click', () => readOut($('#sBrief .card')));
 optUI();
