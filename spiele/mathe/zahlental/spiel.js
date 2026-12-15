@@ -78,8 +78,12 @@ function S(id) { return store.sk[id] || (store.sk[id] = { m: .3, sup: false, ok:
 const level = id => { const m = S(id).m; return m < .38 ? 1 : m < .72 ? 2 : 3; };
 function status(id) { const s = store.sk[id]; if (!s || !s.n) return 'neu'; if (s.sup) return 'unsicher'; if (s.m >= .75) return 'sicher'; if (s.m >= .45 || s.ok === s.n) return 'wird'; return 'unsicher'; }
 const STAT = { neu: ['b-neu', 'noch nicht geübt'], unsicher: ['b-uns', 'unsicher'], wird: ['b-wird', 'wird sicherer'], sicher: ['b-sich', 'sicher'] };
+const today = () => Math.floor(Date.now() / 864e5);
 function record(id, out) {
-  const s = S(id); s.n++;
+  const s = S(id); s.n++; s.d = today();
+  // Für die Fehleranalyse der Lehrperson: t = gelöste Aufgaben, e = davon nicht auf Anhieb richtig, h = Erklärungen von Tikka
+  if (['first', 'second', 'guided', 'solo', 'soloFail', 'exam', 'examBad'].includes(out)) { s.t = (s.t || 0) + 1; if (!['first', 'solo', 'exam'].includes(out)) s.e = (s.e || 0) + 1; }
+  if (out === 'support') s.h = (s.h || 0) + 1;
   if (out === 'first') { s.m += (1 - s.m) * .28; s.ok++; s.st++; addXp(10); if (s.sup && s.st >= 2) { s.sup = false; toast('⭐ ' + SK[id].name + ': jetzt sicher!'); } }
   else if (out === 'second') { s.m += (1 - s.m) * .08; s.ok++; s.st = 0; addXp(6); }
   else if (out === 'miss') { s.m -= s.m * .22; s.st = 0; }
@@ -121,6 +125,27 @@ function pickSkills(k, ch) {
   }
   return out;
 }
+/* Wiederholungsmodus: mischt Lernziele aus früheren Kapiteln (nicht das aktuelle Teilkapitel).
+   Vorrang haben Lernziele, die wackeln oder lange nicht mehr geübt wurden. Pro Kapitel höchstens zwei. */
+function repeatPool() {
+  const all = Object.keys(SK).filter(id => isUnl(SK[id].unit) && UNITS.find(u => u.id === SK[id].unit).ready && !SK[id].ext);
+  const old = all.filter(id => SK[id].unit !== curUnit().id);
+  return old.length >= 3 ? old : all;
+}
+function repeatList(n) {
+  const pool = repeatPool(); if (!pool.length) return [];
+  const w = id => { const s = S(id); const ago = s.d ? today() - s.d : 30; return 1 + (1 - s.m) * 3 + Math.min(ago, 30) / 6 + (s.sup ? 3 : 0) + (s.n ? 0 : 1); };
+  const out = [], perCh = {};
+  for (let k = 0; k < n; k++) {
+    let cand = pool.filter(id => !out.includes(id) && (perCh[chOf(SK[id].unit)] || 0) < 2);
+    if (!cand.length) cand = pool.filter(id => !out.includes(id)); if (!cand.length) cand = pool;
+    let tot = cand.reduce((a, id) => a + w(id), 0), r = Math.random() * tot, sel = cand[0];
+    for (const id of cand) { r -= w(id); if (r <= 0) { sel = id; break; } }
+    out.push(sel); const c = chOf(SK[sel].unit); perCh[c] = (perCh[c] || 0) + 1;
+  }
+  return Z.shuffle(out);
+}
+function startRepeat() { const l = repeatList(6); if (!l.length) return toast('Noch keine Kapitel offen.'); startDuel({ kind: 'repeat', who: 'Meisterin Tikka', list: l }); }
 const supSkills = () => availSkills().filter(id => S(id).sup && !SK[id].ext).concat(availSkills().filter(id => S(id).sup && SK[id].ext));
 
 /* =================== Aufträge =================== */
@@ -849,6 +874,8 @@ function talkTikka() {
   }
   const sup = supSkills();
   if (sup.length) { const id = sup[0]; return say('Meisterin Tikka', `Ich habe gesehen, dass <b>${SK[id].name}</b> noch knifflig ist. Komm, wir schauen es zusammen an: zuerst erkläre ich es, dann rechnen wir gemeinsam, dann probierst du allein.`, [['Ja, zeig es mir', () => startLernweg(id)], ['Später', null, 'sec']]); }
+  const rp = store.rep || {}; const oldOpen = repeatPool().some(id => SK[id].unit !== curUnit().id);
+  if (oldOpen && Object.keys(store.sk).length >= 4 && rp.d !== today() && Math.random() < .7) return say('Meisterin Tikka', 'Weisst du noch, was du früher gelernt hast? Wer ab und zu wiederholt, vergisst nichts. Willst du eine <b>Wiederholungsrunde</b> mit 6 gemischten Aufgaben aus früheren Kapiteln machen?', [['Ja, los!', () => startRepeat()], ['Später', null, 'sec']]);
   say('Meisterin Tikka', Z.pick(['Du machst das prima! Jede gelöste Rechnung bringt etwas Licht zurück.', 'Im Logbuch siehst du, welche Lernziele du schon sicher kannst.', 'Wusstest du? Ein Überschlag zeigt dir sofort, ob der Punkt am richtigen Ort ist.']));
 }
 function bossIntro() {
@@ -877,7 +904,7 @@ function nextTask() {
 function dots() { $('#dDots').innerHTML = ''; for (let i = 0; i < D.n; i++) { const r = D.res[i]; $('#dDots').appendChild(el('i', { className: r === true ? 'ok' : r === false ? 'bad' : i === D.idx ? 'cur' : '' })); } }
 function render() {
   const t = D.t, sk = SK[t.skill]; dots();
-  $('#dWho').textContent = D.who + (D.kind === 'boss' ? ' · Meisterprüfung' : D.kind === 'quest' ? ' · ' + D.quest.title : '');
+  $('#dWho').textContent = D.who + (D.kind === 'boss' ? ' · Meisterprüfung' : D.kind === 'quest' ? ' · ' + D.quest.title : D.kind === 'repeat' ? ' · 🔁 Wiederholung' : '');
   $('#dLz').textContent = sk.unit + ' · ' + sk.name;
   const st = $('#dStory'); if (t.story && D.stage !== 'guided') { st.style.display = ''; st.textContent = t.story; } else st.style.display = 'none';
   $('#dFb').textContent = ''; $('#dFb').className = 'fb'; $('#dHelp').innerHTML = ''; $('#dBtns').innerHTML = '';
@@ -975,6 +1002,10 @@ function endDuel() {
         : [`Du hast ${ok} von 8 Aufgaben gelöst! Der ${RG.boss} löst sich in buntes Licht auf. Das ${gebiet(ch)} ist frei! 🎉`, `Im Tal hat die <b>Rechenuhr</b> ein Stück weitergetickt: ${nb} von 11 Kapiteln.` + last]); }
     else { say(RG.boss, `Huuu … ${ok} von 8. Das reicht noch nicht. Übe mit Meisterin Tikka die Lernziele, die noch wackeln, dann komm wieder!`); updateQuest(); }
   }
+  if (d.kind === 'repeat') { store.rep = { n: ((store.rep || {}).n || 0) + 1, d: today() }; if (ok >= 5) { addXp(15); sWin(); } save();
+    const weak = [...new Set(d.list.filter((id, i) => d.res[i] === false || S(id).sup))];
+    say('Meisterin Tikka', `Wiederholung geschafft: <b>${ok} von ${d.n}</b> richtig.` + (ok >= 5 ? ' Stark, Bonus +15 EP! Du hast nichts vergessen. 🎉' : '') + (weak.length ? `<br>Noch einmal anschauen lohnt sich: <b>${weak.map(id => esc(SK[id].name)).join('</b>, <b>')}</b>.` : ''),
+      weak.length ? [['Mit Tikka üben', () => startLernweg(weak[0])], ['Noch eine Runde', () => startRepeat(), 'sec'], ['Fertig', null, 'sec']] : [['Noch eine Runde', () => startRepeat()], ['Fertig', null, 'sec']]); }
   if (d.kind === 'lernweg') { toast(ok >= 2 ? '🕰️ Gut geübt!' : 'Wir üben das bald nochmals.'); updateQuest(); }
   hudStats(); updateQuest(); cooldown = 2.5;
 }
@@ -990,6 +1021,9 @@ function openBook(tab) {
   $('#bTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === tab)); const B = $('#bBody'); B.innerHTML = '';
   if (tab === 'lz') {
     B.appendChild(el('p', { className: 'mut sm' }, 'Hier siehst du jedes Lernziel. Bei «Üben» rechnet Meisterin Tikka Schritt für Schritt mit dir.'));
+    const rp = el('div', { className: 'lzrow', style: 'background:rgba(242,182,50,.14)' }); const rb = el('button', null, '🔁 Los');
+    rp.innerHTML = `<div><b>Wiederholungsrunde</b><div class="sm mut">6 gemischte Aufgaben aus früheren Kapiteln. Was wackelt oder lange her ist, kommt öfter dran.${store.rep && store.rep.n ? ' Schon ' + store.rep.n + '-mal wiederholt.' : ''}</div></div>`;
+    rb.onclick = () => { showScr('book', false); UI = null; startRepeat(); }; rp.appendChild(rb); B.appendChild(rp);
     CHAPTERS.forEach(ch => {
     if (!ch.ready) { B.appendChild(el('div', { className: 'unitH soon' }, `${ch.id} ${esc(ch.name)} · ${esc(ch.gebiet)} <span class="sm">öffnet sich später</span>`)); return; }
     B.appendChild(el('div', { className: 'unitH' }, `${ch.id} ${esc(ch.name)} · ${esc(ch.gebiet)}`));
@@ -1038,7 +1072,7 @@ function copy(t, fbEl) { const done = () => { fbEl.className = 'fb ok'; fbEl.tex
 function b64e(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function b64d(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
 function makePoints() {
-  const s = {}; for (const id in store.sk) { const k = store.sk[id]; if (k.n) s[id] = [Math.round(k.m * 100), k.sup ? 1 : 0, k.ok, k.n]; }
+  const s = {}; for (const id in store.sk) { const k = store.sk[id]; if (k.n) s[id] = [Math.round(k.m * 100), k.sup ? 1 : 0, k.ok, k.n, k.h || 0, k.t || 0, k.e || 0]; }
   const o = { n: store.name, x: store.xp, w: store.wisps, g: allItems(), b: bossCount(), bd: Object.keys(store.bossDone), s, d: Math.floor(Date.now() / 864e5) };
   const p = b64e(JSON.stringify(o)); return 'ZP1.' + p + '.' + chk(p);
 }
@@ -1081,6 +1115,12 @@ function openTeacher(tab) {
     $('#tCopyL').onclick = () => copy(link, $('#tFb')); $('#tCopyC').onclick = () => copy(code, $('#tFb'));
     $('#tHere').onclick = () => { applyUnl(tSel); refreshPortals(); $('#tFb').className = 'fb ok'; $('#tFb').textContent = '✓ Auf diesem Gerät übernommen.'; };
   }
+  if (tab === 'ana') {
+    B.innerHTML = `<p class="mut">Hier siehst du, welche Lernziele der Klasse schwerfallen, ausgewertet aus allen eingelesenen Punkte-Codes. So findest du Themen für die Repetition und Kinder für eine Fördergruppe.</p>
+    <div class="row" style="align-items:center;gap:8px"><span class="sm mut">Kapitel:</span><select id="tChA" style="min-height:36px;border-radius:10px;padding:4px 8px">${['alle'].concat(CHAPTERS.map(c => c.id)).map(c => `<option value="${c}" ${c === tCh ? 'selected' : ''}>${c === 'alle' ? 'Alle Kapitel' : 'Kapitel ' + c + ' ' + esc(CHAPTERS.find(x => x.id === c).name)}</option>`).join('')}</select><button class="sec" id="tAnaCopy">Zusammenfassung kopieren</button></div><div class="fb" id="tFb3"></div><div class="tscroll" id="tAna"></div>`;
+    $('#tChA').onchange = e => { tCh = e.target.value; drawAnalyse(); };
+    drawAnalyse();
+  }
   if (tab === 'cls') {
     B.innerHTML = `<p class="mut">Die Kinder zeigen dir im Logbuch ihren <b>Punkte-Code</b>. Scanne ihn, füge Codes ein (mehrere gehen auf einmal) oder lies Screenshots ein (Knopf «Screenshot einfügen», Bild hierher ziehen oder mit Ctrl+V / Cmd+V einfügen). Alles bleibt nur auf diesem Gerät.</p>
     <textarea id="tIn" rows="3" placeholder="ZP1.…"></textarea><div class="row" style="margin-top:8px;align-items:center;gap:8px"><span class="sm mut">Spalten:</span><select id="tCh" style="min-height:36px;border-radius:10px;padding:4px 8px">${['alle'].concat(CHAPTERS.map(c => c.id)).map(c => `<option value="${c}" ${c === tCh ? 'selected' : ''}>${c === 'alle' ? 'Alle Kapitel' : 'Kapitel ' + c + ' ' + esc(CHAPTERS.find(x => x.id === c).name)}</option>`).join('')}</select></div><div class="row" style="margin-top:8px"><button id="tRead">Einlesen</button><button class="sec" id="tScan">Codes scannen</button><button class="sec" id="tBild">🖼️ Screenshot einfügen</button><button class="sec" id="tClear">Liste leeren</button></div><div class="fb" id="tFb2"></div><div class="tscroll" id="tTable"></div>`;
@@ -1096,6 +1136,38 @@ function openTeacher(tab) {
     drawClass();
   }
 }
+/* Fehleranalyse: Welche Lernziele fallen der Klasse schwer? (aus den eingelesenen Punkte-Codes) */
+function analyse(ids) {
+  const kids = Object.values(teach.codes);
+  return ids.map(id => {
+    const r = { id, k: 0, uns: 0, wird: 0, sich: 0, t: 0, e: 0, ok: 0, n: 0, h: 0, m: 0, namen: [] };
+    kids.forEach(o => { const v = o.s && o.s[id]; if (!v) return; r.k++; r.m += v[0]; r.ok += v[2]; r.n += v[3]; r.h += v[4] || 0;
+      if (v[5]) { r.t += v[5]; r.e += v[6] || 0; } else { r.t += v[3]; r.e += Math.max(0, v[3] - v[2]); }
+      if (v[1] || v[0] < 45) { r.uns++; r.namen.push(o.n); } else if (v[0] < 75) r.wird++; else r.sich++; });
+    r.fq = r.t ? r.e / r.t : 0; r.m = r.k ? r.m / r.k : 0; r.score = r.k ? .6 * r.uns / r.k + .4 * r.fq : -1; return r;
+  });
+}
+function drawAnalyse() {
+  const box = $('#tAna'), kids = Object.values(teach.codes);
+  if (!kids.length) { box.innerHTML = '<p class="mut">Noch keine Punkte-Codes eingelesen. Lies sie zuerst unter «Klassenübersicht» ein, dann siehst du hier, welche Lernziele der Klasse schwerfallen.</p>'; return; }
+  const ids = Object.keys(SK).filter(id => tCh === 'alle' || chOf(SK[id].unit) === tCh);
+  const rows = analyse(ids), done = rows.filter(r => r.k).sort((a, b) => b.score - a.score), none = rows.filter(r => !r.k);
+  const pc = x => Math.round(x * 100) + '%';
+  let h = '';
+  const top = done.filter(r => r.uns > 0 || r.fq >= .35).slice(0, 3);
+  h += `<div class="ana-top"><div class="unitH">Am schwierigsten für die Klasse</div>` + (top.length ? top.map((r, i) => `<div class="ana-card"><b>${i + 1}. ${esc(SK[r.id].name)}</b> <span class="sm mut">${SK[r.id].unit}</span><div class="sm">${r.uns} von ${r.k} ${r.k === 1 ? 'Kind' : 'Kindern'} unsicher · ${pc(r.fq)} der Aufgaben nicht auf Anhieb richtig${r.h ? ' · ' + r.h + '× Erklärung von Tikka' : ''}</div><div class="sm mut">Merkblatt: ${esc(SK[r.id].merk[0])}</div></div>`).join('') : '<p class="mut sm">Keine auffälligen Lernziele. 🎉</p>') + '</div>';
+  // Überblick je Kapitel
+  const chs = CHAPTERS.filter(c => tCh === 'alle' || c.id === tCh).map(c => { const rr = done.filter(r => chOf(SK[r.id].unit) === c.id); const k = rr.reduce((a, r) => a + r.k, 0); return { c, k, uns: rr.reduce((a, r) => a + r.uns, 0), sich: rr.reduce((a, r) => a + r.sich, 0), fq: rr.reduce((a, r) => a + r.e, 0) / Math.max(1, rr.reduce((a, r) => a + r.t, 0)) }; }).filter(x => x.k);
+  if (chs.length > 1) h += `<div class="unitH">Überblick je Kapitel</div><table class="t"><thead><tr><th>Kapitel</th><th>Einträge</th><th style="min-width:160px">sicher / wird / unsicher</th><th>nicht auf Anhieb richtig</th></tr></thead><tbody>${chs.map(x => `<tr><td>${x.c.id} ${esc(x.c.name)}</td><td>${x.k}</td><td>${bar(x.sich, x.k - x.sich - x.uns, x.uns)}</td><td>${pc(x.fq)}</td></tr>`).join('')}</tbody></table>`;
+  h += `<div class="unitH">Alle geübten Lernziele, schwierigste zuerst</div><table class="t"><thead><tr><th>Lernziel</th><th>Kinder</th><th style="min-width:160px">sicher / wird / unsicher</th><th title="Anteil der Aufgaben, die nicht beim ersten Versuch ohne Hilfe stimmten">Fehlerquote</th><th title="Wie oft Meisterin Tikka erklären musste">Hilfen</th><th>Unsicher sind</th></tr></thead><tbody>`;
+  h += done.map(r => `<tr><td><b>${esc(SK[r.id].name)}</b><div class="sm mut">${SK[r.id].unit}${SK[r.id].ext ? ' · erweitert' : ''}</div></td><td>${r.k}</td><td>${bar(r.sich, r.wird, r.uns)}</td><td><b style="color:${r.fq >= .5 ? '#ff8a7a' : r.fq >= .3 ? '#f2c94c' : '#7ee0a0'}">${pc(r.fq)}</b></td><td>${r.h}</td><td class="sm">${r.namen.map(esc).join(', ') || '–'}</td></tr>`).join('');
+  h += '</tbody></table>';
+  if (none.length) h += `<p class="sm mut">Noch von niemandem geübt: ${none.map(r => esc(SK[r.id].name)).join(', ')}.</p>`;
+  h += '<p class="sm mut">Fehlerquote: Anteil der Aufgaben, die nicht beim ersten Versuch ohne Hilfe richtig waren. Codes aus älteren Spielständen werden geschätzt. Die Namen bleiben nur auf diesem Gerät.</p>';
+  box.innerHTML = h;
+  $('#tAnaCopy').onclick = () => copy(['Zahlental – schwierigste Lernziele (' + (tCh === 'alle' ? 'alle Kapitel' : 'Kapitel ' + tCh) + ', ' + kids.length + ' Kinder)'].concat(done.slice(0, 8).map((r, i) => `${i + 1}. ${SK[r.id].unit} ${SK[r.id].name}: ${r.uns}/${r.k} unsicher, Fehlerquote ${pc(r.fq)}` + (r.namen.length ? ' – ' + r.namen.join(', ') : ''))).join('\n'), $('#tFb3'));
+}
+function bar(a, b, c) { const t = Math.max(1, a + b + c), w = x => (x / t * 100).toFixed(1) + '%'; return `<div class="abar" title="sicher ${a} · wird sicherer ${b} · unsicher ${c}"><i style="width:${w(a)};background:#2f9e57"></i><i style="width:${w(b)};background:#d4a017"></i><i style="width:${w(c)};background:#c0392b"></i></div>`; }
 function drawClass() {
   const list = Object.values(teach.codes).sort((a, b) => b.x - a.x); const ids = Object.keys(SK).filter(id => tCh === 'alle' || chOf(SK[id].unit) === tCh);
   if (!list.length) { $('#tTable').innerHTML = '<p class="mut">Noch keine Codes eingelesen.</p>'; return; }

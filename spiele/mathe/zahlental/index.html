@@ -113,6 +113,8 @@ input,textarea,select{font:700 16px Nunito,sans-serif;color:var(--ink);backgroun
 table.t{border-collapse:collapse;width:100%;font-size:14px}table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px 6px;text-align:left;vertical-align:middle}
 table.t th{color:var(--gold);font-weight:900;position:sticky;top:0;background:#14261d}
 .cell{display:inline-block;width:18px;height:18px;border-radius:5px}
+.abar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:rgba(255,255,255,.08);min-width:140px}.abar i{display:block;height:100%}
+.ana-card{background:rgba(255,255,255,.06);border-left:4px solid #c0392b;border-radius:10px;padding:8px 12px;margin:6px 0}
 .chk{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.04);margin:4px 0}
 .chk input{width:22px;height:22px;flex:none}
 .chk.off{opacity:.45}
@@ -197,7 +199,7 @@ table.t th{color:var(--gold);font-weight:900;position:sticky;top:0;background:#1
 <!-- Lehrperson -->
 <div class="scr dim" id="sTeacher"><div class="card wide">
   <div class="dh"><h2>Für die Lehrperson</h2><button class="sec" id="tBack">Zurück</button></div>
-  <div class="tabs" id="tTabs"><button data-t="unl" class="on">Kapitel freischalten</button><button data-t="cls">Klassenübersicht</button></div>
+  <div class="tabs" id="tTabs"><button data-t="unl" class="on">Kapitel freischalten</button><button data-t="cls">Klassenübersicht</button><button data-t="ana">Fehleranalyse</button></div>
   <div id="tBody"></div>
 </div></div>
 
@@ -213,12 +215,12 @@ table.t th{color:var(--gold);font-weight:900;position:sticky;top:0;background:#1
 <script src="three.min.js"></script>
 <script src="grafik-plus.js?v=1"></script>
 <script src="qr.js"></script>
-<script src="aufgaben.js?v=2"></script>
+<script src="aufgaben.js?v=3"></script>
 <script src="kapitel.js?v=1"></script>
 <script src="lehrer-code.js?v=1"></script>
 <script src="bild-import.js?v=1"></script>
 <script src="zugang.js?v=1"></script>
 <script>Zugang.an({ knopfVor: '#bTeacher' });</script>
-<script src="spiel.js?v=7"></script>
+<script src="spiel.js?v=8"></script>
 </body>
 </html>
