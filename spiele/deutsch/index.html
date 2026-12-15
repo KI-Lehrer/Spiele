@@ -305,9 +305,9 @@ body.artOn #figArt{opacity:1;transform:none}
 <!-- Lehrperson -->
 <section class="scr" id="sTeacher"><div class="card wide">
   <h2>Klassen-Rangliste (Lehrperson)</h2>
-  <p class="mut">Die Kinder finden ihren Punkte-Code unter «Rangliste → Für die Klasse». Füge alle Codes hier ein, einen pro Zeile oder einfach hintereinander. Die Rangliste bleibt in diesem Browser gespeichert; neue Codes derselben Person ersetzen die alten.</p>
+  <p class="mut">Die Kinder finden ihren Punkte-Code unter «Rangliste → Für die Klasse». Füge alle Codes hier ein, einen pro Zeile oder einfach hintereinander. Oder lies Screenshots ihres Punkte-Codes ein: Knopf «Screenshot einfügen», Bild hierher ziehen oder mit Ctrl+V / Cmd+V einfügen (auch mehrere Bilder auf einmal). Die Rangliste bleibt in diesem Browser gespeichert; neue Codes derselben Person ersetzen die alten.</p>
   <textarea id="tCodes" rows="5" placeholder="PH-…"></textarea>
-  <div class="row" style="margin-top:10px"><button id="tAdd">Codes einlesen</button><button class="cy" id="tCopy">Rangliste kopieren</button><button class="cy" id="tScan">QR-Codes scannen</button><button class="sec" id="tClear">Liste leeren</button><button class="sec" data-go="sTitle">Zurück</button></div>
+  <div class="row" style="margin-top:10px"><button id="tAdd">Codes einlesen</button><button class="cy" id="tCopy">Rangliste kopieren</button><button class="cy" id="tScan">QR-Codes scannen</button><button class="cy" id="tBild">🖼️ Screenshot einfügen</button><button class="sec" id="tClear">Liste leeren</button><button class="sec" data-go="sTitle">Zurück</button></div>
   <div class="fb" id="tFb"></div>
   <div id="tTable"></div>
   <div id="tStat"></div>
@@ -344,6 +344,7 @@ body.artOn #figArt{opacity:1;transform:none}
 <script src="qr.js"></script>
 <script src="daten.js?v=3"></script>
 <script src="lehrer-code.js?v=1"></script>
-<script src="spiel.js?v=7"></script>
+<script src="bild-import.js?v=1"></script>
+<script src="spiel.js?v=8"></script>
 </body>
 </html>

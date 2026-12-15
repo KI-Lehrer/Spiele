@@ -1158,8 +1158,8 @@ function openTeacher(tab) {
     <label class="chk"><input type="checkbox" id="fE" ${teach.fl.includes('E') ? 'checked' : ''}> Expertenfragen dazunehmen (mehr Zahlen und Fachbegriffe, z. B. Umlaufzeiten, Titan, Ganymed)</label>
     <div id="tOut"></div>`;
   } else if (tab === 'cls') {
-    h += `<p class="sm mut">Die Kinder zeigen im Menü unter «Code für die Lehrperson» ihren Punkte-Code (SP1.…). Füge die Codes hier ein, einen pro Zeile, oder scanne den QR-Code. Die Übersicht bleibt auf diesem Gerät gespeichert. Neuere Codes desselben Kindes ersetzen ältere.</p>
-    <textarea id="tCodes" rows="3" placeholder="SP1.…"></textarea><div class="row" style="margin-top:8px"><button id="tAdd">Einlesen</button><button class="sec" id="tScan">📷 QR scannen</button><button class="sec" id="tClear">Übersicht leeren</button></div><div class="fb" id="tFb2"></div><video id="scVid" playsinline muted></video><div class="tscroll" id="tTable"></div>`;
+    h += `<p class="sm mut">Die Kinder zeigen im Menü unter «Code für die Lehrperson» ihren Punkte-Code (SP1.…). Füge die Codes hier ein, einen pro Zeile, scanne den QR-Code oder lies Screenshots ein (Knopf «Screenshot einfügen», Bild hierher ziehen oder mit Ctrl+V / Cmd+V einfügen). Die Übersicht bleibt auf diesem Gerät gespeichert. Neuere Codes desselben Kindes ersetzen ältere.</p>
+    <textarea id="tCodes" rows="3" placeholder="SP1.…"></textarea><div class="row" style="margin-top:8px"><button id="tAdd">Einlesen</button><button class="sec" id="tScan">📷 QR scannen</button><button class="sec" id="tBild">🖼️ Screenshot einfügen</button><button class="sec" id="tClear">Übersicht leeren</button></div><div class="fb" id="tFb2"></div><video id="scVid" playsinline muted></video><div class="tscroll" id="tTable"></div>`;
   } else {
     h += `<div class="col" style="font-weight:600">
     <p><b>Ziel (Lehrplan 21, NMG Zyklus 2):</b> Die Kinder kennen Sonne, Planeten und Mond, ordnen die Planeten nach Abstand und Grösse, unterscheiden Gesteinsplaneten, Gasriesen und Eisriesen und erklären Tag und Nacht, Mondphasen und Jahreszeiten mit einem Modell. Die Inhalte folgen dem Forscherheft «Unser Sonnensystem», dem Begleitdossier und dem Planeten-Reisepass: Die Steckbriefe enthalten die Werte aus den Lösungen des Reisepasses.</p>
@@ -1190,6 +1190,11 @@ function openTeacher(tab) {
     $('#tAdd').onclick = () => { const r = addCodes($('#tCodes').value); $('#tFb2').className = 'fb ' + (r.bad ? 'bad' : 'ok'); $('#tFb2').textContent = `${r.ok} Code(s) eingelesen` + (r.bad ? `, ${r.bad} ungültig` : ''); $('#tCodes').value = ''; renderClass(); };
     $('#tClear').onclick = () => say('Übersicht leeren?', '⚠️', 'Alle eingelesenen Codes auf diesem Gerät werden gelöscht.', [['Ja, leeren', () => { teach.codes = {}; saveT(); openTeacher('cls'); }, 'co'], ['Abbrechen', () => openTeacher('cls'), 'sec']]);
     $('#tScan').onclick = startScan;
+    if (window.BildImport) BildImport.binden({
+      knopf: $('#tBild'), bereich: $('#tCodes').parentNode,
+      melden: (t, gut) => { $('#tFb2').className = 'fb ' + (gut ? 'ok' : 'bad'); $('#tFb2').textContent = t; },
+      einlesen: texte => { const namen = []; let falsch = 0; texte.forEach(t => { const k = readKid(t.trim()); if (k && addCodes(t.trim()).ok) namen.push(k.n); else falsch++; }); renderClass(); return { namen, falsch }; }
+    });
   }
 }
 function addCodes(txt) { let ok = 0, bad = 0; for (const line of String(txt).split(/\s+/)) { if (!line.trim()) continue; const k = readKid(line); if (k) { teach.codes[k.n.toLowerCase()] = k; ok++; } else bad++; } saveT(); return { ok, bad }; }
